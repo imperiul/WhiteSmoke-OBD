@@ -377,8 +377,15 @@ vehicle is the same program code on both. What is different:
   settings). Wi-Fi adapter – first connect the iPhone to the adapter's Wi-Fi network (e.g. "WiFi_OBDII") in Settings →
   Wi-Fi, then **Vehicle → Wi-Fi adapter → Connect** (address 192.168.0.10, port 35000 is pre-filled). While connected
   to the adapter, the iPhone has no internet over Wi-Fi; mobile data still works.
-- **Permissions:** the app asks for Bluetooth (BLE adapters), Local Network (Wi-Fi adapters) and – only if you show the
-  GPS readings – Location. Nothing else.
+  Enter the adapter's address as a number (an IP address); the app waits up to 8 seconds for it to answer.
+- **Permissions:** the app asks for Bluetooth (BLE adapters), Local Network (Wi-Fi adapters) and – only when GPS
+  readings are on screen and you tap **Allow location** – Location while using the app. Nothing else.
+- **Small differences:** there is no system Back button – close Settings with the arrow at the top. CSV recordings are
+  saved in the app's folder (**Files → On My iPhone → WhiteSmoke OBD → recordings**); **Stop and share** opens the
+  iPhone's share window. "Search the web" for a trouble code opens Safari. If you decline the terms of use, the terms
+  stay on screen (iPhone apps do not close themselves). iPhone only, in portrait – iPad is not supported.
+- **Not yet tested:** the iPhone version was built and checked in Apple's iPhone simulator; the connection to a real
+  adapter on a real iPhone has not been tested yet. Please report how it works for you.
 
 ## 12. Problems and help
 

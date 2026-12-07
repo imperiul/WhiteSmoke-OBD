@@ -48,9 +48,10 @@ JDK 17+ and Android SDK (platform 36); set `sdk.dir` in `local.properties`.
 gradlew.bat testDebugUnitTest assembleDebug
 ```
 
-Kotlin 2.2, Jetpack Compose + Material 3 (own charts and gauges), kotlinx.coroutines. The vehicle logic (ELM327
-session, command whitelist, PID catalogue, fault codes, measurements, warnings) is a Kotlin Multiplatform module
-(`shared/`) used by both Android and iPhone. All libraries are Apache 2.0.
+Kotlin 2.2, Compose Multiplatform + Material 3 (own charts and gauges), kotlinx.coroutines. The screens and the
+vehicle logic (ELM327 session, command whitelist, PID catalogue, fault codes, measurements, warnings) are a Kotlin
+Multiplatform module (`shared/`) used by both Android and iPhone; only the adapter connection, GPS and storage are
+platform-specific. All libraries are Apache 2.0.
 
 **iPhone without a Mac:** GitHub Actions builds the unsigned `.ipa` and runs the app and the shared tests in the iPhone
 simulator (`.github/workflows/ios.yml`, `shared-ios.yml`).

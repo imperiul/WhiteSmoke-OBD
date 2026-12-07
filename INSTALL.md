@@ -6,7 +6,7 @@ GitHub release page: **[latest release](../../releases/latest)** → section **A
 | Phone | File | Needs | Adapter |
 |---|---|---|---|
 | Android 7.0 or newer | `WhiteSmokeOBD-<version>-debug.apk` | only the phone | ELM327 – Bluetooth classic or Bluetooth LE |
-| iPhone with iOS 15 or newer | `WhiteSmokeOBD-<version>.ipa` | a Windows PC or Mac, a cable and a free Apple ID | ELM327 – **Bluetooth LE or Wi-Fi only** |
+| iPhone with iOS 15 or newer (not iPad) | `WhiteSmokeOBD-<version>.ipa` | a Windows PC or Mac, a cable and a free Apple ID | ELM327 – **Bluetooth LE or Wi-Fi only** |
 
 > **Use at your own risk.** By installing and using the app you accept its terms of use (shown on first start). Values
 > and measurements are for information only. Do not operate the phone while driving.
@@ -64,8 +64,11 @@ automatically – see below). This is an Apple rule, not a limitation of the app
 8. On the iPhone: **Settings → General → VPN & Device Management** → tap your Apple ID → **Trust**.
 9. **iOS 16 or newer:** **Settings → Privacy & Security → Developer Mode** → switch on → the iPhone restarts → confirm
    **Turn On**.
-10. Open **WhiteSmoke OBD** and accept the terms of use. When asked, allow **Bluetooth** (BLE adapters), **Local Network**
-    (Wi-Fi adapters) and, if you want the GPS readings, **Location**.
+10. Open **WhiteSmoke OBD** and accept the terms of use. When asked, allow **Bluetooth** (BLE adapters) and **Local
+    Network** (Wi-Fi adapters). **Location** is asked only if you show the GPS readings and tap **Allow location**.
+
+> **Note:** the iPhone version is built and checked in Apple's iPhone simulator, but the connection to a real adapter
+> on a real iPhone has not been tested yet. Feedback is welcome (GitHub issues).
 
 ### Every 7 days
 
@@ -84,7 +87,7 @@ A free Apple ID can have at most **3** self-signed apps installed at the same ti
   it. Do **not** pair it in the iPhone's Bluetooth settings.
 - **Wi-Fi adapter:** plug it in, switch the ignition on, connect the iPhone to the adapter's Wi-Fi network in
   **Settings → Wi-Fi** (often called "WiFi_OBDII", "OBDII" or "V-LINK"; password, if any, is in the adapter's manual).
-  Then in the app: **Vehicle → Wi-Fi adapter** → **Connect** (the usual address 192.168.0.10, port 35000 is pre-filled).
+  Then in the app: **Vehicle → Wi-Fi adapter** → **Connect** (the usual address 192.168.0.10, port 35000 is pre-filled; enter the address as numbers).
   While connected to the adapter, the iPhone has no internet over Wi-Fi – mobile data still works.
 
 ### Update and uninstall
