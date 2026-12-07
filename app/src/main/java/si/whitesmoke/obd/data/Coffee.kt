@@ -6,16 +6,16 @@ import android.content.Context
  * Podpri razvoj (FS-KAV-01, Temelj GR-SKR-10, odločitev lastnika 7. 12. 2026): povezava na Buy Me a Coffee kot pri
  * drugih aplikacijah avtorja (DictaCart, Nirvaza …). Odpre jo brskalnik telefona; aplikacija sama ničesar ne pošlje.
  *
- * Občasna prošnja (kot DictaCart FS-063a): ne prepogosto – šele ≥ 5 dni po prvi uporabi, po ≥ 3 povezavah z vozilom,
- * nato največ na 30 dni (po kliku na kavo na 120 dni). Števci so samo na telefonu.
+ * Občasna prošnja (kot DictaCart FS-063a): ne prepogosto – šele ≥ 3 dni po prvi uporabi, po ≥ 3 povezavah z vozilom,
+ * nato največ na 21 dni (po kliku na kavo na 120 dni). Števci so samo na telefonu.
  */
 object Coffee {
     const val URL = "https://buymeacoffee.com/tsallu"
 
     private const val DAY = 24L * 3600 * 1000
-    const val MIN_DAYS = 5L
+    const val MIN_DAYS = 3L
     const val MIN_CONNECTS = 3
-    const val REPEAT_DAYS = 30L
+    const val REPEAT_DAYS = 21L
     const val AFTER_CLICK_DAYS = 120L
 
     /** Čista odločitev (preizkus CoffeeTest). [lastAsk]/[clickedAt] = 0, če se še ni zgodilo. */

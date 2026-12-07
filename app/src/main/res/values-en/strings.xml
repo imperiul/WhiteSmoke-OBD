@@ -449,12 +449,15 @@
     <string name="clr_failed">Clearing failed (%1$s).</string>
     <string name="later">Later</string>
     <string name="coffee_title">Buy the developer a coffee</string>
-    <string name="coffee_menu_text">The app is free, with no ads and no tracking. If it helps you, you can buy the developer a coffee (opens the Buy Me a Coffee web page).</string>
+    <string name="coffee_menu_text">The app is free, with no ads and no tracking. If it helps you, toss a coin for a coffee (opens the Buy Me a Coffee web page).</string>
     <string name="coffee_prompt_title">Is WhiteSmoke helping you?</string>
-    <string name="coffee_prompt_text">The app is free and ad-free. A coffee helps the developer build new features. This window appears only rarely.</string>
+    <string name="coffee_prompt_text">If WhiteSmoke helps you, toss a coin into the coffee jar ☕ – that keeps the app free and ad-free. No pressure: this note only pops up now and then.</string>
     <string name="coffee_yes">Buy a coffee ☕</string>
     <string name="coffee_later">Maybe next time</string>
     <string-array name="coffee_jokes">
+        <item>Your car needs oil, the developer needs coffee. Both keep things running smoothly. ☕</item>
+        <item>Check engine: OK. Check developer: coffee level low.</item>
+        <item>Oil change every 15,000 km; developer coffee refill every few hours.</item>
         <item>Diagnosis: P0CAF – developer caffeine level low. Recommended fix: one coffee.</item>
         <item>Your engine runs on fuel. The developer runs on coffee. ☕</item>
         <item>All values within range – except the developer\'s caffeine: BELOW RANGE.</item>

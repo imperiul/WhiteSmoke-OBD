@@ -441,9 +441,9 @@
     <string name="clr_failed">Löschen fehlgeschlagen (%1$s).</string>
     <string name="later">Später</string>
     <string name="coffee_title">Dem Entwickler einen Kaffee spendieren</string>
-    <string name="coffee_menu_text">Die App ist kostenlos, ohne Werbung und ohne Tracking. Wenn sie Ihnen hilft, können Sie dem Entwickler einen Kaffee spendieren (öffnet die Webseite Buy Me a Coffee).</string>
+    <string name="coffee_menu_text">Die App ist kostenlos, ohne Werbung und ohne Tracking. Wenn sie Ihnen hilft, werfen Sie eine Münze für einen Kaffee ein (öffnet die Webseite Buy Me a Coffee).</string>
     <string name="coffee_prompt_title">Hilft Ihnen WhiteSmoke?</string>
-    <string name="coffee_prompt_text">Die App ist kostenlos und werbefrei. Ein Kaffee hilft dem Entwickler bei neuen Funktionen. Dieses Fenster erscheint nur selten.</string>
+    <string name="coffee_prompt_text">Wenn Ihnen WhiteSmoke hilft, werfen Sie eine Münze in die Kaffeekasse ☕ – so bleibt die App kostenlos und werbefrei. Ganz ohne Druck: Dieser Hinweis erscheint nur ab und zu.</string>
     <string name="coffee_yes">Kaffee spendieren ☕</string>
     <string name="coffee_later">Vielleicht nächstes Mal</string>
     <string name="bars_title">Wichtige Werte</string>
@@ -461,6 +461,9 @@
     <string name="compare_title">Läufe vergleichen</string>
     <string name="compare_hint">Bis zu 6 Läufe ankreuzen (auch von anderen Fahrzeugen) – sie werden im selben Diagramm in verschiedenen Farben angezeigt.</string>
     <string-array name="coffee_jokes">
+        <item>Ihr Auto braucht Öl, der Entwickler braucht Kaffee. Beides sorgt dafür, dass alles rund läuft. ☕</item>
+        <item>Motorkontrollleuchte: OK. Entwicklerkontrolle: Kaffeestand niedrig.</item>
+        <item>Ölwechsel alle 15.000 km, Kaffee-Nachfüllung beim Entwickler alle paar Stunden.</item>
         <item>Diagnose: P0CAF – Koffeinspiegel des Entwicklers niedrig. Empfohlene Maßnahme: ein Kaffee.</item>
         <item>Ihr Motor läuft mit Kraftstoff. Der Entwickler läuft mit Kaffee. ☕</item>
         <item>Alle Werte im Bereich – außer dem Koffein des Entwicklers: UNTER DEM BEREICH.</item>

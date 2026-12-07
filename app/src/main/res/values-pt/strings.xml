@@ -441,9 +441,9 @@
     <string name="clr_failed">Falha ao apagar (%1$s).</string>
     <string name="later">Mais tarde</string>
     <string name="coffee_title">Ofereça um café ao programador</string>
-    <string name="coffee_menu_text">A app é gratuita, sem publicidade e sem rastreamento. Se lhe é útil, pode oferecer um café ao programador (abre a página web Buy Me a Coffee).</string>
+    <string name="coffee_menu_text">A app é gratuita, sem publicidade e sem rastreamento. Se lhe é útil, deixe uma moeda para um café (abre a página web Buy Me a Coffee).</string>
     <string name="coffee_prompt_title">O WhiteSmoke é-lhe útil?</string>
-    <string name="coffee_prompt_text">A app é gratuita e sem publicidade. Um café ajuda o programador a criar novas funções. Esta janela só aparece raramente.</string>
+    <string name="coffee_prompt_text">Se o WhiteSmoke lhe é útil, deixe uma moeda no mealheiro do café ☕ – é assim que a app continua gratuita e sem publicidade. Sem pressão: esta mensagem só aparece de vez em quando.</string>
     <string name="coffee_yes">Oferecer um café ☕</string>
     <string name="coffee_later">Talvez da próxima vez</string>
     <string name="bars_title">Valores-chave</string>
@@ -461,6 +461,9 @@
     <string name="compare_title">Comparar tentativas</string>
     <string name="compare_hint">Selecione até 6 tentativas (também de outros veículos) – são mostradas no mesmo gráfico com cores diferentes.</string>
     <string-array name="coffee_jokes">
+        <item>O seu carro precisa de óleo, o programador precisa de café. Ambos mantêm tudo a funcionar sem problemas. ☕</item>
+        <item>Luz do motor: OK. Luz do programador: nível de café baixo.</item>
+        <item>Mudança de óleo a cada 15 000 km; recarga de café do programador a cada poucas horas.</item>
         <item>Diagnóstico: P0CAF – nível de cafeína do programador baixo. Ação recomendada: um café.</item>
         <item>O seu motor funciona a combustível. O programador funciona a café. ☕</item>
         <item>Todos os valores dentro do intervalo – exceto a cafeína do programador: ABAIXO DO INTERVALO.</item>

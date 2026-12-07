@@ -1,16 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Logotip WhiteSmoke OBD: merilnik z belim dimom (izvirna risba, brez tujih znamk) -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <!-- lok merilnika -->
-    <path android:strokeColor="#60A5FA" android:strokeWidth="5" android:strokeLineCap="round"
-        android:pathData="M33,70 A24,24 0 1,1 75,70" />
-    <!-- kazalec -->
-    <path android:strokeColor="#F59E0B" android:strokeWidth="4" android:strokeLineCap="round"
-        android:pathData="M54,62 L68,46" />
-    <path android:fillColor="#F1F5F9" android:pathData="M54,62 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
-    <!-- bel dim -->
-    <path android:fillColor="#F1F5F9" android:fillAlpha="0.95"
-        android:pathData="M36,80 C36,75 42,73 45,76 C47,71 55,71 57,76 C60,73 67,74 67,79 C71,79 73,84 69,86 L38,86 C33,86 32,81 36,80 Z" />
+<!-- Logotip WhiteSmoke OBD 2.0: merilnik (modri preliv, lestvica, oranžen kazalec) nad belim dimom.
+     Izvirna risba (odločitev lastnika 7. 12. 2026), brez tujih znamk. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M35.6,73.4 A24,24 0 1,1 72.4,73.4" android:strokeWidth="5.2" android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="30" android:startY="34" android:endX="78" android:endY="74"
+                android:startColor="#9BE1FF" android:endColor="#3B82F6" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M40.06,69.70 L42.51,67.64" android:strokeColor="#9BE1FF" android:strokeAlpha="0.55" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M35.96,60.38 L37.74,60.14" android:strokeColor="#9BE1FF" android:strokeAlpha="0.55" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M37.51,50.31 L40.41,51.66" android:strokeColor="#9BE1FF" android:strokeAlpha="0.55" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M44.22,42.65 L45.19,44.17" android:strokeColor="#9BE1FF" android:strokeAlpha="0.55" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M54.00,39.80 L54.00,43.00" android:strokeColor="#9BE1FF" android:strokeAlpha="0.55" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M63.78,42.65 L62.81,44.17" android:strokeColor="#9BE1FF" android:strokeAlpha="0.55" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M70.49,50.31 L67.59,51.66" android:strokeColor="#9BE1FF" android:strokeAlpha="0.55" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M72.04,60.38 L70.26,60.14" android:strokeColor="#9BE1FF" android:strokeAlpha="0.55" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M67.94,69.70 L65.49,67.64" android:strokeColor="#9BE1FF" android:strokeAlpha="0.55" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M52.3,59.4 L69.2,43.4 L55.6,61.8 Z" android:fillColor="#FF9F43" />
+    <path android:pathData="M54,60.6 m-3.6,0 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0" android:fillColor="#9BE1FF" />
+    <path android:pathData="M43.5,79.5 m-6.2,0 a6.2,6.2 0 1,0 12.4,0 a6.2,6.2 0 1,0 -12.4,0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="68" android:endX="0" android:endY="87"
+                android:startColor="#FFFFFF" android:endColor="#DDE7F3" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M54.5,75 m-8.4,0 a8.4,8.4 0 1,0 16.8,0 a8.4,8.4 0 1,0 -16.8,0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="68" android:endX="0" android:endY="87"
+                android:startColor="#FFFFFF" android:endColor="#DDE7F3" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M65,79.8 m-5.8,0 a5.8,5.8 0 1,0 11.6,0 a5.8,5.8 0 1,0 -11.6,0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="68" android:endX="0" android:endY="87"
+                android:startColor="#FFFFFF" android:endColor="#DDE7F3" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M43.5,80 m-5.6,0 a5.6,5.6 0 1,0 11.2,0 a5.6,5.6 0 1,0 -11.2,0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="68" android:endX="0" android:endY="87"
+                android:startColor="#FFFFFF" android:endColor="#DDE7F3" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M43.5,79 h21.5 v6.6 h-21.5 z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="68" android:endX="0" android:endY="87"
+                android:startColor="#FFFFFF" android:endColor="#DDE7F3" />
+        </aapt:attr>
+    </path>
 </vector>

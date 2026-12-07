@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enobarvna različica logotipa (tematske ikone Android 13+) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M35.6,73.4 A24,24 0 1,1 72.4,73.4" android:strokeColor="#FFFFFF" android:strokeWidth="5.2" android:strokeLineCap="round" />
+    <path android:pathData="M40.06,69.70 L42.51,67.64" android:strokeColor="#FFFFFF" android:strokeAlpha="0.6" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M35.96,60.38 L37.74,60.14" android:strokeColor="#FFFFFF" android:strokeAlpha="0.6" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M37.51,50.31 L40.41,51.66" android:strokeColor="#FFFFFF" android:strokeAlpha="0.6" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M44.22,42.65 L45.19,44.17" android:strokeColor="#FFFFFF" android:strokeAlpha="0.6" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M54.00,39.80 L54.00,43.00" android:strokeColor="#FFFFFF" android:strokeAlpha="0.6" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M63.78,42.65 L62.81,44.17" android:strokeColor="#FFFFFF" android:strokeAlpha="0.6" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M70.49,50.31 L67.59,51.66" android:strokeColor="#FFFFFF" android:strokeAlpha="0.6" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M72.04,60.38 L70.26,60.14" android:strokeColor="#FFFFFF" android:strokeAlpha="0.6" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M67.94,69.70 L65.49,67.64" android:strokeColor="#FFFFFF" android:strokeAlpha="0.6" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M52.3,59.4 L69.2,43.4 L55.6,61.8 Z" android:fillColor="#FFFFFF" />
+    <path android:pathData="M54,60.6 m-3.6,0 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0" android:fillColor="#FFFFFF" />
+    <path android:pathData="M43.5,79.5 m-6.2,0 a6.2,6.2 0 1,0 12.4,0 a6.2,6.2 0 1,0 -12.4,0" android:fillColor="#FFFFFF" />
+    <path android:pathData="M54.5,75 m-8.4,0 a8.4,8.4 0 1,0 16.8,0 a8.4,8.4 0 1,0 -16.8,0" android:fillColor="#FFFFFF" />
+    <path android:pathData="M65,79.8 m-5.8,0 a5.8,5.8 0 1,0 11.6,0 a5.8,5.8 0 1,0 -11.6,0" android:fillColor="#FFFFFF" />
+    <path android:pathData="M43.5,80 m-5.6,0 a5.6,5.6 0 1,0 11.2,0 a5.6,5.6 0 1,0 -11.2,0" android:fillColor="#FFFFFF" />
+    <path android:pathData="M43.5,79 h21.5 v6.6 h-21.5 z" android:fillColor="#FFFFFF" />
+</vector>

@@ -441,9 +441,9 @@
     <string name="clr_failed">Échec de l’effacement (%1$s).</string>
     <string name="later">Plus tard</string>
     <string name="coffee_title">Offrir un café au développeur</string>
-    <string name="coffee_menu_text">L’application est gratuite, sans publicité ni pistage. Si elle vous aide, vous pouvez offrir un café au développeur (ouvre la page web Buy Me a Coffee).</string>
+    <string name="coffee_menu_text">L’application est gratuite, sans publicité ni pistage. Si elle vous aide, glissez une pièce pour un café (ouvre la page web Buy Me a Coffee).</string>
     <string name="coffee_prompt_title">WhiteSmoke vous est utile ?</string>
-    <string name="coffee_prompt_text">L’application est gratuite et sans publicité. Un café aide le développeur à créer de nouvelles fonctions. Cette fenêtre n’apparaît que rarement.</string>
+    <string name="coffee_prompt_text">Si WhiteSmoke vous est utile, glissez une pièce dans la tirelire à café ☕ – c’est ce qui garde l’app gratuite et sans publicité. Aucune obligation : ce message n’apparaît que de temps en temps.</string>
     <string name="coffee_yes">Offrir un café ☕</string>
     <string name="coffee_later">Peut-être plus tard</string>
     <string name="bars_title">Valeurs clés</string>
@@ -461,6 +461,9 @@
     <string name="compare_title">Comparer les essais</string>
     <string name="compare_hint">Cochez jusqu’à 6 essais (aussi d’autres véhicules) – ils s’affichent sur le même graphique en couleurs différentes.</string>
     <string-array name="coffee_jokes">
+        <item>Votre voiture a besoin d’huile, le développeur a besoin de café. Les deux font tourner les choses rondement. ☕</item>
+        <item>Voyant moteur : OK. Voyant développeur : niveau de café bas.</item>
+        <item>Vidange tous les 15 000 km ; recharge de café du développeur toutes les quelques heures.</item>
         <item>Diagnostic : P0CAF – taux de caféine du développeur bas. Action conseillée : un café.</item>
         <item>Votre moteur tourne au carburant. Le développeur tourne au café. ☕</item>
         <item>Toutes les valeurs dans la plage – sauf la caféine du développeur : SOUS LA PLAGE.</item>

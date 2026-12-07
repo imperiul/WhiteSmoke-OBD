@@ -450,12 +450,15 @@
     <string name="clr_failed">Brisanje ni uspelo (%1$s).</string>
     <string name="later">Kasneje</string>
     <string name="coffee_title">Častite razvijalca s kavo</string>
-    <string name="coffee_menu_text">Aplikacija je brezplačna, brez oglasov in brez sledenja. Če vam koristi, lahko razvijalca častite s kavo (odpre se spletna stran Buy Me a Coffee).</string>
+    <string name="coffee_menu_text">Aplikacija je brezplačna, brez oglasov in brez sledenja. Če vam koristi, vrzite kovanec za kavo (odpre se spletna stran Buy Me a Coffee).</string>
     <string name="coffee_prompt_title">Vam WhiteSmoke pomaga?</string>
-    <string name="coffee_prompt_text">Aplikacija je brezplačna in brez oglasov. Kava razvijalcu pomaga pri novih funkcijah. To okno se pokaže le redko.</string>
+    <string name="coffee_prompt_text">Če vam WhiteSmoke koristi, vrzite kovanec za kavo ☕ – aplikacija tako ostane brezplačna in brez oglasov. Brez pritiska: to sporočilo se pokaže le občasno.</string>
     <string name="coffee_yes">Častim kavo ☕</string>
     <string name="coffee_later">Mogoče drugič</string>
     <string-array name="coffee_jokes">
+        <item>Avto potrebuje olje, razvijalec pa kavo. Oboje poskrbi, da vse teče gladko. ☕</item>
+        <item>Lučka motorja: v redu. Lučka razvijalca: zmanjkuje kave.</item>
+        <item>Menjava olja na 15.000 km, polnjenje kave pri razvijalcu na vsakih nekaj ur.</item>
         <item>Diagnoza: P0CAF – nizka raven kofeina pri razvijalcu. Priporočen ukrep: ena kava.</item>
         <item>Vaš motor teče na gorivo. Razvijalec teče na kavo. ☕</item>
         <item>Vse vrednosti v mejah – razen kofeina pri razvijalcu: POD MEJO.</item>

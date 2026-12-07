@@ -1,10 +1,12 @@
+<p align="center"><img src="docs/logo.png" width="128" alt="WhiteSmoke OBD logo"></p>
+
 # WhiteSmoke OBD
 
 Free Android app that connects to your car's OBD2 port through an **ELM327** adapter and shows live vehicle data in
 plain language. No ads, no tracking, no account. Licensed under Apache 2.0 – use at your own risk (see below).
 
 **Download:** [latest release](../../releases/latest) → `WhiteSmokeOBD-<version>-debug.apk` (Android 7.0+).
-**User guide:** [docs/NAVODILA_EN.md](docs/NAVODILA_EN.md)
+**User guide:** [PDF](docs/WhiteSmoke-OBD-User-Guide.pdf) · [online](docs/NAVODILA_EN.md)
 
 ## Features
 

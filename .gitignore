@@ -24,6 +24,8 @@ dokumentacija/
 orodja/dokumentacija/
 docs/*
 !docs/NAVODILA_EN.md
+!docs/WhiteSmoke-OBD-User-Guide.pdf
+!docs/logo.png
 *.bundle
 
 # iOS: projekt Xcode in izhodi gradnje se ustvarijo na gradbenem strežniku

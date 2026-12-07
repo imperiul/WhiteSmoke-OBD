@@ -441,9 +441,9 @@
     <string name="clr_failed">Kasowanie nieudane (%1$s).</string>
     <string name="later">Później</string>
     <string name="coffee_title">Postaw twórcy kawę</string>
-    <string name="coffee_menu_text">Aplikacja jest darmowa, bez reklam i bez śledzenia. Jeśli ci się przydaje, możesz postawić twórcy kawę (otwiera stronę Buy Me a Coffee).</string>
+    <string name="coffee_menu_text">Aplikacja jest darmowa, bez reklam i bez śledzenia. Jeśli ci się przydaje, wrzuć monetę na kawę (otwiera stronę Buy Me a Coffee).</string>
     <string name="coffee_prompt_title">Czy WhiteSmoke ci się przydaje?</string>
-    <string name="coffee_prompt_text">Aplikacja jest darmowa i bez reklam. Kawa pomaga twórcy rozwijać nowe funkcje. To okno pojawia się tylko rzadko.</string>
+    <string name="coffee_prompt_text">Jeśli WhiteSmoke ci się przydaje, wrzuć monetę do słoika na kawę ☕ – dzięki temu aplikacja pozostaje darmowa i bez reklam. Bez presji: ta wiadomość pojawia się tylko od czasu do czasu.</string>
     <string name="coffee_yes">Postaw kawę ☕</string>
     <string name="coffee_later">Może następnym razem</string>
     <string name="bars_title">Kluczowe wartości</string>
@@ -461,6 +461,9 @@
     <string name="compare_title">Porównaj przejazdy</string>
     <string name="compare_hint">Wybierz do 6 przejazdów (także innych pojazdów) – zostaną pokazane na jednym wykresie w różnych kolorach.</string>
     <string-array name="coffee_jokes">
+        <item>Twoje auto potrzebuje oleju, a twórca – kawy. Jedno i drugie sprawia, że wszystko działa płynnie. ☕</item>
+        <item>Kontrolka silnika: OK. Kontrolka twórcy: niski poziom kawy.</item>
+        <item>Wymiana oleju co 15 000 km; dolewka kawy u twórcy co kilka godzin.</item>
         <item>Diagnoza: P0CAF – niski poziom kofeiny u twórcy. Zalecane działanie: kawa.</item>
         <item>Twój silnik jeździ na paliwie. Twórca jeździ na kawie. ☕</item>
         <item>Wszystkie wartości w zakresie – oprócz kofeiny twórcy: PONIŻEJ ZAKRESU.</item>

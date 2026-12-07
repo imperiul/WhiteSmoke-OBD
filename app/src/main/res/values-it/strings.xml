@@ -441,9 +441,9 @@
     <string name="clr_failed">Cancellazione non riuscita (%1$s).</string>
     <string name="later">Più tardi</string>
     <string name="coffee_title">Offri un caffè allo sviluppatore</string>
-    <string name="coffee_menu_text">L’app è gratuita, senza pubblicità e senza tracciamento. Se ti è utile, puoi offrire un caffè allo sviluppatore (apre la pagina web Buy Me a Coffee).</string>
+    <string name="coffee_menu_text">L’app è gratuita, senza pubblicità e senza tracciamento. Se ti è utile, lascia una moneta per un caffè (apre la pagina web Buy Me a Coffee).</string>
     <string name="coffee_prompt_title">WhiteSmoke ti è utile?</string>
-    <string name="coffee_prompt_text">L’app è gratuita e senza pubblicità. Un caffè aiuta lo sviluppatore a creare nuove funzioni. Questa finestra appare solo raramente.</string>
+    <string name="coffee_prompt_text">Se WhiteSmoke ti è utile, lascia una moneta nel barattolo del caffè ☕: così l’app resta gratuita e senza pubblicità. Nessuna pressione: questo messaggio compare solo ogni tanto.</string>
     <string name="coffee_yes">Offri un caffè ☕</string>
     <string name="coffee_later">Magari la prossima volta</string>
     <string name="bars_title">Valori chiave</string>
@@ -461,6 +461,9 @@
     <string name="compare_title">Confronta prove</string>
     <string name="compare_hint">Seleziona fino a 6 prove (anche di altri veicoli) – vengono mostrate nello stesso grafico con colori diversi.</string>
     <string-array name="coffee_jokes">
+        <item>La tua auto ha bisogno di olio, lo sviluppatore di caffè. Entrambi fanno girare tutto alla perfezione. ☕</item>
+        <item>Spia motore: OK. Spia sviluppatore: livello di caffè basso.</item>
+        <item>Cambio olio ogni 15.000 km; rabbocco di caffè dello sviluppatore ogni poche ore.</item>
         <item>Diagnosi: P0CAF – livello di caffeina dello sviluppatore basso. Intervento consigliato: un caffè.</item>
         <item>Il tuo motore va a carburante. Lo sviluppatore va a caffè. ☕</item>
         <item>Tutti i valori nell’intervallo – tranne la caffeina dello sviluppatore: SOTTO L’INTERVALLO.</item>

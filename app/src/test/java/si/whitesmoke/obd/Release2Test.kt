@@ -62,7 +62,7 @@ class Release2Test {
         assertFalse(Coffee.shouldAsk(first + 2 * day, first, 10, 0, 0))   // premalo dni
         assertFalse(Coffee.shouldAsk(first + 10 * day, first, 2, 0, 0))   // premalo povezav
         assertTrue(Coffee.shouldAsk(first + 10 * day, first, 3, 0, 0))
-        assertFalse(Coffee.shouldAsk(first + 20 * day, first, 9, first + 10 * day, 0)) // pred 30 dnevi
+        assertFalse(Coffee.shouldAsk(first + 20 * day, first, 9, first + 10 * day, 0)) // pred 21 dnevi
         assertTrue(Coffee.shouldAsk(first + 41 * day, first, 9, first + 10 * day, 0))
         assertFalse(Coffee.shouldAsk(first + 100 * day, first, 9, first + 10 * day, first + 10 * day)) // po kliku 120 dni
     }

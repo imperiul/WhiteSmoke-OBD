@@ -441,9 +441,9 @@
     <string name="clr_failed">Error al borrar (%1$s).</string>
     <string name="later">Más tarde</string>
     <string name="coffee_title">Invitar un café al desarrollador</string>
-    <string name="coffee_menu_text">La aplicación es gratuita, sin anuncios ni rastreo. Si le ayuda, puede invitar un café al desarrollador (abre la página web Buy Me a Coffee).</string>
+    <string name="coffee_menu_text">La aplicación es gratuita, sin anuncios ni rastreo. Si le ayuda, eche una moneda para un café (abre la página web Buy Me a Coffee).</string>
     <string name="coffee_prompt_title">¿Le ayuda WhiteSmoke?</string>
-    <string name="coffee_prompt_text">La aplicación es gratuita y sin anuncios. Un café ayuda al desarrollador a crear nuevas funciones. Esta ventana aparece muy rara vez.</string>
+    <string name="coffee_prompt_text">Si WhiteSmoke le resulta útil, eche una moneda en el bote del café ☕: así la app sigue siendo gratuita y sin anuncios. Sin presión: este mensaje solo aparece de vez en cuando.</string>
     <string name="coffee_yes">Invitar un café ☕</string>
     <string name="coffee_later">Quizá la próxima vez</string>
     <string name="bars_title">Valores clave</string>
@@ -461,6 +461,9 @@
     <string name="compare_title">Comparar intentos</string>
     <string name="compare_hint">Marque hasta 6 intentos (también de otros vehículos): se muestran en el mismo gráfico con colores distintos.</string>
     <string-array name="coffee_jokes">
+        <item>Su coche necesita aceite; el desarrollador, café. Ambos hacen que todo funcione sin problemas. ☕</item>
+        <item>Testigo del motor: OK. Testigo del desarrollador: nivel de café bajo.</item>
+        <item>Cambio de aceite cada 15.000 km; recarga de café del desarrollador cada pocas horas.</item>
         <item>Diagnóstico: P0CAF – nivel de cafeína del desarrollador bajo. Acción recomendada: un café.</item>
         <item>Su motor funciona con combustible. El desarrollador funciona con café. ☕</item>
         <item>Todos los valores dentro del rango, salvo la cafeína del desarrollador: POR DEBAJO DEL RANGO.</item>
