@@ -309,7 +309,7 @@ private fun CompareSection(app: WhiteSmokeApp, spec: RunSpec, results: List<Acce
 private fun ResultView(app: WhiteSmokeApp, r: AccelResult, highlight: Boolean) {
     Text(stringResource(R.string.result_title, runLabel(r.spec.id)), fontWeight = FontWeight.Bold, color = LocalStatus.current.ok)
     Text("${Fmt.num(r.timeS, 2)} s", fontSize = 48.sp, fontWeight = FontWeight.Bold)
-    if (r.spec.distanceM != null) KeyValue(stringResource(R.string.speed_at_402, Fmt.num(r.spec.distanceM, 0)), "${Fmt.num(r.endKmh, 1)} km/h")
+    r.spec.distanceM?.let { d -> KeyValue(stringResource(R.string.speed_at_402, Fmt.num(d, 0)), "${Fmt.num(r.endKmh, 1)} km/h") }
     r.split100S?.let { KeyValue(stringResource(R.string.split_100), "${Fmt.num(it, 2)} s") }
     KeyValue(stringResource(R.string.max_speed), "${Fmt.num(r.maxKmh, 0)} km/h")
     KeyValue(stringResource(R.string.distance), "${Fmt.num(r.distanceM, 0)} m")
@@ -393,8 +393,8 @@ private fun BrakingSection(app: WhiteSmokeApp) {
         if (events.isEmpty()) Text(stringResource(R.string.no_results_yet))
         events.take(8).forEachIndexed { i, e ->
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                Text((if (e.spec != null) stringResource(R.string.brake_test_label, brakeLabel(e.spec))
-                    else stringResource(R.string.brake_event_title, Fmt.num(e.startKmh, 0), Fmt.num(e.endKmh, 0))) +
+                Text((e.spec?.let { sp -> stringResource(R.string.brake_test_label, brakeLabel(sp)) }
+                    ?: stringResource(R.string.brake_event_title, Fmt.num(e.startKmh, 0), Fmt.num(e.endKmh, 0))) +
                     if (e.demo) " · " + stringResource(R.string.demo_tag) else "", fontWeight = FontWeight.Bold)
                 KeyValue(stringResource(R.string.avg_decel), "${Fmt.num(e.avgDecel, 1)} m/s² (${Fmt.num(e.avgDecel / G, 2)} g)")
                 KeyValue(stringResource(R.string.peak_decel), "${Fmt.num(e.peakDecel, 1)} m/s²")

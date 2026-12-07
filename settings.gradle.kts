@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "WhiteSmokeOBD"
 include(":app")
+include(":shared")

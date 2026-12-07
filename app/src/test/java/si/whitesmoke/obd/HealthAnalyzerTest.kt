@@ -1,5 +1,7 @@
 package si.whitesmoke.obd
 
+import si.whitesmoke.obd.data.fromJson
+import si.whitesmoke.obd.data.toJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

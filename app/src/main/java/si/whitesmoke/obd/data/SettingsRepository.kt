@@ -1,9 +1,11 @@
 package si.whitesmoke.obd.data
 
 import android.content.Context
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 import si.whitesmoke.obd.i18n.AppLanguage
@@ -112,7 +114,7 @@ data class Settings(
  * Lokalna hramba (FS-DSH-04): nastavitve, postavitev prve strani in zgodovina meritev ostanejo na telefonu
  * (SharedPreferences + JSON). Nič se ne pošilja drugam; edina izjema je izrecno iskanje podatkov vozila (VehicleLookup).
  */
-class SettingsRepository(context: Context) {
+class SettingsRepository(context: Context) : AppStore {
 
     private val prefs = context.getSharedPreferences("whitesmoke", Context.MODE_PRIVATE)
 
@@ -127,6 +129,9 @@ class SettingsRepository(context: Context) {
     )
     val activeId: StateFlow<String> = _activeId.asStateFlow()
 
+    override val activeSpec: VehicleSpec? get() = activeVehicle.spec
+    override val healthBackground: Flow<Boolean> get() = settings.map { it.healthBackground }
+
     val activeVehicle: Vehicle get() = _vehicles.value.firstOrNull { it.id == _activeId.value } ?: _vehicles.value.first()
 
     private val _dashboard = MutableStateFlow(loadDashboard())
@@ -140,7 +145,7 @@ class SettingsRepository(context: Context) {
 
     /** povzetki voženj aktivnega vozila za trende (FS-HLT-03), najstarejši prvi */
     private val _drives = MutableStateFlow(loadDrives())
-    val drives: StateFlow<List<DriveSummary>> = _drives.asStateFlow()
+    override val drives: StateFlow<List<DriveSummary>> = _drives.asStateFlow()
 
     // -------------------------------------------------------------------------------- nastavitve
     fun update(change: (Settings) -> Settings) {
@@ -310,7 +315,7 @@ class SettingsRepository(context: Context) {
 
     // -------------------------------------------------------------------------------- vožnje (trendi)
     /** Doda povzetek vožnje k aktivnemu vozilu (največ 60, samo na telefonu, brez lokacije). */
-    fun addDrive(d: DriveSummary) {
+    override fun addDrive(d: DriveSummary) {
         val list = (_drives.value + d).takeLast(60)
         _drives.value = list
         prefs.edit().putString(vk("drives"), JSONArray().apply { list.forEach { put(it.toJson()) } }.toString()).apply()
@@ -327,9 +332,9 @@ class SettingsRepository(context: Context) {
     }.getOrElse { emptyList() }
 
     // -------------------------------------------------------------------------------- meritve
-    fun addAccel(r: AccelResult) = saveAccel((listOf(r) + _accel.value).take(50))
+    override fun addAccel(r: AccelResult) { saveAccel((listOf(r) + _accel.value).take(50)) }
     fun deleteAccel(r: AccelResult) = saveAccel(_accel.value - r)
-    fun addBrake(e: BrakeEvent) = saveBrakes((listOf(e) + _brakes.value).take(30))
+    override fun addBrake(e: BrakeEvent) { saveBrakes((listOf(e) + _brakes.value).take(30)) }
     fun clearBrakes() = saveBrakes(emptyList())
 
     /** rezultati meritev poljubnega vozila – za rekorde vseh vozil (FS-MER-08) */
