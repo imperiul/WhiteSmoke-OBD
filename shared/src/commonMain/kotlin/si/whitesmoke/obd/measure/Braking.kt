@@ -1,5 +1,7 @@
 package si.whitesmoke.obd.measure
 
+import si.whitesmoke.obd.platform.currentTimeMillis
+
 import kotlin.math.max
 
 const val G = 9.80665
@@ -42,7 +44,7 @@ data class BrakeEvent(
  */
 class BrakingMonitor(
     private val demo: Boolean = false,
-    private val now: () -> Long = System::currentTimeMillis,
+    private val now: () -> Long = ::currentTimeMillis,
     private val startDecel: Double = 3.0,
     private val endDecel: Double = 1.0,
     private val minStartKmh: Double = 20.0,

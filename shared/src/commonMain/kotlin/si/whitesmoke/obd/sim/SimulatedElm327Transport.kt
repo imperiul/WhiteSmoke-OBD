@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.sim
 
+
 import si.whitesmoke.obd.platform.fixed
 import si.whitesmoke.obd.platform.hex
 
@@ -44,7 +45,7 @@ class SimulatedElm327Transport(
             val i = pending.indexOf("\r")
             if (i < 0) break
             val cmd = pending.substring(0, i).trim()
-            pending.delete(0, i + 1)
+            pending.deleteRange(0, i + 1)
             respond(cmd)
         }
     }

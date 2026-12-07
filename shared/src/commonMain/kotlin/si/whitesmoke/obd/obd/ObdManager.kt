@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.obd
 
+
 import kotlin.concurrent.Volatile
 import si.whitesmoke.obd.platform.Lock
 import si.whitesmoke.obd.platform.withLock
@@ -232,7 +233,7 @@ class ObdManager {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = ConnectionState.Failed(e.message ?: e.javaClass.simpleName)
+                _state.value = ConnectionState.Failed(e.message ?: (e::class.simpleName ?: "Exception"))
                 runCatching { t.close() }
             }
         }

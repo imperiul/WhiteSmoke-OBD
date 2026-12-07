@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.health
 
+
 import si.whitesmoke.obd.platform.formatNumber
 
 import si.whitesmoke.obd.data.FuelType
@@ -326,7 +327,7 @@ object HealthAnalyzer {
         if (i.monitor.isEmpty()) return
         // izpadi vžiga po valjih (TID 0B povprečje, 0C zadnja vožnja)
         val misfires = i.monitor.filter { it.cylinder != null && it.tid in setOf(0x0B, 0x0C) && it.value > 0 }
-            .groupBy { it.cylinder!! }.mapValues { (_, t) -> t.maxOf { it.value } }.toSortedMap()
+            .groupBy { it.cylinder!! }.mapValues { (_, t) -> t.maxOf { it.value } }.toList().sortedBy { it.first }.toMap()
         if (misfires.isNotEmpty()) {
             val list = misfires.keys.joinToString(", ")
             val worst = misfires.maxByOrNull { it.value }!!

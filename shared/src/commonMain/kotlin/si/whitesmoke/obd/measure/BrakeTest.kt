@@ -1,5 +1,7 @@
 package si.whitesmoke.obd.measure
 
+import si.whitesmoke.obd.platform.currentTimeMillis
+
 import kotlin.math.max
 
 /**
@@ -35,7 +37,7 @@ enum class BrakeAbort { SPEED_ROSE, TIMEOUT }
 class BrakeTest(
     val spec: BrakeSpec,
     private val demo: Boolean = false,
-    private val now: () -> Long = System::currentTimeMillis,
+    private val now: () -> Long = ::currentTimeMillis,
     private val maxDurationS: Double = 30.0,
 ) {
     var state: BrakeTestState = BrakeTestState.Approach(null, false)

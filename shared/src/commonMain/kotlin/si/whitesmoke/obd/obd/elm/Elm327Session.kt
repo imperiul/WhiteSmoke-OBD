@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.obd.elm
 
+
 import kotlin.concurrent.Volatile
 import si.whitesmoke.obd.platform.hex
 import si.whitesmoke.obd.platform.latin1
@@ -56,7 +57,7 @@ class Elm327Session(
                 val p = sb.indexOf(">")
                 if (p < 0) break
                 val seg = sb.substring(0, p)
-                sb.delete(0, p + 1)
+                sb.deleteRange(0, p + 1)
                 if (expected != null && !belongsTo(seg, expected)) {
                     resyncCount++
                     log("$command: zavržen zaostal odgovor »${seg.trim().replace(Regex("\\s+"), " ").take(40)}«")

@@ -1,5 +1,7 @@
 package si.whitesmoke.obd.measure
 
+import si.whitesmoke.obd.platform.currentTimeMillis
+
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -65,7 +67,7 @@ enum class AbortReason { SPEED_DROPPED, TIMEOUT, STOPPED, NO_DATA }
 class AccelerationTimer(
     private val spec: RunSpec,
     private val demo: Boolean = false,
-    private val now: () -> Long = System::currentTimeMillis,
+    private val now: () -> Long = ::currentTimeMillis,
     private val maxDurationS: Double = 90.0,
 ) {
     var state: TimerState = TimerState.NeedsSetup
