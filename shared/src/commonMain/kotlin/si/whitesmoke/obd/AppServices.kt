@@ -1,0 +1,60 @@
+package si.whitesmoke.obd
+
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import si.whitesmoke.obd.data.Coffee
+import si.whitesmoke.obd.data.Recorder
+import si.whitesmoke.obd.data.SettingsRepository
+import si.whitesmoke.obd.gps.GpsSource
+import si.whitesmoke.obd.health.BatteryWatch
+import si.whitesmoke.obd.health.HealthMonitor
+import si.whitesmoke.obd.i18n.Lang
+import si.whitesmoke.obd.measure.MeasurementController
+import si.whitesmoke.obd.measure.TripWatch
+import si.whitesmoke.obd.obd.ObdManager
+import si.whitesmoke.obd.obd.vin.VinInfo
+import si.whitesmoke.obd.platform.AppPlatform
+import si.whitesmoke.obd.platform.PlatformUi
+
+/**
+ * Vsebnik storitev za celotno aplikacijo (en primerek, živi toliko kot proces) – enak na Androidu in iPhonu.
+ * [platform] in [ui] dajo storitve in dele vmesnika, ki so odvisni od telefona.
+ */
+class AppServices(val platform: AppPlatform, val ui: PlatformUi) {
+    val settings = SettingsRepository(platform.prefs)
+    val obd: ObdManager
+    val measurements: MeasurementController
+    val gps: GpsSource
+    val health: HealthMonitor
+    val coffee = Coffee.Store(platform.prefs)
+    val battery: BatteryWatch
+    val trip: TripWatch
+    val recorder: Recorder
+
+    init {
+        Lang.current = settings.settings.value.language
+        obd = ObdManager().apply { profile = settings.settings.value.profile }
+        measurements = MeasurementController(obd, settings)
+        gps = GpsSource(platform.location, obd)
+        health = HealthMonitor(obd, settings)
+        battery = BatteryWatch(obd)
+        trip = TripWatch(obd, settings)
+        recorder = Recorder(obd, platform.records)
+        MainScope().launch { obd.vehicle.collect { info -> if (info != null && obd.demoVehicle == null) matchVehicle(settings, info) } }
+    }
+
+    companion object {
+        /**
+         * Prepoznava vozila ob povezavi (FS-VOZ-03): znan VIN izbere svoj profil; izbrani profil brez VIN ga
+         * prevzame. Če ima izbrani profil drug VIN, se nič ne spremeni – zaslon Vozilo ponudi novo vozilo.
+         */
+        fun matchVehicle(repo: SettingsRepository, info: VinInfo) {
+            val known = repo.vehicles.value.firstOrNull { it.vin == info.vin }
+            val active = repo.activeVehicle
+            when {
+                known != null -> if (known.id != active.id) repo.selectVehicle(known.id)
+                active.vin == null -> repo.updateVehicle(active.id) { it.copy(vin = info.vin, make = info.make, year = info.modelYear) }
+            }
+        }
+    }
+}

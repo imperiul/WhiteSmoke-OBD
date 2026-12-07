@@ -1,0 +1,131 @@
+package si.whitesmoke.obd.platform
+
+import androidx.compose.runtime.Composable
+import si.whitesmoke.obd.data.Vehicle
+
+/**
+ * Storitve telefona, ki jih skupna koda potrebuje (Android: app/…/AndroidPlatform, iPhone: iosMain/IosPlatform).
+ * Vse, kar zadeva brskalnik, odložišče ali datoteke, sproži le uporabnik s pritiskom gumba.
+ */
+interface AppPlatform {
+    /** Trajna hramba nastavitev (Android: SharedPreferences `whitesmoke`, iPhone: NSUserDefaults). */
+    val prefs: Prefs
+    val versionName: String
+    /** razvojna gradnja (demo in podobno) */
+    val isDebug: Boolean
+    val location: LocationProvider
+    val records: RecordStorage
+
+    /** Odpre spletni naslov v brskalniku telefona; false, če ni brskalnika. */
+    fun openUrl(url: String): Boolean
+    /** Iskanje na spletu z brskalnikom telefona (iskanje izvede brskalnik, ne aplikacija). */
+    fun webSearch(query: String)
+    fun copyText(text: String)
+    fun readClipboard(): String?
+    /** Kratko obvestilo na zaslonu. */
+    fun toast(text: String)
+    /** Zapre aplikacijo (zavrnitev pogojev uporabe). Na iPhonu se aplikacija ne zapira – ostane pri pogojih. */
+    fun exitApp()
+}
+
+/** Enak vmesnik kot Androidov SharedPreferences (zato se SettingsRepository skoraj ni spremenil). */
+interface Prefs {
+    fun getString(key: String, def: String?): String?
+    fun getBoolean(key: String, def: Boolean): Boolean
+    fun getInt(key: String, def: Int): Int
+    fun getLong(key: String, def: Long): Long
+    fun getFloat(key: String, def: Float): Float
+    fun contains(key: String): Boolean
+    fun edit(): PrefsEditor
+}
+
+interface PrefsEditor {
+    fun putString(key: String, value: String?): PrefsEditor
+    fun putBoolean(key: String, value: Boolean): PrefsEditor
+    fun putInt(key: String, value: Int): PrefsEditor
+    fun putLong(key: String, value: Long): PrefsEditor
+    fun putFloat(key: String, value: Float): PrefsEditor
+    fun remove(key: String): PrefsEditor
+    fun apply()
+}
+
+/** Ena lokacija GPS (samo v pomnilniku, nikoli shranjena). */
+class GpsFix(
+    val lat: Double,
+    val lon: Double,
+    val altitude: Double?,
+    /** m/s */
+    val speed: Double?,
+    val bearing: Double?,
+    val accuracy: Double?,
+)
+
+/** Lokacija telefona v živo (Android LocationManager, iPhone CoreLocation). */
+interface LocationProvider {
+    fun hasPermission(): Boolean
+    /** Začne poslušati; false, če ni mogoče. */
+    fun start(onFix: (GpsFix) -> Unit): Boolean
+    fun stop()
+}
+
+/** Datoteka posnetka CSV (FS-SNE-01). */
+interface RecordFile {
+    val name: String
+    fun writeLine(line: String)
+    fun flush()
+    fun close()
+}
+
+interface RecordStorage {
+    /** Nova datoteka (stari posnetki se zbrišejo). */
+    fun create(): RecordFile
+    /** Odpre okno za deljenje datoteke (e-pošta, Datoteke …). */
+    fun share(file: RecordFile)
+}
+
+/**
+ * Deli vmesnika, ki so na vsakem telefonu drugačni: izbira adapterja (Android: Bluetooth Classic + BLE;
+ * iPhone: BLE + Wi-Fi) in prošnja za dovoljenje za lokacijo.
+ */
+interface PlatformUi {
+    /**
+     * Gumbi za izbiro in ponovno povezavo adapterja z obvestili. [extra] = skupni gumbi (npr. Prekini), ki se
+     * prikažejo v isti vrsti.
+     */
+    @Composable
+    fun AdapterControls(app: si.whitesmoke.obd.AppServices, active: Vehicle, extra: @Composable () -> Unit)
+
+    /** Vrne funkcijo, ki vpraša za dovoljenje za lokacijo; [onResult] se pokliče po odgovoru. */
+    @Composable
+    fun rememberLocationRequest(onResult: () -> Unit): () -> Unit
+}
+
+/** Odgovor spletnega vira (koda HTTP in besedilo). */
+class HttpResponse(val code: Int, val body: String)
+
+/**
+ * GET brez preusmeritev (pošlje se le naslov; brez piškotkov in podatkov o telefonu). Klic le na pritisk gumba
+ * (VehicleLookup, EuVehicleData).
+ */
+expect suspend fun httpGet(url: String, connectTimeoutMs: Int, readTimeoutMs: Int): HttpResponse
+
+/** Odstrani naglasna znamenja: "Škoda" → "Skoda" (kot Normalizer NFD + odstranitev \p{M}). */
+expect fun stripAccents(s: String): String
+
+/** Število v zapisu jezika ([langCode] = "en", "sl" …): ločilo tisočic in decimalna vejica/pika. */
+expect fun formatLocalized(v: Double, decimals: Int, langCode: String): String
+
+/** Kratek datum in ura v zapisu jezika (kot DateFormat SHORT/SHORT). */
+expect fun formatDateTimeShort(ms: Long, langCode: String): String
+
+/** Zakodira besedilo za spletni naslov (kot URLEncoder UTF-8, presledek = %20). */
+fun urlEncode(s: String): String {
+    val sb = StringBuilder()
+    for (b in s.encodeToByteArray()) {
+        val c = b.toInt() and 0xFF
+        val ch = c.toChar()
+        if (ch in 'a'..'z' || ch in 'A'..'Z' || ch in '0'..'9' || ch == '.' || ch == '-' || ch == '*' || ch == '_') sb.append(ch)
+        else sb.append('%').append(c.hex(2))
+    }
+    return sb.toString()
+}

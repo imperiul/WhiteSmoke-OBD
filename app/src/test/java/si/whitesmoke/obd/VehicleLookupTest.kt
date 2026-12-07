@@ -2,7 +2,7 @@ package si.whitesmoke.obd
 
 import si.whitesmoke.obd.data.fromJson
 import si.whitesmoke.obd.data.toJson
-import org.json.JSONObject
+import si.whitesmoke.obd.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

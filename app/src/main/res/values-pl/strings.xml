@@ -134,6 +134,14 @@
     <string name="no_paired">Brak sparowanych urządzeń.</string>
     <string name="ble_scan">Szukaj adapterów BLE</string>
     <string name="ble_scanning">Wyszukiwanie …</string>
+    <string name="wifi_title">Adapter Wi-Fi</string>
+    <string name="wifi_host">Adres IP</string>
+    <string name="wifi_port">Port</string>
+    <string name="wifi_connect">Połącz</string>
+    <string name="wifi_bad_address">Wpisz prawidłowy adres IP i port (np. 192.168.0.10 i 35000).</string>
+    <string name="ble_none">Nie znaleziono jeszcze adaptera BLE. Włącz zapłon i pozostaw adapter podłączony.</string>
+    <string name="ios_adapter_note">Na iPhonie działają tylko adaptery ELM327 z Bluetooth LE (BLE 4.0) lub Wi-Fi. Adaptery z klasycznym Bluetooth (SPP) nie są obsługiwane przez iPhone’a – Apple na to nie pozwala.</string>
+    <string name="ios_pairing_hint">Adapterów BLE nie paruje się w ustawieniach iPhone’a – wyszukaj je tutaj przyciskiem wyszukiwania BLE. W przypadku adaptera Wi-Fi najpierw połącz się z jego siecią Wi-Fi (np. WiFi_OBDII) w ustawieniach iPhone’a, a potem naciśnij Połącz.</string>
     <string name="diag_title">Diagnostyka połączenia</string>
     <string name="diag_elm">Układ ELM</string>
     <string name="diag_protocol">Protokół pojazdu</string>

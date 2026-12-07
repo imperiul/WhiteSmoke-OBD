@@ -140,6 +140,14 @@
     <string name="no_paired">No paired devices.</string>
     <string name="ble_scan">Scan for BLE adapters</string>
     <string name="ble_scanning">Scanning …</string>
+    <string name="wifi_title">Wi-Fi adapter</string>
+    <string name="wifi_host">IP address</string>
+    <string name="wifi_port">Port</string>
+    <string name="wifi_connect">Connect</string>
+    <string name="wifi_bad_address">Enter a valid IP address and port (e.g. 192.168.0.10 and 35000).</string>
+    <string name="ble_none">No BLE adapter found yet. Switch on the ignition and keep the adapter plugged in.</string>
+    <string name="ios_adapter_note">On iPhone only Bluetooth LE (BLE 4.0) and Wi-Fi ELM327 adapters work. Classic Bluetooth (SPP) adapters cannot connect to an iPhone – Apple does not allow it.</string>
+    <string name="ios_pairing_hint">BLE adapters are not paired in the iPhone settings – find them here with the BLE scan. For a Wi-Fi adapter, first join its Wi-Fi network (e.g. WiFi_OBDII) in the iPhone settings, then tap Connect.</string>
     <string name="diag_title">Connection diagnostics</string>
     <string name="diag_elm">ELM chip</string>
     <string name="diag_protocol">Vehicle protocol</string>

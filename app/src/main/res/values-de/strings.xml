@@ -134,6 +134,14 @@
     <string name="no_paired">Keine gekoppelten Geräte.</string>
     <string name="ble_scan">Nach BLE-Adaptern suchen</string>
     <string name="ble_scanning">Suche läuft …</string>
+    <string name="wifi_title">WLAN-Adapter</string>
+    <string name="wifi_host">IP-Adresse</string>
+    <string name="wifi_port">Port</string>
+    <string name="wifi_connect">Verbinden</string>
+    <string name="wifi_bad_address">Geben Sie eine gültige IP-Adresse und einen Port ein (z. B. 192.168.0.10 und 35000).</string>
+    <string name="ble_none">Noch kein BLE-Adapter gefunden. Schalten Sie die Zündung ein und lassen Sie den Adapter eingesteckt.</string>
+    <string name="ios_adapter_note">Auf dem iPhone funktionieren nur ELM327-Adapter mit Bluetooth LE (BLE 4.0) oder WLAN. Adapter mit klassischem Bluetooth (SPP) werden vom iPhone nicht unterstützt – Apple erlaubt das nicht.</string>
+    <string name="ios_pairing_hint">BLE-Adapter werden nicht in den iPhone-Einstellungen gekoppelt – suchen Sie sie hier mit der BLE-Suche. Für einen WLAN-Adapter verbinden Sie sich zuerst in den iPhone-Einstellungen mit seinem WLAN (z. B. WiFi_OBDII) und tippen dann auf Verbinden.</string>
     <string name="diag_title">Verbindungsdiagnose</string>
     <string name="diag_elm">ELM-Chip</string>
     <string name="diag_protocol">Fahrzeugprotokoll</string>

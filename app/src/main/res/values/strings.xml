@@ -141,6 +141,14 @@
     <string name="no_paired">Ni seznanjenih naprav.</string>
     <string name="ble_scan">Išči BLE adapterje</string>
     <string name="ble_scanning">Iščem …</string>
+    <string name="wifi_title">Adapter Wi-Fi</string>
+    <string name="wifi_host">Naslov IP</string>
+    <string name="wifi_port">Vrata</string>
+    <string name="wifi_connect">Poveži</string>
+    <string name="wifi_bad_address">Vpišite pravilen naslov IP in vrata (npr. 192.168.0.10 in 35000).</string>
+    <string name="ble_none">Adapter BLE še ni najden. Vklopite kontakt in pustite adapter v vtičnici OBD.</string>
+    <string name="ios_adapter_note">Na iPhonu delujejo le adapterji ELM327 z Bluetooth LE (BLE 4.0) ali Wi-Fi. Adapterjev s klasičnim Bluetoothom (SPP) iPhone ne podpira – Apple tega ne dovoli.</string>
+    <string name="ios_pairing_hint">Adapterjev BLE ne seznanjate v nastavitvah iPhona – poiščite jih tukaj z iskanjem BLE. Za adapter Wi-Fi se najprej v nastavitvah iPhona povežite z njegovim omrežjem Wi-Fi (npr. WiFi_OBDII), nato pritisnite Poveži.</string>
     <string name="diag_title">Diagnostika povezave</string>
     <string name="diag_elm">Čip ELM</string>
     <string name="diag_protocol">Protokol vozila</string>

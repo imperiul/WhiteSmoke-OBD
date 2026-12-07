@@ -27,7 +27,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // zaslon ostane prižgan, dokler je aplikacija odprta (vožnja, meritve)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val app = application as WhiteSmokeApp
+        val host = application as WhiteSmokeApp
+        host.platform.activity = java.lang.ref.WeakReference(this)
+        val app = host.services
         Lang.current = app.settings.settings.value.language
         // demo način ni del vmesnika (odločitev lastnika 7. 12. 2026); za preizkuse na emulatorju le v razvojni gradnji
         if (si.whitesmoke.obd.BuildConfig.DEBUG && intent?.getBooleanExtra("demo", false) == true) app.obd.connectDemo()

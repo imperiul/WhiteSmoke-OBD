@@ -1,79 +1,141 @@
-# Gradnja iPhone različice brez Maca. Rezultat: nepodpisan WhiteSmokeOBD.ipa
-# (podpiše ga Sideloadly/SideStore z brezplačnim Apple ID ob namestitvi).
+# iPhone različica brez Maca (GitHub Actions, macOS). En posel, da se minute macOS ne podvajajo:
+#  1. skupna koda (Kotlin) – preizkusi v iPhone simulatorju in ogrodje Shared.framework,
+#  2. nepodpisan WhiteSmokeOBD-<različica>.ipa (podpiše ga Sideloadly/SideStore z brezplačnim Apple ID ob namestitvi),
+#  3. aplikacija v iPhone simulatorju (razvojna gradnja z demo vozilom) in posnetki zaslona za pregled,
+#  4. na zahtevo (ročni zagon, release = true) priloži .ipa izdaji v<različica> na GitHubu.
 name: iOS build
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Attach the .ipa to the GitHub release v<version>"
+        type: boolean
+        default: false
   push:
     branches: [main]
-    paths: ["ios/**", ".github/workflows/ios.yml"]
+    paths:
+      - "ios/**"
+      - "shared/**"
+      - "app/src/main/res/values*/strings.xml"
+      - "version.properties"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: write
 
 jobs:
-  build:
+  ios:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Version
+        run: |
+          VERSION=$(grep -E '^VERSION_NAME=' version.properties | cut -d= -f2 | tr -d ' \r')
+          BUILD=$(grep -E '^VERSION_CODE=' version.properties | cut -d= -f2 | tr -d ' \r')
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          echo "Version $VERSION ($BUILD)"
+
+      - name: Shared code - iOS tests and frameworks
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :shared:iosSimulatorArm64Test :shared:linkDebugFrameworkIosSimulatorArm64 :shared:linkReleaseFrameworkIosArm64
+          mkdir -p shared/build/xcode/iphoneos shared/build/xcode/iphonesimulator
+          cp -R shared/build/bin/iosArm64/releaseFramework/Shared.framework shared/build/xcode/iphoneos/
+          cp -R shared/build/bin/iosSimulatorArm64/debugFramework/Shared.framework shared/build/xcode/iphonesimulator/
+
+      - name: Shared test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shared-ios-tests
+          path: shared/build/reports/tests
+          retention-days: 30
+
       - name: Generate Xcode project
         working-directory: ios
-        run: xcodegen generate
-      - name: Build (unsigned)
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build .ipa (unsigned, release)
         working-directory: ios
         run: |
           xcodebuild -project WhiteSmokeOBD.xcodeproj -scheme WhiteSmokeOBD \
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
+            -derivedDataPath build MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
-      - name: Package .ipa
-        working-directory: ios
-        run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/WhiteSmokeOBD.app Payload/
-          zip -qr WhiteSmokeOBD.ipa Payload
-          ls -l WhiteSmokeOBD.ipa
+          zip -qr "WhiteSmokeOBD-$VERSION.ipa" Payload
+          ls -l "WhiteSmokeOBD-$VERSION.ipa"
+
       - uses: actions/upload-artifact@v4
         with:
           name: WhiteSmokeOBD-ipa
-          path: ios/WhiteSmokeOBD.ipa
-          retention-days: 30
+          path: ios/WhiteSmokeOBD-*.ipa
+          retention-days: 90
 
-  # Preizkus brez telefona: aplikacija se zažene v iPhone simulatorju (samo na macOS),
-  # posnetki zaslona se shranijo kot artefakt za pregled.
-  simulator:
-    runs-on: macos-15
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate Xcode project
-        working-directory: ios
-        run: xcodegen generate
-      - name: Build for simulator
+      - name: Build for simulator (debug, demo allowed)
         working-directory: ios
         run: |
           xcodebuild -project WhiteSmokeOBD.xcodeproj -scheme WhiteSmokeOBD \
             -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" build
+            -derivedDataPath build MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" build
+
+      # Preizkus brez telefona: ključni zasloni v svetli in temni temi ter v drugih jezikih.
       - name: Run in simulator and take screenshots
         working-directory: ios
         run: |
-          UDID=$(xcrun simctl list devices available | grep -m1 -E '^ +iPhone' | grep -oE '[0-9A-F-]{36}')
+          UDID=$(xcrun simctl list devices available | grep -m1 -E '^ +iPhone 1[5-7] ' | grep -oE '[0-9A-F-]{36}')
+          [ -z "$UDID" ] && UDID=$(xcrun simctl list devices available | grep -m1 -E '^ +iPhone' | grep -oE '[0-9A-F-]{36}')
           echo "Simulator: $(xcrun simctl list devices available | grep "$UDID")"
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryLevel 100 --cellularBars 4 || true
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/WhiteSmokeOBD.app
-          xcrun simctl launch "$UDID" si.whitesmoke.obd
-          sleep 8
           mkdir -p screenshots
-          xcrun simctl io "$UDID" screenshot screenshots/01-start.png
-          xcrun simctl ui "$UDID" appearance dark
-          sleep 3
-          xcrun simctl io "$UDID" screenshot screenshots/02-dark.png
+          shot() {
+            name=$1; shift
+            xcrun simctl terminate "$UDID" si.whitesmoke.obd 2>/dev/null || true
+            xcrun simctl launch "$UDID" si.whitesmoke.obd "$@"
+            sleep 12
+            xcrun simctl io "$UDID" screenshot "screenshots/$name.png"
+          }
+          shot 01-first-start
+          shot 02-dashboard -shot -demo -lang EN -theme LIGHT -tab DASHBOARD
+          shot 03-sensors -shot -demo -lang EN -theme LIGHT -tab SENSORS
+          shot 04-performance -shot -demo -lang EN -theme LIGHT -tab PERFORMANCE
+          shot 05-diagnosis -shot -demo -lang EN -theme LIGHT -tab DIAGNOSIS
+          shot 06-vehicle -shot -lang EN -theme LIGHT -tab CONNECTION
+          shot 07-settings -shot -lang EN -theme LIGHT -tab SETTINGS
+          shot 08-dashboard-dark -shot -demo -lang EN -theme DARK -tab DASHBOARD
+          shot 09-vehicle-dark -shot -lang EN -theme DARK -tab CONNECTION
+          shot 10-dashboard-de -shot -demo -lang DE -theme LIGHT -tab DASHBOARD
+          shot 11-sensors-sl -shot -demo -lang SL -theme LIGHT -tab SENSORS
+          xcrun simctl spawn "$UDID" log show --last 3m --predicate 'process == "WhiteSmokeOBD"' --style compact > screenshots/app-log.txt 2>&1 || true
+          ls -l screenshots
+
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: simulator-screenshots
           path: ios/screenshots
           retention-days: 30
+
+      - name: Attach .ipa to release v${{ env.VERSION }}
+        if: github.event_name == 'workflow_dispatch' && inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "v$VERSION" "ios/WhiteSmokeOBD-$VERSION.ipa" --clobber --repo "$GITHUB_REPOSITORY"

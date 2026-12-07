@@ -1,28 +1,42 @@
-import SwiftUI
+import UIKit
+import Shared
 
-// Začasni zaslon za iOS korak 1 (preizkus gradnje in namestitve).
-// V koraku 3 ga zamenja prava aplikacija (Compose Multiplatform).
-@main
-struct WhiteSmokeApp: App {
-    var body: some Scene {
-        WindowGroup { ContentView() }
+// Gostiteljska aplikacija za iPhone: prikaže skupni vmesnik (Compose Multiplatform, modul shared/).
+// Vsa logika in vsi zasloni so v Kotlinu – tukaj je samo okno, barva zgornje vrstice in prižgan zaslon.
+
+final class HostController: UIViewController {
+    private var dark = false
+
+    // ura in baterija v zgornji vrstici sledita temi aplikacije (svetla / temna)
+    override var preferredStatusBarStyle: UIStatusBarStyle { dark ? .lightContent : .darkContent }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let child = MainViewControllerKt.MainViewController(onDarkChange: { [weak self] isDark in
+            guard let self = self else { return }
+            self.dark = isDark.boolValue
+            self.setNeedsStatusBarAppearanceUpdate()
+        })
+        addChild(child)
+        child.view.frame = view.bounds
+        child.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(child.view)
+        child.didMove(toParent: self)
     }
 }
 
-struct ContentView: View {
-    private let petrol = Color(red: 0x0B / 255.0, green: 0x55 / 255.0, blue: 0x63 / 255.0)
+@main
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?
 
-    var body: some View {
-        VStack(spacing: 16) {
-            Text("WhiteSmoke OBD")
-                .font(.largeTitle.bold())
-                .foregroundColor(petrol)
-            Text("iPhone test build – step 1")
-                .font(.headline)
-            Text("If you can see this screen, building without a Mac and installing with a free Apple ID works.")
-                .font(.body)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 32)
-        }
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        let w = UIWindow(frame: UIScreen.main.bounds)
+        w.rootViewController = HostController()
+        w.makeKeyAndVisible()
+        window = w
+        // zaslon ostane prižgan, dokler je aplikacija odprta (vožnja, meritve) – kot na Androidu
+        application.isIdleTimerDisabled = true
+        return true
     }
 }

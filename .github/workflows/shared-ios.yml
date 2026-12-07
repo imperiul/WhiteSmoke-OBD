@@ -1,12 +1,9 @@
 # Skupna koda (Kotlin Multiplatform) za iPhone: prevod v ogrodje Shared in preizkusi v iPhone simulatorju.
-# Ločeno od ios.yml, da se ob spremembi skupne kode ne gradi še preizkusna aplikacija (minute macOS so drage).
+# Samo ročni zagon: ob vsaki spremembi to (in še .ipa ter posnetke) naredi ios.yml v enem poslu (minute macOS so drage).
 name: Shared code on iOS
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["shared/**", "build.gradle.kts", "settings.gradle.kts", "gradle.properties", ".github/workflows/shared-ios.yml"]
 
 jobs:
   shared:

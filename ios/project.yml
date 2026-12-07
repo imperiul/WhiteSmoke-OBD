@@ -1,5 +1,6 @@
-# Preizkusna iPhone aplikacija (iOS korak 1): preveri gradnjo brez Maca (GitHub Actions)
-# in namestitev s Sideloadly. Projekt Xcode ustvari XcodeGen (MIT) na gradbenem strežniku.
+# iPhone aplikacija WhiteSmoke OBD. Projekt Xcode ustvari XcodeGen (MIT) na gradbenem strežniku (GitHub Actions,
+# brez Maca). Vsi zasloni in logika so v Kotlinu (modul shared/ → ogrodje Shared.framework, ki ga pred tem zgradi
+# Gradle in ga delovni tok kopira v shared/build/xcode/<iphoneos|iphonesimulator>/).
 name: WhiteSmokeOBD
 options:
   bundleIdPrefix: si.whitesmoke
@@ -9,15 +10,29 @@ targets:
   WhiteSmokeOBD:
     type: application
     platform: iOS
-    sources: [Sources]
+    sources:
+      - Sources
+      - Assets.xcassets
     info:
       path: Info.plist
       properties:
         CFBundleDisplayName: WhiteSmoke OBD
-        CFBundleShortVersionString: "2.0.0"
-        CFBundleVersion: "1"
-        UILaunchScreen: {}
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen:
+          UIColorName: ""
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIRequiresFullScreen: true
+        # Compose Multiplatform: tekoč prikaz 120 Hz
+        CADisableMinimumFrameDurationOnPhone: true
+        # dovoljenja – besedila, ki jih iPhone pokaže ob prošnji
+        NSBluetoothAlwaysUsageDescription: "WhiteSmoke OBD uses Bluetooth only to connect to your ELM327 BLE adapter and read vehicle data."
+        NSLocalNetworkUsageDescription: "WhiteSmoke OBD connects to your ELM327 Wi-Fi adapter (for example 192.168.0.10) to read vehicle data."
+        NSLocationWhenInUseUsageDescription: "Location is used only to show GPS speed and position live while GPS values are on screen. Nothing is stored or sent."
+        # posnetki CSV so vidni v aplikaciji Datoteke
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        ITSAppUsesNonExemptEncryption: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: si.whitesmoke.obd
@@ -25,3 +40,10 @@ targets:
         SWIFT_VERSION: "5.0"
         MARKETING_VERSION: "2.0.0"
         CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        FRAMEWORK_SEARCH_PATHS: ["$(inherited)", "$(SRCROOT)/../shared/build/xcode/$(PLATFORM_NAME)"]
+        OTHER_LDFLAGS: ["$(inherited)", "-framework", "Shared", "-framework", "CoreBluetooth", "-framework", "CoreLocation", "-lc++"]
+        ENABLE_BITCODE: NO
+        # ogrodje Kotlin je samo arm64 (iPhone in simulator na Macu z Apple Silicon)
+        EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
+        ONLY_ACTIVE_ARCH: NO
