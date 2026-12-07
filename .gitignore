@@ -32,3 +32,4 @@ ios/Info.plist
 ios/build/
 ios/Payload/
 *.ipa
+ios/screenshots/

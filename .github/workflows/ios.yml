@@ -38,3 +38,42 @@ jobs:
           name: WhiteSmokeOBD-ipa
           path: ios/WhiteSmokeOBD.ipa
           retention-days: 30
+
+  # Preizkus brez telefona: aplikacija se zažene v iPhone simulatorju (samo na macOS),
+  # posnetki zaslona se shranijo kot artefakt za pregled.
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build for simulator
+        working-directory: ios
+        run: |
+          xcodebuild -project WhiteSmokeOBD.xcodeproj -scheme WhiteSmokeOBD \
+            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" build
+      - name: Run in simulator and take screenshots
+        working-directory: ios
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -m1 -E '^ +iPhone' | grep -oE '[0-9A-F-]{36}')
+          echo "Simulator: $(xcrun simctl list devices available | grep "$UDID")"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/WhiteSmokeOBD.app
+          xcrun simctl launch "$UDID" si.whitesmoke.obd
+          sleep 8
+          mkdir -p screenshots
+          xcrun simctl io "$UDID" screenshot screenshots/01-start.png
+          xcrun simctl ui "$UDID" appearance dark
+          sleep 3
+          xcrun simctl io "$UDID" screenshot screenshots/02-dark.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulator-screenshots
+          path: ios/screenshots
+          retention-days: 30
