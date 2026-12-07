@@ -4,7 +4,7 @@
 
 ## 1. What is WhiteSmoke OBD
 
-WhiteSmoke OBD is a free Android app that uses a small Bluetooth **ELM327** adapter (available for a few euros) to read
+WhiteSmoke OBD is a free app for Android and iPhone that uses a small **ELM327** adapter (available for a few euros) to read
 data from your car and show it in the language of your choice (English, German, French, Spanish, Italian, Portuguese,
 Polish or Slovenian): engine speed, vehicle speed, engine temperature, battery voltage, fuel consumption and much more.
 Every value has a short explanation of what it means and which values are normal.
@@ -17,6 +17,9 @@ Every value has a short explanation of what it means and which values are normal
 ## 2. Getting started
 
 ### 2.1 Installation
+
+This section describes Android. For the **iPhone**, see chapter 11. Step-by-step instructions for both, with
+screens to expect and troubleshooting, are also in `INSTALL.md` on the project's GitHub page.
 
 1. Download `WhiteSmokeOBD-2.0.0-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
    cloud …).
@@ -347,9 +350,37 @@ can delete all data by uninstalling the app or in the phone settings (Apps → W
 | Values refresh slowly. | Cheap adapters are slow. Keep fewer sensors on My view or choose a faster profile. |
 | The speed differs a little from the car's speedometer. | Normal – the speedometer in the car usually shows a bit more. |
 | Can I damage the car? | Reading does not affect the vehicle. Clearing codes (with a double confirmation) turns the light off and resets the self-tests – it does not fix the cause; you use it at your own risk. |
+| Does it work on iPhone? | Yes, with a Bluetooth LE or Wi-Fi adapter; it is installed from GitHub with Sideloadly (chapter 11). |
 | Can I clear an ABS/ESP fault? | No. These systems are not reachable through generic OBD2 – only the manufacturer's workshop tool can do that. |
 
-## 11. Problems and help
+## 11. iPhone (iOS)
+
+The iPhone version has the same screens, functions and safety rules as the Android app – the part that talks to the
+vehicle is the same program code on both. What is different:
+
+- **Adapter:** on the iPhone only ELM327 adapters with **Bluetooth LE** (often sold as "Bluetooth 4.0", "BLE" or "for
+  iOS") or **Wi-Fi** work. The cheapest classic-Bluetooth adapters (paired with a PIN) do not work on iPhone – Apple
+  does not let apps use them.
+- **Installation:** the app is not in the App Store (that would require a paid Apple membership, and the app is free).
+  You install the file `WhiteSmokeOBD-<version>.ipa` from the GitHub release page with the free program **Sideloadly**
+  (Windows or Mac) and your own free Apple ID:
+  1. Windows: install iTunes and iCloud from Apple's website (not from the Microsoft Store), then Sideloadly.
+  2. Connect the iPhone by cable and tap **Trust**.
+  3. Drag the `.ipa` file into Sideloadly, enter your Apple ID and press **Start**. You enter your password only in
+     Sideloadly – WhiteSmoke OBD never asks for it.
+  4. On the iPhone: Settings → General → **VPN & Device Management** → your Apple ID → **Trust**; on iOS 16 or newer
+     also Settings → Privacy & Security → **Developer Mode** → on (the iPhone restarts).
+- **Every 7 days:** with a free Apple ID the app runs for 7 days, then it must be signed again – press **Start** in
+  Sideloadly again (your data is kept), or use **SideStore**, which re-signs it on the iPhone itself. At most 3 such
+  apps can be installed at the same time.
+- **Connecting:** Bluetooth LE adapter – **Vehicle → Scan for BLE adapters** (do not pair it in the iPhone's Bluetooth
+  settings). Wi-Fi adapter – first connect the iPhone to the adapter's Wi-Fi network (e.g. "WiFi_OBDII") in Settings →
+  Wi-Fi, then **Vehicle → Wi-Fi adapter → Connect** (address 192.168.0.10, port 35000 is pre-filled). While connected
+  to the adapter, the iPhone has no internet over Wi-Fi; mobile data still works.
+- **Permissions:** the app asks for Bluetooth (BLE adapters), Local Network (Wi-Fi adapters) and – only if you show the
+  GPS readings – Location. Nothing else.
+
+## 12. Problems and help
 
 If the adapter misbehaves, look at the **command log** on the Vehicle screen and send it (as a screenshot) to the
 app's developer, e.g. as an issue on the project's GitHub page.

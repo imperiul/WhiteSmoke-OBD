@@ -2,10 +2,12 @@
 
 # WhiteSmoke OBD
 
-Free Android app that connects to your car's OBD2 port through an **ELM327** adapter and shows live vehicle data in
+Free app for **Android and iPhone** that connects to your car's OBD2 port through an **ELM327** adapter and shows live vehicle data in
 plain language. No ads, no tracking, no account. Licensed under Apache 2.0 – use at your own risk (see below).
 
-**Download:** [latest release](../../releases/latest) → `WhiteSmokeOBD-<version>-debug.apk` (Android 7.0+).
+**Download:** [latest release](../../releases/latest) → `WhiteSmokeOBD-<version>-debug.apk` (Android 7.0+) or
+`WhiteSmokeOBD-<version>.ipa` (iPhone, iOS 15+).
+**How to install:** [INSTALL.md](INSTALL.md) (Android and iPhone, step by step).
 **User guide:** [PDF](docs/WhiteSmoke-OBD-User-Guide.pdf) · [online](docs/NAVODILA_EN.md)
 
 ## Features
@@ -26,13 +28,17 @@ plain language. No ads, no tracking, no account. Licensed under Apache 2.0 – u
 - **Vehicles:** recognition from VIN, several vehicle profiles; engine data from free public sources (RDW, EPA, NHTSA)
   only when you press the button.
 - **Languages:** English (default), German, French, Spanish, Italian, Portuguese, Polish, Slovenian.
+- **iPhone:** the same functions with a Bluetooth LE or Wi-Fi ELM327 adapter (classic-Bluetooth adapters do not work on
+  iPhone). Not in the App Store – installed from the release page with Sideloadly or SideStore and a free Apple ID.
 
 ## Install
 
-1. Download the APK from the [latest release](../../releases/latest) and open it on the phone.
-2. Allow "Install unknown apps" for the app you opened it with; on a Play Protect warning choose "Install anyway".
-3. Pair the ELM327 adapter in the phone's Bluetooth settings (PIN 1234 or 0000), then in the app:
-   Vehicle → Select Bluetooth device.
+- **Android:** download the APK from the [latest release](../../releases/latest), open it, allow "Install unknown apps"
+  and, on a Play Protect warning, choose "Install anyway".
+- **iPhone:** download the `.ipa` to a Windows PC or Mac and install it with **Sideloadly** and your free Apple ID; the
+  signature has to be renewed every 7 days (Apple rule).
+
+Full step-by-step instructions, adapter connection and troubleshooting: **[INSTALL.md](INSTALL.md)**.
 
 ## Build
 
@@ -42,8 +48,12 @@ JDK 17+ and Android SDK (platform 36); set `sdk.dir` in `local.properties`.
 gradlew.bat testDebugUnitTest assembleDebug
 ```
 
-Kotlin 2.2, Jetpack Compose + Material 3 (own charts and gauges), kotlinx.coroutines, SharedPreferences.
-All libraries are Apache 2.0.
+Kotlin 2.2, Jetpack Compose + Material 3 (own charts and gauges), kotlinx.coroutines. The vehicle logic (ELM327
+session, command whitelist, PID catalogue, fault codes, measurements, warnings) is a Kotlin Multiplatform module
+(`shared/`) used by both Android and iPhone. All libraries are Apache 2.0.
+
+**iPhone without a Mac:** GitHub Actions builds the unsigned `.ipa` and runs the app and the shared tests in the iPhone
+simulator (`.github/workflows/ios.yml`, `shared-ios.yml`).
 
 ## Terms of use and disclaimer
 
