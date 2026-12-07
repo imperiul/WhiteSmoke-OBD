@@ -1,0 +1,40 @@
+# Gradnja iPhone različice brez Maca. Rezultat: nepodpisan WhiteSmokeOBD.ipa
+# (podpiše ga Sideloadly/SideStore z brezplačnim Apple ID ob namestitvi).
+name: iOS build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build (unsigned)
+        working-directory: ios
+        run: |
+          xcodebuild -project WhiteSmokeOBD.xcodeproj -scheme WhiteSmokeOBD \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package .ipa
+        working-directory: ios
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/WhiteSmokeOBD.app Payload/
+          zip -qr WhiteSmokeOBD.ipa Payload
+          ls -l WhiteSmokeOBD.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WhiteSmokeOBD-ipa
+          path: ios/WhiteSmokeOBD.ipa
+          retention-days: 30

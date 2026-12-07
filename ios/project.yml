@@ -1,0 +1,27 @@
+# Preizkusna iPhone aplikacija (iOS korak 1): preveri gradnjo brez Maca (GitHub Actions)
+# in namestitev s Sideloadly. Projekt Xcode ustvari XcodeGen (MIT) na gradbenem strežniku.
+name: WhiteSmokeOBD
+options:
+  bundleIdPrefix: si.whitesmoke
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  WhiteSmokeOBD:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: WhiteSmoke OBD
+        CFBundleShortVersionString: "2.0.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: si.whitesmoke.obd
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "2.0.0"
+        CURRENT_PROJECT_VERSION: "1"

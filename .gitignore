@@ -25,3 +25,10 @@ orodja/dokumentacija/
 docs/*
 !docs/NAVODILA_EN.md
 *.bundle
+
+# iOS: projekt Xcode in izhodi gradnje se ustvarijo na gradbenem strežniku
+ios/*.xcodeproj/
+ios/Info.plist
+ios/build/
+ios/Payload/
+*.ipa
