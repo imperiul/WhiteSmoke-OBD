@@ -37,7 +37,6 @@ import platform.posix.connect
 import platform.posix.errno
 import platform.posix.fcntl
 import platform.posix.getsockopt
-import platform.posix.inet_pton
 import platform.posix.poll
 import platform.posix.pollfd
 import platform.posix.recv
@@ -74,10 +73,11 @@ class WifiTransport(private val host: String, private val port: Int) : ChannelTr
             addr.sin_len = sizeOf<sockaddr_in>().convert()
             addr.sin_family = AF_INET.convert()
             addr.sin_port = (((port and 0xFF) shl 8) or ((port shr 8) and 0xFF)).convert() // htons
-            if (inet_pton(AF_INET, host, addr.sin_addr.ptr) != 1) {
+            val ip = parseIpv4(host) ?: run {
                 platform.posix.close(s)
                 throw ObdIoException("Napačen naslov IP: $host")
             }
+            addr.sin_addr.s_addr = ip
             // povezava s časovno omejitvijo (neblokirni način)
             fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) or O_NONBLOCK)
             val r = connect(s, addr.ptr.reinterpret(), sizeOf<sockaddr_in>().convert())
@@ -149,6 +149,13 @@ class WifiTransport(private val host: String, private val port: Int) : ChannelTr
     }
 
     companion object {
+        /** a.b.c.d → in_addr_t v omrežnem vrstnem redu (bajti v pomnilniku a, b, c, d; iPhone je little-endian). */
+        fun parseIpv4(host: String): UInt? {
+            val p = host.trim().split('.').map { it.toIntOrNull() ?: return null }
+            if (p.size != 4 || p.any { it !in 0..255 }) return null
+            return (p[0].toUInt()) or (p[1].toUInt() shl 8) or (p[2].toUInt() shl 16) or (p[3].toUInt() shl 24)
+        }
+
         const val DEFAULT_HOST = "192.168.0.10"
         const val DEFAULT_PORT = 35000
         /** Shranjen naslov adapterja Wi-Fi v SavedDevice.address. */

@@ -15,6 +15,7 @@ import platform.Foundation.NSNumberFormatter
 import platform.Foundation.NSNumberFormatterDecimalStyle
 import platform.Foundation.NSString
 import platform.Foundation.NSURL
+import platform.Foundation.NSURLRequestReloadIgnoringLocalCacheData
 import platform.Foundation.NSURLSession
 import platform.Foundation.NSURLSessionConfiguration
 import platform.Foundation.NSUTF8StringEncoding
@@ -34,8 +35,7 @@ actual suspend fun httpGet(url: String, connectTimeoutMs: Int, readTimeoutMs: In
             cont.resumeWithException(IllegalArgumentException("Napačen spletni naslov."))
             return@suspendCancellableCoroutine
         }
-        val req = NSMutableURLRequest.requestWithURL(nsUrl)
-        req.timeoutInterval = (connectTimeoutMs + readTimeoutMs) / 1000.0
+        val req = NSMutableURLRequest.requestWithURL(nsUrl, NSURLRequestReloadIgnoringLocalCacheData, (connectTimeoutMs + readTimeoutMs) / 1000.0)
         req.setValue("application/json", forHTTPHeaderField = "Accept")
         req.setValue("WhiteSmokeOBD", forHTTPHeaderField = "User-Agent")
         req.HTTPShouldHandleCookies = false
