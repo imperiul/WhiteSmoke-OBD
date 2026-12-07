@@ -119,12 +119,9 @@ private class UserDefaultsPrefs(private val d: NSUserDefaults) : Prefs {
 }
 
 /** GPS telefona v živo (CoreLocation); nič se ne shranjuje. */
-class IosLocation : NSObject(), CLLocationManagerDelegateProtocol, LocationProvider {
-    private val manager = CLLocationManager()
-    private var onFix: ((GpsFix) -> Unit)? = null
-    private var onAuth: (() -> Unit)? = null
-
-    init { manager.delegate = this }
+class IosLocation : LocationProvider {
+    private val delegate = LocationDelegate()
+    private val manager = CLLocationManager().also { it.delegate = delegate }
 
     override fun hasPermission(): Boolean {
         val s = manager.authorizationStatus
@@ -133,12 +130,12 @@ class IosLocation : NSObject(), CLLocationManagerDelegateProtocol, LocationProvi
 
     /** Prošnja za lokacijo »med uporabo aplikacije« (FS-GPS-02). */
     fun request(onResult: () -> Unit) {
-        onAuth = onResult
+        delegate.onAuth = onResult
         manager.requestWhenInUseAuthorization()
     }
 
     override fun start(onFix: (GpsFix) -> Unit): Boolean {
-        this.onFix = onFix
+        delegate.onFix = onFix
         manager.desiredAccuracy = kCLLocationAccuracyBest
         manager.startUpdatingLocation()
         return true
@@ -146,8 +143,14 @@ class IosLocation : NSObject(), CLLocationManagerDelegateProtocol, LocationProvi
 
     override fun stop() {
         manager.stopUpdatingLocation()
-        onFix = null
+        delegate.onFix = null
     }
+}
+
+/** Sprejemnik dogodkov CoreLocation (razred Objective-C ne sme hkrati izvajati vmesnika Kotlina). */
+private class LocationDelegate : NSObject(), CLLocationManagerDelegateProtocol {
+    var onFix: ((GpsFix) -> Unit)? = null
+    var onAuth: (() -> Unit)? = null
 
     override fun locationManagerDidChangeAuthorization(manager: CLLocationManager) {
         onAuth?.invoke()
