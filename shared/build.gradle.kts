@@ -17,6 +17,20 @@ kotlin {
             isStatic = true
         }
     }
+    // Xcode 16: CoreLocation se sklicuje na _LocationEssentials v mapi SubFrameworks, ki je povezovalnik Kotlina ne
+    // išče sam – potrebno le za preizkusni program v simulatorju (ogrodje Shared je statično, poveže ga Xcode).
+    if (System.getProperty("os.name").startsWith("Mac")) {
+        iosSimulatorArm64().binaries.all {
+            val sdk = providers.exec { commandLine("xcrun", "--sdk", "iphonesimulator", "--show-sdk-path") }
+                .standardOutput.asText.get().trim()
+            linkerOpts("-F$sdk/System/Library/SubFrameworks")
+        }
+        iosArm64().binaries.all {
+            val sdk = providers.exec { commandLine("xcrun", "--sdk", "iphoneos", "--show-sdk-path") }
+                .standardOutput.asText.get().trim()
+            linkerOpts("-F$sdk/System/Library/SubFrameworks")
+        }
+    }
     compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
 
     sourceSets {
