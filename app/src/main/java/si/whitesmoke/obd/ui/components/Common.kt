@@ -1,0 +1,212 @@
+package si.whitesmoke.obd.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import si.whitesmoke.obd.R
+import si.whitesmoke.obd.ui.theme.LocalStatus
+import si.whitesmoke.obd.ui.theme.Overline
+
+
+enum class NoticeKind { INFO, WARN, OK, DANGER }
+
+@Composable
+fun Notice(text: String, kind: NoticeKind = NoticeKind.INFO, title: String? = null) {
+    val s = LocalStatus.current
+    val (fg, bg, icon) = when (kind) {
+        NoticeKind.INFO -> Triple(s.info, s.infoSoft, Icons.Filled.Info)
+        NoticeKind.WARN -> Triple(s.warn, s.warnSoft, Icons.Filled.Warning)
+        NoticeKind.OK -> Triple(s.ok, s.okSoft, Icons.Filled.Lock)
+        NoticeKind.DANGER -> Triple(s.danger, s.dangerSoft, Icons.Filled.Warning)
+    }
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(8.dp)).background(bg),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(Modifier.width(4.dp).fillMaxHeight().background(fg))
+        Spacer(Modifier.width(10.dp))
+        Icon(icon, null, tint = fg, modifier = Modifier.padding(top = 12.dp).size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.padding(top = 12.dp, bottom = 12.dp, end = 12.dp)) {
+            if (title != null) Text(title, color = fg, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+            Text(text, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+fun SectionCard(modifier: Modifier = Modifier, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (title != null) Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
+        }
+    }
+}
+
+/**
+ * Kartica z NASTAVITVAMI (FS-UI-09, zahteva lastnika 7. 12. 2026): vizualno jasno ločena od kartic z meritvami –
+ * obroba, tonirano ozadje brez sence, ikona in nad naslovom oznaka »Nastavitev«. Meritve so bele dvignjene kartice
+ * ([SectionCard]); nastavitve so »vgrajene« obrobljene plošče. Tako ju uporabnik ne pomeša.
+ */
+/**
+ * Izstopajoča obrobljena plošča (FS-UI-12): povezava z adapterjem pod Vozilo – debela obroba v primarni barvi in
+ * glava z ikono, da jo uporabnik takoj najde.
+ */
+@Composable
+fun HighlightCard(title: String, icon: ImageVector, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(title.uppercase(), style = Overline, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    }
+}
+
+@Composable
+fun SettingsCard(
+    title: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Card(
+        modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        // izrazita obroba (zahteva lastnika 7. 12. 2026): nastavitve se takoj ločijo od meritev
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(36.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp)) }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.settings_badge).uppercase(), style = Overline,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            content()
+        }
+    }
+}
+
+/** Naslov skupine na zaslonu (npr. »Meritve v živo«, »Nastavitve«) – hierarhija GR-UX-16. */
+@Composable
+fun GroupHeader(text: String, icon: ImageVector? = null) {
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(text.uppercase(), style = Overline, color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(10.dp))
+        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+/** Gumb "i" s pojasnilom (GR-UX-09). */
+@Composable
+fun InfoButton(title: String, text: String) {
+    var open by remember { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) {
+        Icon(androidx.compose.material.icons.Icons.Outlined.Info, stringResource(R.string.cd_explain, title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.close)) } },
+            title = { Text(title) },
+            text = { Text(text) },
+        )
+    }
+}
+
+@Composable
+fun EmptyState(icon: ImageVector, title: String, text: String, actions: @Composable () -> Unit = {}) {
+    Column(
+        Modifier.fillMaxWidth().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        actions()
+    }
+}
+
+@Composable
+fun KeyValue(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(12.dp))
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+    }
+}

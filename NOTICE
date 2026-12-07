@@ -1,0 +1,13 @@
+WhiteSmoke OBD
+Copyright 2026 Tomaž Sallubier
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The application is provided "AS IS", WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND. The user uses it entirely at
+their own risk and is solely responsible for its use. See docs/POGOJI_UPORABE.md (terms of use and limitation of
+liability, Slovenian and English).
+
+Third-party data looked up on the user's request (not included in this software):
+- RDW Open Data (opendata.rdw.nl), Netherlands Vehicle Authority – CC0
+- U.S. EPA fueleconomy.gov web services – public domain
+- U.S. NHTSA vPIC API – public domain

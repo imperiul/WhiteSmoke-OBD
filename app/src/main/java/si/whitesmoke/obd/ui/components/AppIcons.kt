@@ -1,0 +1,106 @@
+package si.whitesmoke.obd.ui.components
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.dp
+
+/**
+ * Nekaj preprostih črtnih ikon (24 × 24), ki jih osnovni nabor Material ne vsebuje. Narisane so tukaj, da aplikacija
+ * ne potrebuje velike knjižnice ikon. Barvo določi [androidx.compose.material3.Icon] (tint).
+ */
+object AppIcons {
+
+    private fun icon(name: String, block: PathBuilder.() -> Unit): ImageVector =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                fill = null, stroke = SolidColor(Color.Black), strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round, pathBuilder = block,
+            )
+        }.build()
+
+    /** števec (merilnik) – prikaz meritev */
+    val Gauge: ImageVector by lazy {
+        icon("Gauge") {
+            moveTo(4f, 17f)
+            arcTo(8f, 8f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 20f, y1 = 17f)
+            moveTo(12f, 15f); lineTo(16f, 9f)
+            moveTo(12f, 15f); lineTo(12.01f, 15f)
+        }
+    }
+
+    /** drsniki – nastavitve */
+    val Tune: ImageVector by lazy {
+        icon("Tune") {
+            moveTo(4f, 6f); lineTo(20f, 6f); moveTo(4f, 12f); lineTo(20f, 12f); moveTo(4f, 18f); lineTo(20f, 18f)
+            moveTo(8f, 4f); lineTo(8f, 8f); moveTo(15f, 10f); lineTo(15f, 14f); moveTo(10f, 16f); lineTo(10f, 20f)
+        }
+    }
+
+    /** globus – jezik */
+    val Globe: ImageVector by lazy {
+        icon("Globe") {
+            moveTo(3f, 12f); arcTo(9f, 9f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 21f, y1 = 12f)
+            arcTo(9f, 9f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 3f, y1 = 12f)
+            moveTo(3f, 12f); lineTo(21f, 12f)
+            moveTo(12f, 3f); arcTo(4.5f, 9f, 0f, isMoreThanHalf = false, isPositiveArc = true, x1 = 12f, y1 = 21f)
+            arcTo(4.5f, 9f, 0f, isMoreThanHalf = false, isPositiveArc = true, x1 = 12f, y1 = 3f)
+        }
+    }
+
+    /** paleta – videz (tema) */
+    val Palette: ImageVector by lazy {
+        icon("Palette") {
+            moveTo(12f, 3f)
+            arcTo(9f, 9f, 0f, isMoreThanHalf = false, isPositiveArc = false, x1 = 12f, y1 = 21f)
+            curveTo(13.5f, 21f, 14f, 20f, 13.5f, 18.5f)
+            curveTo(13f, 17f, 14f, 15.5f, 15.5f, 15.5f)
+            lineTo(18f, 15.5f)
+            curveTo(20f, 15.5f, 21f, 14f, 21f, 12f)
+            arcTo(9f, 9f, 0f, isMoreThanHalf = false, isPositiveArc = false, x1 = 12f, y1 = 3f)
+            close()
+            moveTo(7.5f, 11f); lineTo(7.51f, 11f)
+            moveTo(10f, 7.5f); lineTo(10.01f, 7.5f)
+            moveTo(14.5f, 7.5f); lineTo(14.51f, 7.5f)
+        }
+    }
+
+    /** srčni utrip – zdravje vozila (opozorila in napovedi) */
+    val Pulse: ImageVector by lazy {
+        icon("Pulse") {
+            moveTo(3f, 12f); lineTo(7f, 12f); lineTo(10f, 5f); lineTo(14f, 19f); lineTo(17f, 12f); lineTo(21f, 12f)
+        }
+    }
+
+    /** Bluetooth – povezava z adapterjem */
+    val Bluetooth: ImageVector by lazy {
+        icon("Bluetooth") {
+            moveTo(7f, 7f); lineTo(17f, 17f); lineTo(12f, 22f); lineTo(12f, 2f); lineTo(17f, 7f); lineTo(7f, 17f)
+        }
+    }
+
+    /** skodelica kave – podpri razvoj (FS-KAV-01) */
+    val Coffee: ImageVector by lazy {
+        icon("Coffee") {
+            moveTo(4f, 9f); lineTo(16f, 9f); lineTo(16f, 15f)
+            curveTo(16f, 18f, 14f, 20f, 11f, 20f); lineTo(9f, 20f)
+            curveTo(6f, 20f, 4f, 18f, 4f, 15f); close()
+            moveTo(16f, 10f); lineTo(18f, 10f)
+            curveTo(20f, 10f, 21f, 11f, 21f, 12.5f)
+            curveTo(21f, 14f, 20f, 15f, 18f, 15f); lineTo(16f, 15f)
+            moveTo(8f, 3f); lineTo(8f, 6f); moveTo(12f, 3f); lineTo(12f, 6f)
+        }
+    }
+
+    /** trend navzgor/navzdol – napovedi */
+    val Trend: ImageVector by lazy {
+        icon("Trend") {
+            moveTo(3f, 17f); lineTo(9f, 11f); lineTo(13f, 15f); lineTo(21f, 7f)
+            moveTo(15f, 7f); lineTo(21f, 7f); lineTo(21f, 13f)
+        }
+    }
+}

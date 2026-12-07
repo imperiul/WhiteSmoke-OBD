@@ -1,0 +1,27 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+.venv/
+# podpisni ključ in gesla NIKOLI v git (GR-VAR-16, GR-PWA-05)
+podpis/
+keystore.properties
+*.jks
+*.keystore
+izdaje/
+~$*
+.kotlin/
+*.apk
+*.aab
+.claude/settings.local.json
+
+# Interna dokumentacija ostane samo na disku (odločitev lastnika 7. 12. 2026);
+# na GitHubu so le angleška navodila za uporabo.
+CLAUDE.md
+dokumentacija/
+orodja/dokumentacija/
+docs/*
+!docs/NAVODILA_EN.md
+*.bundle

@@ -1,0 +1,36 @@
+package si.whitesmoke.obd.obd.transport
+
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ClosedReceiveChannelException
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
+
+/** Fizična povezava do adapterja (Bluetooth Classic, BLE ali simulator). Ne pozna ukazov OBD. */
+interface ObdTransport {
+    val label: String
+    suspend fun open()
+    suspend fun write(bytes: ByteArray)
+    /** Naslednji kos prejetih bajtov ali null, če v [timeoutMs] ni ničesar (0 = samo preveri). */
+    suspend fun readChunk(timeoutMs: Long): ByteArray?
+    fun close()
+}
+
+/** Skupna osnova: prejeti bajti tečejo v kanal, branje s časovno omejitvijo. */
+abstract class ChannelTransport : ObdTransport {
+    protected val inbound = Channel<ByteArray>(Channel.UNLIMITED)
+
+    override suspend fun readChunk(timeoutMs: Long): ByteArray? {
+        if (timeoutMs <= 0) {
+            val r = inbound.tryReceive()
+            if (r.isClosed) throw IOException("Povezava z adapterjem je prekinjena.", r.exceptionOrNull())
+            return r.getOrNull()
+        }
+        return try {
+            withTimeoutOrNull(timeoutMs) { inbound.receive() }
+        } catch (e: ClosedReceiveChannelException) {
+            throw IOException("Povezava z adapterjem je prekinjena.", e)
+        }
+    }
+
+    protected fun closeInbound(cause: Throwable? = null) { inbound.close(cause) }
+}

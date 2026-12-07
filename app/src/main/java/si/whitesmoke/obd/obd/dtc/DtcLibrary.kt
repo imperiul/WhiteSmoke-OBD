@@ -1,0 +1,276 @@
+package si.whitesmoke.obd.obd.dtc
+
+import si.whitesmoke.obd.i18n.L
+import si.whitesmoke.obd.obd.pid.DtcDecoder
+
+/** Kako nujno je ukrepati (vedno skupaj z barvo, ikono in besedilom – GR-UX-02). */
+enum class DtcSeverity(val label: L) {
+    LOW(L("ni nujno – preverite ob priložnosti", "not urgent – check when convenient")),
+    MEDIUM(L("preverite kmalu", "check soon")),
+    HIGH(L("resno – ne obremenjujte vozila, obiščite servis", "serious – avoid load, visit a workshop")),
+}
+
+/** Razlaga ene kode (FS-DTC-02). Besedila so splošna in informativna – niso diagnoza. */
+data class DtcInfo(
+    val code: String,
+    val title: L,
+    val causes: L,
+    val fixes: L,
+    val severity: DtcSeverity,
+    /** true: podroben vnos iz knjižnice; false: splošna razlaga iz zgradbe kode */
+    val detailed: Boolean,
+)
+
+/**
+ * Vgrajena knjižnica razlag standardnih (SAE J2012) kod napak – deluje brez interneta (odločitev lastnika
+ * 6. 12. 2026). Za kode proizvajalcev in redke kode vrne splošno razlago iz zgradbe kode in priporoči iskanje na
+ * spletu z gumbom »Poišči na spletu«.
+ */
+object DtcLibrary {
+
+    private class E(val sev: DtcSeverity, val title: L, val causes: L, val fixes: L)
+
+    private val L_ = DtcSeverity.LOW
+    private val M_ = DtcSeverity.MEDIUM
+    private val H_ = DtcSeverity.HIGH
+
+    private val lean = E(M_, L("", ""),
+        L("puščanje zraka (sesalne cevi, tesnila, cev za podtlak), umazan merilnik zraka (MAF), zamašen filter goriva ali šibka črpalka, zamašene šobe, netesnost izpuha pred lambda sondo",
+            "vacuum/air leak (intake hoses, gaskets, vacuum line), dirty MAF sensor, clogged fuel filter or weak pump, clogged injectors, exhaust leak before the O₂ sensor"),
+        L("preglejte sesalne cevi in tesnila (sikanje v prostem teku), očistite MAF s posebnim čistilom, preverite tlak goriva; na servisu test dima za puščanje",
+            "inspect intake hoses and gaskets (hissing at idle), clean the MAF with dedicated cleaner, check fuel pressure; a workshop smoke test finds leaks"))
+    private val rich = E(M_, L("", ""),
+        L("pušča ali kaplja šoba, previsok tlak goriva, zamašen zračni filter, okvarjen MAF ali lambda sonda, ventil za odzračevanje (EVAP) obstal odprt",
+            "leaking injector, too high fuel pressure, clogged air filter, faulty MAF or O₂ sensor, EVAP purge valve stuck open"),
+        L("zamenjajte zračni filter, preverite MAF in lambda sondo, preverite šobe in regulator tlaka goriva na servisu",
+            "replace the air filter, check MAF and O₂ sensor, have injectors and the fuel pressure regulator checked"))
+    private val catalyst = E(L_, L("", ""),
+        L("iztrošen katalizator, okvarjena lambda sonda za katalizatorjem, netesnost izpuha, pretekle napake vžiga ali prebogata mešanica, ki so katalizator poškodovale",
+            "worn catalytic converter, faulty downstream O₂ sensor, exhaust leak, past misfires or rich running that damaged the catalyst"),
+        L("najprej izključite netesnost izpuha in okvaro lambda sonde (cenejše), odpravite morebitne napake vžiga; šele nato menjava katalizatorja",
+            "first rule out exhaust leaks and the O₂ sensor (cheaper), fix any misfires; only then replace the catalyst"))
+    private val evapLeak = E(L_, L("", ""),
+        L("najpogosteje slabo zaprt ali obrabljen pokrovček rezervoarja; razpokane cevi sistema za hlape, ventil za odzračevanje ali odušnik",
+            "most often a loose or worn fuel cap; cracked vapour hoses, purge or vent valve"),
+        L("pokrovček zaprite do klika ali ga zamenjajte; napaka izgine po nekaj vožnjah, če je bil vzrok pokrovček. Sicer test dima na servisu.",
+            "tighten the cap until it clicks or replace it; the code clears after a few drives if that was the cause. Otherwise a workshop smoke test."))
+    private val misfire = E(H_, L("", ""),
+        L("iztrošene vžigalne svečke, okvarjena vžigalna tuljava, zamašena ali puščajoča šoba, puščanje zraka, nizka kompresija (ventili, tesnilo glave)",
+            "worn spark plugs, faulty ignition coil, clogged or leaking injector, air leak, low compression (valves, head gasket)"),
+        L("če lučka UTRIPA, takoj zmanjšajte obremenitev – nezgorelo gorivo uničuje katalizator. Preverite svečke in tuljave (zamenjava tuljave med valji pokaže, ali napaka sledi tuljavi), nato šobe in kompresijo.",
+            "if the light FLASHES, reduce load immediately – unburnt fuel destroys the catalyst. Check plugs and coils (swapping a coil between cylinders shows whether the fault follows it), then injectors and compression."))
+    private val dpfSoot = E(M_, L("", ""),
+        L("veliko kratkih voženj, zato se filter delcev ne očisti (regeneracija se prekinja); okvarjeno tipalo diferenčnega tlaka ali njegove cevke; težave z vbrizgom ali EGR, ki povečajo saje",
+            "many short trips so the particulate filter never finishes regenerating; faulty differential pressure sensor or its hoses; injection or EGR faults that increase soot"),
+        L("kjer je dovoljeno in varno, vozite 20–30 minut po avtocesti nad ~2.500 RPM, da se filter samodejno očisti. Če lučka ostane, je potrebna prisilna regeneracija na servisu. Filtra ne odstranjujte (nezakonito).",
+            "where legal and safe, drive 20–30 minutes on a motorway above ~2,500 rpm so the filter can clean itself. If the light stays on, a workshop forced regeneration is needed. Never remove the filter (illegal)."))
+    private val egrLow = E(M_, L("", ""),
+        L("ventil EGR ali kanali zamašeni s sajami, ventil obstal, okvarjeno tipalo položaja ali podtlačna cev",
+            "EGR valve or passages clogged with soot, stuck valve, faulty position sensor or vacuum line"),
+        L("očiščenje ali zamenjava ventila EGR na servisu; pri dizlih pogosto skupaj s čiščenjem sesalnega kolektorja",
+            "workshop cleaning or replacement of the EGR valve; on diesels often together with intake manifold cleaning"))
+    private val glow = E(L_, L("", ""),
+        L("pregorela grelna svečka, okvarjen rele ali krmilnik grelnih svečk, slab kontakt",
+            "burnt-out glow plug, faulty glow plug relay or control unit, poor connection"),
+        L("pozimi je zagon lahko težji in motor v začetku kadi bel dim. Izmerite upornost svečk in jih zamenjajte (praviloma vse hkrati).",
+            "cold starts may be harder with white smoke at first. Measure plug resistance and replace them (usually all at once)."))
+
+    private val entries: Map<String, E> = mapOf(
+        "P0011" to E(M_, L("Odmična gred (banka 1) preveč zgodaj – sistem spremenljivih krmilnih časov", "Camshaft timing over-advanced (bank 1)"),
+            L("prenizek nivo ali staro olje, okvarjen elektromagnetni ventil za krmilne čase (VVT), raztegnjena krmilna veriga",
+                "low or old oil, faulty variable valve timing solenoid, stretched timing chain"),
+            L("preverite nivo olja in ga zamenjajte, če je staro; nato preverite ventil VVT in krmilno verigo", "check and change the oil; then check the VVT solenoid and timing chain")),
+        "P0016" to E(H_, L("Neusklajenost ročične in odmične gredi (banka 1)", "Crankshaft / camshaft position correlation (bank 1)"),
+            L("raztegnjena ali preskočena krmilna veriga/jermen, okvarjeno tipalo ročične ali odmične gredi, ventil VVT",
+                "stretched or jumped timing chain/belt, faulty crank or cam sensor, VVT solenoid"),
+            L("ne vozite z velikimi vrtljaji – preskočen jermen lahko poškoduje motor. Na servisu preverite krmilne čase.", "avoid high revs – a jumped belt can damage the engine. Have the timing checked.")),
+        "P0045" to E(M_, L("Tokokrog ventila za krmiljenje polnilnega tlaka", "Turbo boost control solenoid circuit"),
+            L("okvarjen elektromagnetni ventil turbine, prekinjena žica ali slab vtič", "faulty boost control solenoid, broken wire or bad connector"),
+            L("preverite vtič in žice ventila; meritev upornosti ventila na servisu", "check the connector and wiring; have the solenoid resistance measured")),
+        "P0087" to E(H_, L("Prenizek tlak goriva v razdelilnem vodu", "Fuel rail / system pressure too low"),
+            L("zamašen filter goriva, šibka nizkotlačna ali visokotlačna črpalka, okvarjen regulator, puščanje, prazen rezervoar", "clogged fuel filter, weak low- or high-pressure pump, faulty regulator, leak, empty tank"),
+            L("pri dizlih najprej zamenjajte filter goriva; nato meritev tlaka na servisu. Motor lahko preide v zasilni način.", "on diesels replace the fuel filter first; then a pressure test. The engine may enter limp mode.")),
+        "P0088" to E(M_, L("Previsok tlak goriva v razdelilnem vodu", "Fuel rail / system pressure too high"),
+            L("okvarjen regulator ali ventil za krmiljenje tlaka, tipalo tlaka goriva", "faulty pressure regulator or control valve, fuel pressure sensor"),
+            L("preverite tipalo in regulator tlaka na servisu", "have the sensor and pressure regulator checked")),
+        "P0101" to E(M_, L("Merilnik pretoka zraka (MAF) – vrednost izven pričakovanega", "Mass air flow (MAF) range / performance"),
+            L("umazan merilnik MAF, puščanje zraka za merilnikom, zamašen zračni filter, okvarjen MAF", "dirty MAF, air leak after the MAF, clogged air filter, faulty MAF"),
+            L("zamenjajte zračni filter, MAF očistite s posebnim čistilom (ne dotikajte se žičke), preverite cevi", "replace the air filter, clean the MAF with dedicated cleaner (don't touch the wire), check hoses")),
+        "P0102" to E(M_, L("Merilnik pretoka zraka (MAF) – prenizek signal", "MAF circuit low input"),
+            L("odklopljen vtič, prekinjena žica, okvarjen MAF", "unplugged connector, broken wire, faulty MAF"),
+            L("preverite vtič in žice, nato MAF", "check connector and wiring, then the MAF")),
+        "P0113" to E(L_, L("Tipalo temperature sesalnega zraka – previsok signal", "Intake air temperature sensor high input"),
+            L("odklopljeno tipalo, prekinjena žica, okvarjeno tipalo", "disconnected sensor, broken wire, faulty sensor"),
+            L("preverite vtič tipala (pogosto v ohišju zračnega filtra ali v MAF)", "check the sensor connector (often in the air box or MAF)")),
+        "P0117" to E(M_, L("Tipalo temperature hladilne tekočine – prenizek signal", "Coolant temperature sensor low input"),
+            L("kratek stik v žici ali okvarjeno tipalo", "short circuit in wiring or faulty sensor"),
+            L("preverite vtič in tipalo; ventilator hladilnika lahko deluje ves čas", "check connector and sensor; the radiator fan may run constantly")),
+        "P0118" to E(M_, L("Tipalo temperature hladilne tekočine – previsok signal", "Coolant temperature sensor high input"),
+            L("odklopljeno tipalo, prekinjena žica, okvarjeno tipalo", "disconnected sensor, broken wire, faulty sensor"),
+            L("preverite vtič in tipalo; dokler napaka obstaja, spremljajte temperaturo motorja", "check connector and sensor; watch engine temperature meanwhile")),
+        "P0121" to E(M_, L("Tipalo položaja dušilne lopute/pedala – vrednost izven pričakovanega", "Throttle/pedal position sensor range / performance"),
+            L("obrabljeno tipalo, umazana dušilna loputa, slab kontakt", "worn sensor, dirty throttle body, poor contact"),
+            L("očistite dušilno loputo, preverite vtič; po potrebi zamenjava in učenje lopute na servisu", "clean the throttle body, check the connector; replacement and relearn at a workshop if needed")),
+        "P0128" to E(L_, L("Motor se ne ogreje dovolj (termostat)", "Coolant below thermostat regulating temperature"),
+            L("termostat obstal odprt, okvarjeno tipalo temperature, zelo nizka zunanja temperatura", "thermostat stuck open, faulty temperature sensor, very cold weather"),
+            L("zamenjajte termostat; ogrevanje kabine je slabše, poraba višja", "replace the thermostat; cabin heating is weaker and consumption higher")),
+        "P0130" to E(L_, L("Lambda sonda (banka 1, tipalo 1) – tokokrog", "O₂ sensor circuit (bank 1, sensor 1)"),
+            L("okvarjena lambda sonda, poškodovane žice, netesnost izpuha", "faulty O₂ sensor, damaged wiring, exhaust leak"),
+            L("preverite žice in vtič, nato zamenjajte sondo", "check wiring and connector, then replace the sensor")),
+        "P0133" to E(L_, L("Lambda sonda (banka 1, tipalo 1) – počasen odziv", "O₂ sensor slow response (bank 1, sensor 1)"),
+            L("postarana ali umazana lambda sonda, netesnost izpuha", "aged or contaminated O₂ sensor, exhaust leak"),
+            L("zamenjava lambda sonde pred katalizatorjem", "replace the upstream O₂ sensor")),
+        "P0135" to E(L_, L("Grelec lambda sonde (banka 1, tipalo 1)", "O₂ sensor heater circuit (bank 1, sensor 1)"),
+            L("pregorel grelec v sondi, varovalka, poškodovane žice", "burnt-out heater in the sensor, fuse, damaged wiring"),
+            L("preverite varovalko in vtič, nato zamenjajte sondo", "check the fuse and connector, then replace the sensor")),
+        "P0141" to E(L_, L("Grelec lambda sonde (banka 1, tipalo 2)", "O₂ sensor heater circuit (bank 1, sensor 2)"),
+            L("pregorel grelec v sondi za katalizatorjem, varovalka, žice", "burnt-out heater in the downstream sensor, fuse, wiring"),
+            L("preverite varovalko in vtič, nato zamenjajte sondo za katalizatorjem", "check the fuse and connector, then replace the downstream sensor")),
+        "P0171" to lean.copy(L("Prerevna mešanica (banka 1)", "System too lean (bank 1)")),
+        "P0174" to lean.copy(L("Prerevna mešanica (banka 2)", "System too lean (bank 2)")),
+        "P0172" to rich.copy(L("Prebogata mešanica (banka 1)", "System too rich (bank 1)")),
+        "P0175" to rich.copy(L("Prebogata mešanica (banka 2)", "System too rich (bank 2)")),
+        "P0193" to E(M_, L("Tipalo tlaka goriva – previsok signal", "Fuel rail pressure sensor high input"),
+            L("okvarjeno tipalo tlaka goriva, žice ali vtič", "faulty fuel rail pressure sensor, wiring or connector"),
+            L("preverite vtič, nato tipalo na servisu", "check the connector, then the sensor")),
+        "P0234" to E(H_, L("Previsok polnilni tlak turbine (overboost)", "Turbocharger overboost"),
+            L("lopatice turbine (VGT) ali obvodni ventil (wastegate) obstali, okvarjen ventil za krmiljenje tlaka, zamašena podtlačna cevka, okvarjeno tipalo tlaka",
+                "stuck turbo vanes (VGT) or wastegate, faulty boost control solenoid, blocked vacuum line, faulty boost sensor"),
+            L("ne vozite s polnim plinom (nevarnost za motor in turbino). Preverite podtlačne cevi in aktuator turbine na servisu.", "avoid full throttle (risk to engine and turbo). Have vacuum lines and the turbo actuator checked.")),
+        "P0299" to E(M_, L("Prenizek polnilni tlak turbine (underboost)", "Turbocharger underboost"),
+            L("puščanje cevi polnilnega zraka ali hladilnika (intercooler), lopatice turbine/obvodni ventil obstali, obrabljena turbina, okvarjeno tipalo tlaka, zamašen filter delcev",
+                "leaking charge air hose or intercooler, stuck vanes/wastegate, worn turbo, faulty boost sensor, clogged particulate filter"),
+            L("preverite objemke in cevi polnilnega zraka (olje na ceveh kaže puščanje), nato aktuator turbine. V živo spremljajte »Zahtevani« in »Dejanski polnilni tlak«.",
+                "check charge air hoses and clamps (oily hoses show leaks), then the turbo actuator. Compare »Commanded« and »Actual boost pressure« live.")),
+        "P0300" to misfire.copy(L("Naključno izpuščanje vžigov (več valjev)", "Random / multiple cylinder misfire")),
+        "P0325" to E(M_, L("Tipalo detonacij (banka 1)", "Knock sensor circuit (bank 1)"),
+            L("okvarjeno tipalo, slab vtič, premalo privito tipalo", "faulty sensor, bad connector, loose sensor"),
+            L("preverite vtič in tipalo; motor ima lahko zmanjšano moč", "check connector and sensor; the engine may have reduced power")),
+        "P0335" to E(H_, L("Tipalo položaja ročične gredi", "Crankshaft position sensor circuit"),
+            L("okvarjeno tipalo, poškodovane žice, poškodovan zobati obroč", "faulty sensor, damaged wiring, damaged reluctor ring"),
+            L("motor lahko med vožnjo ugasne ali ne vžge – čim prej na servis", "the engine may stall or not start – visit a workshop soon")),
+        "P0340" to E(M_, L("Tipalo položaja odmične gredi", "Camshaft position sensor circuit"),
+            L("okvarjeno tipalo, žice, težave s krmilnimi časi", "faulty sensor, wiring, timing problems"),
+            L("preverite vtič in tipalo; zagon je lahko daljši", "check connector and sensor; starting may take longer")),
+        "P0380" to glow.copy(L("Grelne svečke – tokokrog (dizel)", "Glow plug / heater circuit (diesel)")),
+        "P0401" to egrLow.copy(L("Premajhen pretok EGR", "EGR flow insufficient")),
+        "P0400" to egrLow.copy(L("Pretok EGR – napaka", "EGR flow malfunction")),
+        "P0402" to E(M_, L("Prevelik pretok EGR", "EGR flow excessive"),
+            L("ventil EGR obstal odprt (saje), okvarjeno tipalo položaja", "EGR valve stuck open (soot), faulty position sensor"),
+            L("čiščenje ali zamenjava ventila EGR; motor lahko neenakomerno teče v prostem teku", "clean or replace the EGR valve; idle may be rough")),
+        "P0403" to E(M_, L("Ventil EGR – tokokrog", "EGR control circuit"),
+            L("okvarjen ventil EGR, žice ali vtič", "faulty EGR valve, wiring or connector"),
+            L("preverite vtič in ventil EGR", "check the connector and EGR valve")),
+        "P0420" to catalyst.copy(L("Učinkovitost katalizatorja pod mejo (banka 1)", "Catalyst efficiency below threshold (bank 1)")),
+        "P0430" to catalyst.copy(L("Učinkovitost katalizatorja pod mejo (banka 2)", "Catalyst efficiency below threshold (bank 2)")),
+        "P0440" to evapLeak.copy(L("Sistem za hlape goriva (EVAP) – napaka", "Evaporative emission system malfunction")),
+        "P0442" to evapLeak.copy(L("Sistem za hlape goriva – majhno puščanje", "EVAP system small leak")),
+        "P0455" to evapLeak.copy(L("Sistem za hlape goriva – veliko puščanje", "EVAP system large leak")),
+        "P0456" to evapLeak.copy(L("Sistem za hlape goriva – zelo majhno puščanje", "EVAP system very small leak")),
+        "P0441" to E(L_, L("Sistem za hlape goriva – nepravilen pretok odzračevanja", "EVAP incorrect purge flow"),
+            L("ventil za odzračevanje obstal, razpokane cevi", "stuck purge valve, cracked hoses"),
+            L("preverite ventil za odzračevanje in cevi", "check the purge valve and hoses")),
+        "P0443" to E(L_, L("Ventil za odzračevanje (EVAP) – tokokrog", "EVAP purge valve circuit"),
+            L("okvarjen ventil, žice ali vtič", "faulty valve, wiring or connector"),
+            L("preverite vtič in ventil", "check the connector and valve")),
+        "P0480" to E(M_, L("Ventilator hladilnika – tokokrog", "Cooling fan relay circuit"),
+            L("okvarjen rele ali ventilator, varovalka, žice", "faulty relay or fan, fuse, wiring"),
+            L("spremljajte temperaturo motorja (nevarnost pregretja v gneči); preverite varovalko in rele", "watch engine temperature (overheating risk in traffic); check fuse and relay")),
+        "P0500" to E(M_, L("Tipalo hitrosti vozila", "Vehicle speed sensor"),
+            L("okvarjeno tipalo, žice; vpliva lahko na merilnik hitrosti in menjalnik", "faulty sensor, wiring; may affect speedometer and gearbox"),
+            L("preverite tipalo in vtič; meritve pospeškov so do popravila nezanesljive", "check sensor and connector; performance measurements are unreliable until fixed")),
+        "P0505" to E(L_, L("Krmiljenje prostega teka", "Idle air control system"),
+            L("umazana dušilna loputa ali ventil prostega teka, puščanje zraka", "dirty throttle body or idle valve, air leak"),
+            L("očistite dušilno loputo; po potrebi učenje prostega teka na servisu", "clean the throttle body; idle relearn at a workshop if needed")),
+        "P0562" to E(M_, L("Prenizka napetost sistema", "System voltage low"),
+            L("šibek akumulator, alternator ne polni, slabi priključki ali masa", "weak battery, alternator not charging, poor terminals or ground"),
+            L("preverite napetost (z delujočim motorjem 13,5–14,7 V), očistite priključke, preizkusite akumulator in alternator", "check voltage (13.5–14.7 V with engine running), clean terminals, test battery and alternator")),
+        "P0563" to E(M_, L("Previsoka napetost sistema", "System voltage high"),
+            L("okvarjen regulator napetosti alternatorja", "faulty alternator voltage regulator"),
+            L("preverite polnjenje na servisu – previsoka napetost škodi elektroniki", "have charging checked – overvoltage harms electronics")),
+        "P0601" to E(H_, L("Notranja napaka krmilnika motorja (pomnilnik)", "Control module internal memory error"),
+            L("napaka v krmilniku, nizka napetost med programiranjem", "control unit fault, low voltage during programming"),
+            L("obiščite servis; preden menjate krmilnik, preverite napajanje in maso", "visit a workshop; check power and ground before replacing the unit")),
+        "P0606" to E(H_, L("Napaka procesorja krmilnika motorja", "Control module processor fault"),
+            L("okvara krmilnika, napajanje, masa", "control unit failure, power supply, ground"),
+            L("obiščite servis", "visit a workshop")),
+        "P0670" to glow.copy(L("Krmilnik grelnih svečk – tokokrog", "Glow plug control module circuit")),
+        "P0700" to E(M_, L("Napaka v sistemu menjalnika", "Transmission control system malfunction"),
+            L("krmilnik menjalnika je zaznal napako – podrobnost je zapisana v krmilniku menjalnika", "the transmission controller detected a fault – details are stored in the gearbox ECU"),
+            L("na servisu preberite kode krmilnika menjalnika; preverite nivo olja v menjalniku", "have the gearbox ECU codes read; check transmission fluid level")),
+        "P0715" to E(M_, L("Tipalo vhodne hitrosti menjalnika", "Transmission input speed sensor"),
+            L("okvarjeno tipalo, žice", "faulty sensor, wiring"),
+            L("menjalnik lahko preklaplja grobo ali ostane v zasilni prestavi – servis", "shifting may be harsh or stuck in limp gear – workshop")),
+        "P0730" to E(M_, L("Nepravilno prestavno razmerje", "Incorrect gear ratio"),
+            L("nizek nivo ali staro olje v menjalniku, drsenje sklopk, ventili", "low or old transmission fluid, slipping clutches, valves"),
+            L("preverite olje v menjalniku; servis menjalnika", "check transmission fluid; gearbox service")),
+        "P2002" to dpfSoot.copy(L("Učinkovitost filtra delcev (DPF) pod mejo", "Particulate filter efficiency below threshold")),
+        "P2463" to dpfSoot.copy(L("Filter delcev (DPF) – preveč nabranih saj", "Particulate filter soot accumulation")),
+        "P242F" to E(M_, L("Filter delcev (DPF) – zamašen s pepelom", "Particulate filter restriction – ash accumulation"),
+            L("pepel iz olja se v filtru nabira skozi leta in ga regeneracija ne odstrani; neustrezno motorno olje", "oil ash builds up over years and regeneration cannot remove it; unsuitable engine oil"),
+            L("čiščenje ali zamenjava filtra na servisu; uporabljajte olje z nizko vsebnostjo pepela (oznaka »low SAPS«)", "workshop cleaning or replacement of the filter; use low-ash (»low SAPS«) oil")),
+        "P2015" to E(M_, L("Lopute v sesalnem kolektorju – položaj", "Intake manifold runner position sensor / switch"),
+            L("obrabljene ali zlomljene lopute (vrtinčne lopute), aktuator, tipalo", "worn or broken runner (swirl) flaps, actuator, sensor"),
+            L("servis – zlomljena loputa lahko pade v motor", "workshop – a broken flap can fall into the engine")),
+        "P2263" to E(M_, L("Delovanje sistema polnjenja turbine", "Turbo / supercharger boost system performance"),
+            L("puščanje polnilnega zraka, aktuator turbine, tipalo tlaka, obrabljena turbina", "charge air leak, turbo actuator, boost sensor, worn turbo"),
+            L("enako kot pri P0299: preverite cevi, nato turbino", "as for P0299: check hoses, then the turbo")),
+        "P20EE" to E(M_, L("Učinkovitost katalizatorja SCR (NOx) pod mejo", "SCR NOx catalyst efficiency below threshold"),
+            L("slaba ali stara raztopina AdBlue, okvarjeno tipalo NOx, šoba za AdBlue, katalizator SCR", "poor or old AdBlue, faulty NOx sensor, AdBlue injector, SCR catalyst"),
+            L("dolijte svež AdBlue iz zaprte embalaže; preverite tipalo NOx in šobo na servisu. Ob nadaljevanju vozilo lahko omeji zagone.", "top up fresh AdBlue from a sealed container; have the NOx sensor and dosing injector checked. The car may limit restarts if ignored.")),
+        "P2BAD" to E(M_, L("Prekoračene emisije NOx", "NOx exceedance – root cause unknown"),
+            L("sistem AdBlue (SCR), EGR ali tipala NOx ne delujejo pravilno", "AdBlue (SCR), EGR or NOx sensors not working correctly"),
+            L("servis; spremljajte opozorila o AdBlue in omejitvi zagonov", "workshop; watch for AdBlue and restart-limit warnings")),
+        "U0100" to E(H_, L("Izgubljena komunikacija s krmilnikom motorja", "Lost communication with engine control module"),
+            L("napajanje ali masa krmilnika, poškodovano omrežje CAN, slab akumulator", "control module power or ground, damaged CAN network, weak battery"),
+            L("preverite akumulator in varovalke; servis", "check battery and fuses; workshop")),
+        "U0121" to E(M_, L("Izgubljena komunikacija s krmilnikom ABS", "Lost communication with ABS module"),
+            L("napajanje krmilnika ABS, omrežje CAN, vtič", "ABS module power, CAN network, connector"),
+            L("ABS in ESP morda ne delujeta – vozite previdno in obiščite servis", "ABS and ESP may not work – drive carefully and visit a workshop")),
+    )
+
+    private fun E.copy(title: L) = E(sev, title, causes, fixes)
+
+    /** Razlaga kode: podroben vnos, vzorec (npr. P0301 = valj 1) ali splošna razlaga iz zgradbe. */
+    fun explain(code: String): DtcInfo {
+        val c = code.uppercase()
+        entries[c]?.let { return DtcInfo(c, it.title, it.causes, it.fixes, it.sev, true) }
+        pattern(c)?.let { return it }
+        val generic = DtcDecoder.describe(c)
+        val mfr = c.getOrNull(1) == '1' || c.getOrNull(1) == '3'
+        return DtcInfo(
+            c,
+            if (mfr) L("Koda proizvajalca vozila", "Manufacturer-specific code") else L("Standardna koda brez podrobne razlage v aplikaciji", "Generic code without a detailed explanation in the app"),
+            L(generic.sl + (if (mfr) " Pomen te kode določi proizvajalec in se med znamkami razlikuje." else ""),
+                generic.en + (if (mfr) " Its meaning is defined by the manufacturer and differs between brands." else "")),
+            L("Uporabite gumb »Poišči na spletu« (dodajte znamko in model vozila) ali vprašajte servis.",
+                "Use »Search the web« (add your make and model) or ask a workshop."),
+            DtcSeverity.MEDIUM, false,
+        )
+    }
+
+    private fun pattern(c: String): DtcInfo? {
+        if (c.length != 5) return null
+        val n = c.substring(3).toIntOrNull() ?: return null
+        return when {
+            c.startsWith("P03") && c[3] == '0' && n in 1..12 -> {
+                val t = L("Izpuščanje vžigov v valju $n", "Cylinder $n misfire detected")
+                DtcInfo(c, t, misfire.causes, misfire.fixes, misfire.sev, true)
+            }
+            c.startsWith("P02") && c[3] == '0' && n in 1..12 -> DtcInfo(c,
+                L("Šoba za gorivo valja $n – tokokrog", "Injector circuit – cylinder $n"),
+                L("okvarjena šoba, prekinjena žica ali slab vtič šobe", "faulty injector, broken wire or bad injector connector"),
+                L("preverite vtič in žice šobe; motor lahko trese in izpušča vžige", "check the injector connector and wiring; the engine may shake and misfire"),
+                DtcSeverity.HIGH, true)
+            c.startsWith("P067") && c[4] in '1'..'8' -> {
+                val cyl = c[4] - '0'
+                DtcInfo(c, L("Grelna svečka valja $cyl – tokokrog", "Glow plug circuit – cylinder $cyl"), glow.causes, glow.fixes, glow.sev, true)
+            }
+            else -> null
+        }
+    }
+
+    /** Iskalni niz za brskalnik: koda + (proizvajalec) + ključne besede v jeziku aplikacije. */
+    fun searchQuery(code: String, make: String?, slovenian: Boolean): String =
+        listOfNotNull("OBD2", code, make).joinToString(" ") + if (slovenian) " pomen vzrok rešitev" else " meaning causes fix"
+}

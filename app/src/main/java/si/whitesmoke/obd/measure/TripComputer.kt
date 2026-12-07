@@ -1,0 +1,62 @@
+package si.whitesmoke.obd.measure
+
+/**
+ * Potovalni računalnik (FS-POT-01; po zgledu Torque / inCarDoc): prevožena pot (∫v dt), čas vožnje, povprečna
+ * hitrost, porabljeno gorivo in poraba (L/100 km). Gorivo iz PID 5E (L/h), sicer pri bencinu ocena iz pretoka zraka
+ * (MAF, stehiometrično razmerje 14,7 : 1, gostota 0,745 kg/L). Pri dizlu brez PID 5E poraba ni na voljo
+ * (razmerje zrak/gorivo se pri dizlu močno spreminja). Vse informativno.
+ */
+class TripComputer(private val petrolEstimate: Boolean) {
+
+    data class State(
+        val distanceKm: Double = 0.0,
+        val drivingS: Double = 0.0,
+        val fuelL: Double? = null,
+        /** trenutna poraba: L/100 km med vožnjo, sicer null */
+        val instantL100: Double? = null,
+        /** trenutna poraba v L/h (tudi v prostem teku) */
+        val instantLph: Double? = null,
+        val fuelEstimated: Boolean = false,
+    ) {
+        val avgKmh: Double? get() = if (drivingS > 10) distanceKm / (drivingS / 3600) else null
+        val avgL100: Double? get() = if (fuelL != null && distanceKm > 0.5) fuelL / distanceKm * 100 else null
+    }
+
+    var state = State(); private set
+    private var lastT: Double? = null
+    private var lastKmh: Double? = null
+    private var lastLph: Double? = null
+
+    /** litri na uro iz PID 5E ali (bencin) iz MAF v g/s */
+    fun lph(fuelRate: Double?, mafGs: Double?): Pair<Double, Boolean>? = when {
+        fuelRate != null -> fuelRate to false
+        mafGs != null && petrolEstimate -> mafGs * 3600 / 14.7 / 745 to true
+        else -> null
+    }
+
+    fun feed(tMs: Double, kmh: Double?, fuelRate: Double?, mafGs: Double?): State {
+        val l = lph(fuelRate, mafGs)
+        val prevT = lastT
+        var s = state
+        if (prevT != null && tMs > prevT) {
+            val dt = ((tMs - prevT) / 1000).coerceAtMost(10.0) // vrzel v podatkih ne šteje kot vožnja
+            if (kmh != null) {
+                val v0 = lastKmh ?: kmh
+                s = s.copy(distanceKm = s.distanceKm + (v0 + kmh) / 2 * dt / 3600, drivingS = s.drivingS + if (kmh > 1) dt else 0.0)
+            }
+            if (l != null) {
+                val f0 = lastLph ?: l.first
+                s = s.copy(fuelL = (s.fuelL ?: 0.0) + (f0 + l.first) / 2 * dt / 3600, fuelEstimated = s.fuelEstimated || l.second)
+            }
+        }
+        s = s.copy(
+            instantLph = l?.first,
+            instantL100 = if (l != null && kmh != null && kmh > 5) l.first / kmh * 100 else null,
+        )
+        lastT = tMs; if (kmh != null) lastKmh = kmh; if (l != null) lastLph = l.first
+        state = s
+        return s
+    }
+
+    fun reset() { state = State(); lastT = null; lastKmh = null; lastLph = null }
+}

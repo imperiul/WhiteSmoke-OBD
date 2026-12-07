@@ -1,0 +1,119 @@
+package si.whitesmoke.obd
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import si.whitesmoke.obd.measure.AccelerationTimer
+import si.whitesmoke.obd.measure.BrakingMonitor
+import si.whitesmoke.obd.measure.RunSpec
+import si.whitesmoke.obd.measure.StoppingDistance
+import si.whitesmoke.obd.measure.TimerState
+import kotlin.math.floor
+import kotlin.math.sqrt
+
+/**
+ * FS-MER-01 … -04, FS-ZAV-01, -02: znani rezultati pri enakomernem pospešku, vzorčenje kot pri poceni klonu
+ * (5 Hz, cele km/h, naključni zamik prvega vzorca).
+ */
+class MeasurementTest {
+
+    /** Hitrost pri enakomernem pospešku a [m/s²] od t0, zaokrožena navzdol na cele km/h (kot ELM327). */
+    private fun feed(timer: AccelerationTimer, a: Double, hz: Double, startMs: Double, idleS: Double = 2.0, maxS: Double = 30.0): TimerState {
+        var t = 0.0
+        var st: TimerState = TimerState.Idle
+        val dt = 1000.0 / hz
+        while (t < (idleS + maxS) * 1000) {
+            val moving = (t - startMs - idleS * 1000).coerceAtLeast(0.0) / 1000
+            val kmh = floor(a * moving * 3.6)
+            st = timer.feed(t, kmh)
+            if (st is TimerState.Finished || st is TimerState.Aborted) return st
+            t += dt
+        }
+        return st
+    }
+
+    @Test fun zeroTo100AtConstantAcceleration() {
+        val a = 4.0
+        val expected = 100 / 3.6 / a // 6,944 s
+        for (offset in listOf(0.0, 37.0, 111.0, 163.0)) {
+            val st = feed(AccelerationTimer(RunSpec.ZERO_100), a, 5.0, offset)
+            assertTrue("pričakovan rezultat, dobil $st", st is TimerState.Finished)
+            val r = (st as TimerState.Finished).result
+            assertEquals("0–100 pri zamiku $offset", expected, r.timeS, 0.25)
+            assertEquals(100.0, r.endKmh, 0.001)
+            // razdalja do 100 km/h: v²/(2a) = 96,45 m
+            assertEquals(96.45, r.distanceM, 4.0)
+        }
+    }
+
+    @Test fun quarterMileTimeAndSpeed() {
+        val a = 4.0
+        val tExp = sqrt(2 * RunSpec.QUARTER_MILE_M / a) // 14,18 s
+        val st = feed(AccelerationTimer(RunSpec.QUARTER), a, 8.0, 50.0)
+        val r = (st as TimerState.Finished).result
+        assertEquals(tExp, r.timeS, 0.3)
+        assertEquals(a * tExp * 3.6, r.endKmh, 3.0)
+        assertNotNull(r.split100S)
+        assertEquals(6.94, r.split100S!!, 0.25)
+    }
+
+    @Test fun rollingInterval80to120() {
+        val timer = AccelerationTimer(RunSpec.R80_120)
+        var t = 0.0
+        var st: TimerState = TimerState.Idle
+        // vožnja 70 km/h, nato enakomeren pospešek 2,5 m/s²
+        while (t < 30_000 && st !is TimerState.Finished) {
+            val kmh = if (t < 3000) 70.0 else floor(70 + 2.5 * 3.6 * (t - 3000) / 1000)
+            st = timer.feed(t, kmh); t += 200.0
+        }
+        val r = (st as TimerState.Finished).result
+        assertEquals(40 / 3.6 / 2.5, r.timeS, 0.25) // 4,44 s
+    }
+
+    @Test fun abortsWhenSpeedDrops() {
+        val timer = AccelerationTimer(RunSpec.ZERO_100)
+        val speeds = listOf(0, 0, 5, 12, 20, 28, 30, 25, 20)
+        var st: TimerState = TimerState.Idle
+        speeds.forEachIndexed { i, v -> st = timer.feed(i * 200.0, v.toDouble()) }
+        assertTrue(st is TimerState.Aborted)
+    }
+
+    @Test fun requiresStandstillBeforeLaunch() {
+        val timer = AccelerationTimer(RunSpec.ZERO_100)
+        assertEquals(TimerState.NeedsSetup, timer.feed(0.0, 30.0))
+        assertEquals(TimerState.Armed, timer.feed(200.0, 0.0))
+    }
+
+    @Test fun stoppingDistanceFormula() {
+        assertEquals(27.78, StoppingDistance.reactionM(100.0, 1.0), 0.01)
+        assertEquals(48.23, StoppingDistance.brakingM(100.0, 8.0), 0.01)
+        assertEquals(76.0, StoppingDistance.totalM(100.0, 1.0, 8.0), 0.05)
+        assertEquals(19.29, StoppingDistance.brakingM(50.0, 5.0), 0.01)
+    }
+
+    @Test fun passiveBrakingDetection() {
+        val m = BrakingMonitor(now = { 0L })
+        var t = 0.0
+        // vožnja 100 km/h, nato zaviranje 8 m/s² do ustavitve, vzorci po 200 ms, cele km/h
+        repeat(10) { m.feed(t, 100.0); t += 200 }
+        var ev = null as si.whitesmoke.obd.measure.BrakeEvent?
+        var v = 100.0
+        while (ev == null && t < 60_000) {
+            v = (v - 8 * 3.6 * 0.2).coerceAtLeast(0.0)
+            ev = m.feed(t, floor(v)); t += 200
+        }
+        assertNotNull(ev)
+        val e = ev!!
+        assertTrue(e.fullStop)
+        assertEquals(8.0, e.avgDecel, 0.8)
+        assertEquals(48.2, e.projectedStopM, 6.0)
+        assertEquals(48.2, e.distanceM, 6.0)
+    }
+
+    @Test fun gentleSlowdownIsNotBraking() {
+        val m = BrakingMonitor(now = { 0L })
+        var t = 0.0; var v = 100.0
+        while (v > 30) { assertEquals(null, m.feed(t, floor(v))); v -= 1.0 * 3.6 * 0.2; t += 200 }
+    }
+}

@@ -1,0 +1,36 @@
+package si.whitesmoke.obd
+
+import android.content.Context
+import android.content.res.Configuration
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import si.whitesmoke.obd.i18n.Lang
+import si.whitesmoke.obd.ui.AppRoot
+import java.util.Locale
+
+class MainActivity : ComponentActivity() {
+
+    /** Jezik vmesnika iz nastavitev aplikacije (privzeto slovenščina), ne iz jezika telefona (URS-JEZ-01). */
+    override fun attachBaseContext(newBase: Context) {
+        val lang = si.whitesmoke.obd.i18n.AppLanguage.of(newBase.getSharedPreferences("whitesmoke", MODE_PRIVATE).getString("language", "EN"))
+        val locale = Locale.forLanguageTag(lang.code)
+        Locale.setDefault(locale)
+        val cfg = Configuration(newBase.resources.configuration).apply { setLocale(locale) }
+        super.attachBaseContext(newBase.createConfigurationContext(cfg))
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        // zaslon ostane prižgan, dokler je aplikacija odprta (vožnja, meritve)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val app = application as WhiteSmokeApp
+        Lang.current = app.settings.settings.value.language
+        // demo način ni del vmesnika (odločitev lastnika 7. 12. 2026); za preizkuse na emulatorju le v razvojni gradnji
+        if (si.whitesmoke.obd.BuildConfig.DEBUG && intent?.getBooleanExtra("demo", false) == true) app.obd.connectDemo()
+        setContent { AppRoot(app) }
+    }
+}
