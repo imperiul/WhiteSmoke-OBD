@@ -4,7 +4,6 @@ package si.whitesmoke.obd.platform
 
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.coroutines.suspendCancellableCoroutine
-import platform.Foundation.NSHTTPCookieAcceptPolicyNever
 import platform.Foundation.NSURLRequest
 import platform.Foundation.NSURLSessionTask
 import platform.Foundation.NSURLSessionTaskDelegateProtocol
@@ -47,7 +46,8 @@ actual suspend fun platformHttpGet(url: String, connectTimeoutMs: Int, readTimeo
         req.HTTPShouldHandleCookies = false
         // brez piškotkov in predpomnilnika na disku (ephemeral)
         val config = NSURLSessionConfiguration.ephemeralSessionConfiguration
-        config.HTTPCookieAcceptPolicy = NSHTTPCookieAcceptPolicyNever
+        config.HTTPShouldSetCookies = false
+        config.HTTPCookieStorage = null
         config.URLCache = null
         val session = NSURLSession.sessionWithConfiguration(config, delegate = NoRedirects(), delegateQueue = null)
         val task = session.dataTaskWithRequest(req) { data, response, error ->
