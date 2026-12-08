@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/logo.png" width="128" alt="WhiteSmoke OBD logo"></p>
+<p align="center"><img src="docs/promo/banner.png" alt="WhiteSmoke OBD – read your car's OBD2 data with a low-cost ELM327 adapter"></p>
 
 # WhiteSmoke OBD
 
@@ -9,6 +9,21 @@ plain language. No ads, no tracking, no account. Licensed under Apache 2.0 – u
 `WhiteSmokeOBD-<version>.ipa` (iPhone, iOS 15+).
 **How to install:** [INSTALL.md](INSTALL.md) (Android and iPhone, step by step).
 **User guide:** [PDF](docs/WhiteSmoke-OBD-User-Guide.pdf) · [online](docs/NAVODILA_EN.md)
+
+## Screenshots
+
+<p align="center">
+<img src="docs/promo/01-dashboard.png" width="250" alt="My view: key values, gauges and charts">
+<img src="docs/promo/02-diagnosis.png" width="250" alt="Trouble codes with causes and fixes">
+<img src="docs/promo/03-performance.png" width="250" alt="0–100 km/h measurement with split times and chart">
+</p>
+<p align="center">
+<img src="docs/promo/04-sensors.png" width="250" alt="Sensors with plain-language explanations">
+<img src="docs/promo/05-hud.png" width="250" alt="Mirrored head-up display for the windscreen">
+<img src="docs/promo/06-dark.png" width="250" alt="Dark theme">
+</p>
+
+Screenshots show the built-in demo vehicle (simulated data).
 
 ## Features
 
@@ -65,6 +80,10 @@ The full terms (Slovenian and English) are shown in the app on first start and m
 - The author is **not liable for any damage** of any kind, to the extent permitted by law.
 - All values, ranges, explanations and measurements are for information only and are not a diagnosis.
 - Do not operate the phone while driving; do not run performance measurements on public roads.
+
+## Security
+
+How to report a vulnerability and how the app is protected: [SECURITY.md](SECURITY.md).
 
 ## License
 
