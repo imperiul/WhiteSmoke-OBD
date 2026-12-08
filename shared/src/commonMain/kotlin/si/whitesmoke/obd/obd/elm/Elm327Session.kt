@@ -39,7 +39,9 @@ class Elm327Session(
         CommandPolicy.requireAllowed(command, permit)
         if (missingPrompts > 0) absorbLatePrompts()
         // zavrzi zaostale bajte prejšnjega odgovora
-        while (transport.readChunk(0) != null) { /* drain */ }
+        // (omejeno, da adapter, ki neprestano pošilja, ne zaklene vrste)
+        var drained = 0
+        while (drained < MAX_DRAIN_CHUNKS && transport.readChunk(0) != null) drained++
 
         val expected = expectedHeader(command)
         val start = nanoTime()
@@ -53,6 +55,13 @@ class Elm327Session(
             if (remainingMs <= 0) { timedOut = true; break }
             val chunk = transport.readChunk(remainingMs) ?: run { timedOut = true; null } ?: break
             sb.append(chunk.latin1())
+            if (sb.length > MAX_REPLY_CHARS) {
+                // nesmiselno dolg odgovor (pokvarjen ali tuj adapter) – zavrzi, ne kopiči v pomnilniku
+                log("$command: odgovor daljši od $MAX_REPLY_CHARS znakov – zavržen")
+                sb.clear()
+                timedOut = true
+                break
+            }
             while (true) {
                 val p = sb.indexOf(">")
                 if (p < 0) break
@@ -91,6 +100,12 @@ class Elm327Session(
 
     companion object {
         const val LATE_PROMPT_WAIT_MS = 1_500L
+
+        /** Največja dolžina enega odgovora adapterja (najdaljši pravi odgovori so nekaj sto znakov). */
+        const val MAX_REPLY_CHARS = 16_384
+
+        /** Največ kosov, zavrženih pred ukazom (zaostali bajti). */
+        const val MAX_DRAIN_CHUNKS = 256
 
         /**
          * Pričakovana glava odgovora: 010C → "410C", 0902 → "4902", 03 → "43". Za AT ukaze null (brez preverjanja).

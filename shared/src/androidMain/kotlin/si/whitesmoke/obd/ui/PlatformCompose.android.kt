@@ -19,3 +19,14 @@ actual fun SystemBarsEffect(dark: Boolean) {
         activity?.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 }
+
+@Composable
+actual fun ProtectFromOverlays() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(view) {
+        // velja za celotno okno potrditve (vsak dialog ima svoje okno)
+        view.rootView.filterTouchesWhenObscured = true
+        view.filterTouchesWhenObscured = true
+        onDispose { }
+    }
+}

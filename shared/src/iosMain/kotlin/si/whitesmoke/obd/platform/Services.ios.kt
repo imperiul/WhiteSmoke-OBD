@@ -2,7 +2,13 @@
 
 package si.whitesmoke.obd.platform
 
+import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.coroutines.suspendCancellableCoroutine
+import platform.Foundation.NSHTTPCookieAcceptPolicyNever
+import platform.Foundation.NSURLRequest
+import platform.Foundation.NSURLSessionTask
+import platform.Foundation.NSURLSessionTaskDelegateProtocol
+import platform.darwin.NSObject
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSDateFormatterShortStyle
@@ -28,7 +34,7 @@ import platform.Foundation.stringByFoldingWithOptions
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-actual suspend fun httpGet(url: String, connectTimeoutMs: Int, readTimeoutMs: Int): HttpResponse =
+actual suspend fun platformHttpGet(url: String, connectTimeoutMs: Int, readTimeoutMs: Int, maxBytes: Int): HttpResponse =
     suspendCancellableCoroutine { cont ->
         val nsUrl = NSURL.URLWithString(url)
         if (nsUrl == null) {
@@ -40,10 +46,15 @@ actual suspend fun httpGet(url: String, connectTimeoutMs: Int, readTimeoutMs: In
         req.setValue("WhiteSmokeOBD", forHTTPHeaderField = "User-Agent")
         req.HTTPShouldHandleCookies = false
         // brez piškotkov in predpomnilnika na disku (ephemeral)
-        val session = NSURLSession.sessionWithConfiguration(NSURLSessionConfiguration.ephemeralSessionConfiguration)
+        val config = NSURLSessionConfiguration.ephemeralSessionConfiguration
+        config.HTTPCookieAcceptPolicy = NSHTTPCookieAcceptPolicyNever
+        config.URLCache = null
+        val session = NSURLSession.sessionWithConfiguration(config, delegate = NoRedirects(), delegateQueue = null)
         val task = session.dataTaskWithRequest(req) { data, response, error ->
             if (error != null) {
                 cont.resumeWithException(Exception(error.localizedDescription))
+            } else if ((data?.length ?: 0uL) > maxBytes.toULong()) {
+                cont.resumeWithException(Exception("Odgovor spletnega vira je prevelik."))
             } else {
                 val code = (response as? NSHTTPURLResponse)?.statusCode?.toInt() ?: 0
                 val body = data?.let { NSString.create(data = it, encoding = NSUTF8StringEncoding)?.toString() } ?: ""
@@ -54,6 +65,18 @@ actual suspend fun httpGet(url: String, connectTimeoutMs: Int, readTimeoutMs: In
         cont.invokeOnCancellation { task.cancel() }
         task.resume()
     }
+
+/** Preusmeritve se ne izvedejo (kot na Androidu): odgovor 3xx se vrne kot napaka, nič se ne pošlje drugam. */
+private class NoRedirects : NSObject(), NSURLSessionTaskDelegateProtocol {
+    @ObjCSignatureOverride
+    override fun URLSession(
+        session: NSURLSession,
+        task: NSURLSessionTask,
+        willPerformHTTPRedirection: NSHTTPURLResponse,
+        newRequest: NSURLRequest,
+        completionHandler: (NSURLRequest?) -> Unit,
+    ) = completionHandler(null)
+}
 
 actual fun stripAccents(s: String): String =
     NSString.create(string = s).stringByFoldingWithOptions(NSDiacriticInsensitiveSearch, locale = null)

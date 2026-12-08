@@ -104,10 +104,37 @@ interface PlatformUi {
 class HttpResponse(val code: Int, val body: String)
 
 /**
- * GET brez preusmeritev (pošlje se le naslov; brez piškotkov in podatkov o telefonu). Klic le na pritisk gumba
+ * Edini spletni strežniki, s katerimi se aplikacija sme povezati (iskanje podatkov vozila, FS-VOZ-05; OWASP MASVS-NETWORK).
+ * Drug naslov ali naslov brez HTTPS se zavrne, še preden se karkoli pošlje.
+ */
+val ALLOWED_HOSTS = setOf("opendata.rdw.nl", "vpic.nhtsa.dot.gov", "www.fueleconomy.gov")
+
+/** Največja velikost odgovora spletnega vira (zaščita pred prevelikimi ali zlonamernimi odgovori). */
+const val MAX_RESPONSE_BYTES = 500_000
+
+/** Ali je naslov dovoljen: samo https:// do strežnika na [ALLOWED_HOSTS], brez uporabnika, gesla in drugih vrat. */
+fun isAllowedUrl(url: String): Boolean {
+    if (!url.startsWith("https://")) return false
+    val rest = url.removePrefix("https://")
+    val authority = rest.substringBefore('/').substringBefore('?').substringBefore('#')
+    if ('@' in authority || ':' in authority || '\\' in authority) return false
+    return authority.lowercase() in ALLOWED_HOSTS
+}
+
+/**
+ * GET do dovoljenega vira (pošlje se le naslov; brez piškotkov, brez preusmeritev). Klic le na pritisk gumba
  * (VehicleLookup, EuVehicleData).
  */
-expect suspend fun httpGet(url: String, connectTimeoutMs: Int, readTimeoutMs: Int): HttpResponse
+suspend fun httpGet(url: String, connectTimeoutMs: Int, readTimeoutMs: Int): HttpResponse {
+    if (!isAllowedUrl(url)) throw IllegalArgumentException("Spletni naslov ni dovoljen.")
+    return platformHttpGet(url, connectTimeoutMs, readTimeoutMs, MAX_RESPONSE_BYTES)
+}
+
+/**
+ * Izvedba za telefon: HTTPS GET brez preusmeritev in piškotkov; odgovor večji od [maxBytes] se zavrne.
+ * Kliče jo le [httpGet] (po preverjanju naslova).
+ */
+expect suspend fun platformHttpGet(url: String, connectTimeoutMs: Int, readTimeoutMs: Int, maxBytes: Int): HttpResponse
 
 /** Odstrani naglasna znamenja: "Škoda" → "Skoda" (kot Normalizer NFD + odstranitev \p{M}). */
 expect fun stripAccents(s: String): String

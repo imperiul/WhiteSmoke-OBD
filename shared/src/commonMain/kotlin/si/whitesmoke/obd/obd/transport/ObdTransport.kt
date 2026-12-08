@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.obd.transport
 
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.withTimeoutOrNull
@@ -16,7 +17,8 @@ interface ObdTransport {
 
 /** Skupna osnova: prejeti bajti tečejo v kanal, branje s časovno omejitvijo. */
 abstract class ChannelTransport : ObdTransport {
-    protected val inbound = Channel<ByteArray>(Channel.UNLIMITED)
+    // omejeno (največ ~1 MB): adapter, ki pošilja brez konca, ne more zapolniti pomnilnika – najstarejše se zavrže
+    protected val inbound = Channel<ByteArray>(1024, BufferOverflow.DROP_OLDEST)
 
     override suspend fun readChunk(timeoutMs: Long): ByteArray? {
         if (timeoutMs <= 0) {

@@ -27,6 +27,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // zaslon ostane prižgan, dokler je aplikacija odprta (vožnja, meritve)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // zaščita pred prekrivanjem (tapjacking, OWASP MASVS-PLATFORM-3): dotik se ne upošteva, če čez aplikacijo
+        // leži okno druge aplikacije – pomembno pri potrditvi brisanja napak
+        window.decorView.filterTouchesWhenObscured = true
         val host = application as WhiteSmokeApp
         host.platform.activity = java.lang.ref.WeakReference(this)
         val app = host.services

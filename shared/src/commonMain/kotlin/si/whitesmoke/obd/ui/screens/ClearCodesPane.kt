@@ -107,6 +107,7 @@ fun ClearCodesPane(app: AppServices) {
         onDismissRequest = { step = 0 },
         title = { Text(stringResource(R.string.clr_confirm1_title)) },
         text = {
+            si.whitesmoke.obd.ui.ProtectFromOverlays()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.clr_effects), style = MaterialTheme.typography.bodySmall)
                 Row(
@@ -124,7 +125,7 @@ fun ClearCodesPane(app: AppServices) {
     if (step == 2) AlertDialog(
         onDismissRequest = { step = 0 },
         title = { Text(stringResource(R.string.clr_confirm2_title)) },
-        text = { Text(stringResource(R.string.clr_confirm2_text) + if (moving) "\n\n" + stringResource(R.string.clr_driving) else "") },
+        text = { si.whitesmoke.obd.ui.ProtectFromOverlays(); Text(stringResource(R.string.clr_confirm2_text) + if (moving) "\n\n" + stringResource(R.string.clr_driving) else "") },
         confirmButton = {
             Button(
                 onClick = {

@@ -13,3 +13,6 @@ actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {}
 actual fun SystemBarsEffect(dark: Boolean) {
     LaunchedEffect(dark) { IosHooks.onDarkChange?.invoke(dark) }
 }
+
+@Composable
+actual fun ProtectFromOverlays() {}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Omrežje (OWASP MASVS-NETWORK-1): samo šifrirane povezave (HTTPS) in samo sistemska potrdila – potrdila, ki jih
+     uporabnik ali druga aplikacija doda v telefon, se ne upoštevajo. Dovoljene strežnike preveri še koda (ALLOWED_HOSTS). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

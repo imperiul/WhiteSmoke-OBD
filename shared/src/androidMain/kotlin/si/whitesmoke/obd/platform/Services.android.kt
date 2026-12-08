@@ -10,7 +10,7 @@ import java.text.NumberFormat
 import java.util.Date
 import java.util.Locale
 
-actual suspend fun httpGet(url: String, connectTimeoutMs: Int, readTimeoutMs: Int): HttpResponse = withContext(Dispatchers.IO) {
+actual suspend fun platformHttpGet(url: String, connectTimeoutMs: Int, readTimeoutMs: Int, maxBytes: Int): HttpResponse = withContext(Dispatchers.IO) {
     val c = URL(url).openConnection() as HttpURLConnection
     try {
         c.connectTimeout = connectTimeoutMs
@@ -18,12 +18,28 @@ actual suspend fun httpGet(url: String, connectTimeoutMs: Int, readTimeoutMs: In
         c.instanceFollowRedirects = false
         c.setRequestProperty("Accept", "application/json")
         c.setRequestProperty("User-Agent", "WhiteSmokeOBD")
+        c.useCaches = false
         val code = c.responseCode
-        val body = if (code == 200) c.inputStream.bufferedReader().use { it.readText().take(500_000) } else ""
+        val body = if (code == 200) readLimited(c, maxBytes) else ""
         HttpResponse(code, body)
     } finally {
         c.disconnect()
     }
+}
+
+/** Prebere največ [maxBytes] bajtov; večji odgovor se zavrne (ne prebere se v celoti v pomnilnik). */
+private fun readLimited(c: HttpURLConnection, maxBytes: Int): String {
+    val out = java.io.ByteArrayOutputStream()
+    c.inputStream.use { input ->
+        val buf = ByteArray(8192)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            if (out.size() > maxBytes) throw java.io.IOException("Odgovor spletnega vira je prevelik.")
+        }
+    }
+    return out.toString("UTF-8")
 }
 
 actual fun stripAccents(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")

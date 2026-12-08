@@ -32,8 +32,12 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # varnost (MASVS-CODE, GR-VAR-13): preveri, da Gradle wrapper ni podtaknjen
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -64,7 +68,7 @@ jobs:
 
       - name: Shared test report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: shared-ios-tests
           path: shared/build/reports/tests
@@ -88,7 +92,7 @@ jobs:
           zip -qr "WhiteSmokeOBD-$VERSION.ipa" Payload
           ls -l "WhiteSmokeOBD-$VERSION.ipa"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: WhiteSmokeOBD-ipa
           path: ios/WhiteSmokeOBD-*.ipa
@@ -135,7 +139,7 @@ jobs:
           xcrun simctl spawn "$UDID" log show --last 3m --predicate 'process == "WhiteSmokeOBD"' --style compact > screenshots/app-log.txt 2>&1 || true
           ls -l screenshots
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: simulator-screenshots
