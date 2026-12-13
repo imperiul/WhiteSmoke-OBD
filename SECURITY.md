@@ -11,10 +11,14 @@ Only the latest release receives security fixes.
 
 ## Reporting a vulnerability
 
-Please **do not open a public issue** for security problems.
+Please **do not publish the details** of a security problem.
 
-Report them privately on GitHub: open the **Security** tab of this repository and choose
-**Report a vulnerability**. Include the app version, phone (Android or iPhone), adapter type
+Open a normal issue in the **Issues** tab of this repository with the title "Security contact
+request". Write only that you found a security problem and which app version it affects; leave out
+what the problem is and how to reproduce it. Issues are public. The maintainer will reply there to
+agree on how you can send the details privately.
+
+Have these ready for the private report: the phone (Android or iPhone), the adapter type
 (Bluetooth Classic, BLE or Wi-Fi) and the steps to reproduce.
 
 You can expect a first answer within 14 days. This is a free hobby project maintained by one
