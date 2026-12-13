@@ -1,8 +1,7 @@
 package si.whitesmoke.obd.obd.pid
 
-import si.whitesmoke.obd.platform.hex
-
 import si.whitesmoke.obd.i18n.L
+import si.whitesmoke.obd.platform.hex
 
 /** Barvni indikator stanja – vedno skupaj z ikono in besedilom (GR-UX-02). */
 enum class Zone(val label: L) {
@@ -66,7 +65,6 @@ data class PidDef(
 }
 
 object PidKeys {
-    const val SUPPORTED_00 = 0x00
     const val MONITOR_STATUS = 0x01
     const val SPEED = 0x0D
     const val RPM = 0x0C

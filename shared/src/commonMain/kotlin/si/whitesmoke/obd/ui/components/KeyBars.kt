@@ -1,11 +1,13 @@
 package si.whitesmoke.obd.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -20,30 +22,33 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import si.whitesmoke.obd.i18n.stringResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.data.FuelType
+import si.whitesmoke.obd.data.Vehicle
 import si.whitesmoke.obd.health.WarmUp
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.draw.clip
+import si.whitesmoke.obd.i18n.R
+import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.obd.pid.PidCatalog
 import si.whitesmoke.obd.obd.pid.PidDef
 import si.whitesmoke.obd.obd.pid.PidKeys
 import si.whitesmoke.obd.obd.pid.RangeStatus
 import si.whitesmoke.obd.obd.pid.TypicalRanges
 import si.whitesmoke.obd.obd.pid.Zone
+import si.whitesmoke.obd.ui.theme.LocalStatus
+import si.whitesmoke.obd.ui.theme.Overline
+import si.whitesmoke.obd.ui.theme.StatusColors
 
 /**
  * Ključne vrednosti v ležečih stolpcih (FS-DSH-10, zahteva lastnika 7. 12. 2026): do 6 najpomembnejših vrednosti
@@ -86,7 +91,7 @@ fun KeyBarsCard(app: AppServices) {
         app.obd.setDemand(id, keys.toSet() + if (electric) emptySet() else setOf(PidKeys.RPM))
         onDispose { app.obd.setDemand(id, emptySet()) }
     }
-    Text(stringResource(R.string.bars_title).uppercase(), style = si.whitesmoke.obd.ui.theme.Overline, color = MaterialTheme.colorScheme.primary)
+    Text(stringResource(R.string.bars_title).uppercase(), style = Overline, color = MaterialTheme.colorScheme.primary)
     if (electric) Text(stringResource(R.string.ev_notice), style = MaterialTheme.typography.bodySmall)
     WarmUp.of(values[0x5C]?.value, values[PidKeys.COOLANT]?.value, vehicle?.spec?.fuel)?.let { WarmUpBanner(it, values[PidKeys.RPM]?.value) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -101,7 +106,7 @@ fun KeyBarsCard(app: AppServices) {
  */
 @Composable
 private fun WarmUpBanner(s: WarmUp.State, rpm: Double?) {
-    val st = si.whitesmoke.obd.ui.theme.LocalStatus.current
+    val st = LocalStatus.current
     // previsoki vrtljaji pri hladnem olju: najpomembnejše opozorilo za voznika
     val over = s.maxRpm != null && rpm != null && rpm > s.maxRpm
     val (fg, bg) = if (over) st.danger to st.dangerSoft else when (s.phase) {
@@ -111,7 +116,7 @@ private fun WarmUpBanner(s: WarmUp.State, rpm: Double?) {
     }
     val source = stringResource(if (s.fromOil) R.string.warm_oil else R.string.warm_coolant, Fmt.num(s.tempC, 0))
     Row(
-        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(bg).padding(10.dp),
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(bg).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(if (over) Icons.Filled.Warning else if (s.phase == WarmUp.Phase.READY) Icons.Filled.CheckCircle else AppIcons.Snowflake, null, tint = fg, modifier = Modifier.size(24.dp))
@@ -127,14 +132,14 @@ private fun WarmUpBanner(s: WarmUp.State, rpm: Double?) {
 }
 
 /** Stanje vrednosti z barvo, besedo in ikono – enako na stolpcih, ploščicah in merilnikih. */
-class ValueState(val color: Color, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector?)
+class ValueState(val color: Color, val label: String, val icon: ImageVector?)
 
 /** vrednosti, ki se med vožnjo stalno spreminjajo: meja »pod/nad« bi voznika le begala */
 private val LIVE_KEYS = setOf(PidKeys.RPM, PidKeys.SPEED, PidKeys.ENGINE_LOAD, 0x0B, 0x10, 0x11, 0x0E, 0x5E, 0x46, PidKeys.sub(0x70, 1), PidKeys.GPS_SPEED)
 
 @Composable
 fun valueState(def: PidDef, value: Double?, engineOn: Boolean): ValueState {
-    val st = si.whitesmoke.obd.ui.theme.LocalStatus.current
+    val st = LocalStatus.current
     val vehicle = LocalVehicle.current
     if (value == null) return ValueState(st.muted, stringResource(R.string.no_value_yet), null)
     keyHint(def, value, st)?.let { return ValueState(it.first, it.second, it.third) }
@@ -155,7 +160,7 @@ fun valueState(def: PidDef, value: Double?, engineOn: Boolean): ValueState {
 
 /** Posebno stanje vrednosti, ki je sicer lahko »v mejah«: hladno / ogrevanje (olje, hladilna tekočina), rezerva goriva. */
 @Composable
-private fun keyHint(def: PidDef, value: Double?, st: si.whitesmoke.obd.ui.theme.StatusColors): Triple<Color, String, androidx.compose.ui.graphics.vector.ImageVector>? {
+private fun keyHint(def: PidDef, value: Double?, st: StatusColors): Triple<Color, String, ImageVector>? {
     if (value == null) return null
     val phase = when (def.key) { 0x5C -> WarmUp.oilPhase(value); PidKeys.COOLANT -> WarmUp.coolantPhase(value); else -> null }
     return when {
@@ -167,8 +172,8 @@ private fun keyHint(def: PidDef, value: Double?, st: si.whitesmoke.obd.ui.theme.
 }
 
 @Composable
-private fun KeyBar(def: PidDef, value: Double?, vehicle: si.whitesmoke.obd.data.Vehicle?) {
-    val st = si.whitesmoke.obd.ui.theme.LocalStatus.current
+private fun KeyBar(def: PidDef, value: Double?, vehicle: Vehicle?) {
+    val st = LocalStatus.current
     val range = TypicalRanges.of(def, vehicle?.spec, vehicle?.year)
     val zone = value?.let { def.zoneOf(it) }
     val status = if (value != null && range != null) TypicalRanges.status(value, range) else null

@@ -1,8 +1,8 @@
 package si.whitesmoke.obd.health
 
-
-import si.whitesmoke.obd.platform.formatNumber
-
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import si.whitesmoke.obd.data.FuelType
 import si.whitesmoke.obd.data.VehicleSpec
 import si.whitesmoke.obd.i18n.L
@@ -10,9 +10,7 @@ import si.whitesmoke.obd.obd.Sample
 import si.whitesmoke.obd.obd.monitor.MonitorTest
 import si.whitesmoke.obd.obd.monitor.MonitorTests
 import si.whitesmoke.obd.obd.pid.PidKeys
-import kotlin.math.abs
-import kotlin.math.roundToInt
-import kotlin.math.sqrt
+import si.whitesmoke.obd.platform.formatNumber
 
 /** Vse, kar analiza potrebuje (FS-HLT-02). Funkcije namesto Androida → preizkus brez naprave. */
 class HealthInput(
@@ -221,7 +219,7 @@ object HealthAnalyzer {
             L("Možni vzroki: izpadi vžiga (svečke, tuljave), puščanje zraka, umazana loputa za plin ali ventil EGR. Preberite samopreverjanja (izpadi vžiga po valjih).",
                 "Possible causes: misfires (plugs, coils), air leaks, a dirty throttle body or EGR valve. Read the self-tests (misfires per cylinder)."),
             listOf(HealthKeys.RPM))
-        val expected = i.spec?.idleRpm ?: if (fuel == FuelType.DIESEL) 800.0 else 800.0
+        val expected = i.spec?.idleRpm ?: 800.0
         if (mean > expected + 350) out += Insight("idle-high", Severity.INFO, InsightKind.NOW,
             L("Prosti tek je visok", "Idle speed is high"),
             L("Ogret motor v prostem teku ima ${n(mean)} obr/min (pričakovano ~${n(expected)}).",

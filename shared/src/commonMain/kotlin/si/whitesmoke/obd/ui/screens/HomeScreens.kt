@@ -48,13 +48,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.math.ceil
 import kotlinx.coroutines.delay
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.data.FuelType
@@ -82,8 +82,7 @@ import si.whitesmoke.obd.ui.components.SensorDetailDialog
 import si.whitesmoke.obd.ui.components.Sparkline
 import si.whitesmoke.obd.ui.components.valueState
 import si.whitesmoke.obd.ui.theme.LocalStatus
-import si.whitesmoke.obd.ui.theme.TABULAR
-import kotlin.math.ceil
+import si.whitesmoke.obd.ui.theme.Numerals
 
 private const val SPARK_MS = 300_000.0
 
@@ -239,8 +238,8 @@ private fun ValueTile(modifier: Modifier, app: AppServices, def: PidDef, live: L
         Text(def.name.get(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.weight(1f))
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(Fmt.value(def, live?.value), fontSize = 30.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = TABULAR),
-                color = MaterialTheme.colorScheme.onSurface, maxLines = 1, letterSpacing = (-0.5).sp)
+            Text(Fmt.value(def, live?.value), fontSize = 34.sp, style = Numerals,
+                color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
             Text(" " + def.unit, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp), maxLines = 1)
         }

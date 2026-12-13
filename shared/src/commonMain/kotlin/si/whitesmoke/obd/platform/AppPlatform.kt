@@ -1,8 +1,9 @@
 package si.whitesmoke.obd.platform
 
-import si.whitesmoke.obd.i18n.tr
 import androidx.compose.runtime.Composable
+import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.data.Vehicle
+import si.whitesmoke.obd.i18n.tr
 import si.whitesmoke.obd.update.UpdateInstaller
 
 /**
@@ -13,8 +14,6 @@ interface AppPlatform {
     /** Trajna hramba nastavitev (Android: SharedPreferences `whitesmoke`, iPhone: NSUserDefaults). */
     val prefs: Prefs
     val versionName: String
-    /** razvojna gradnja (demo in podobno) */
-    val isDebug: Boolean
     val location: LocationProvider
     val records: RecordStorage
     /** prenos in namestitev nove različice (samo Android) */
@@ -97,7 +96,7 @@ interface PlatformUi {
      * prikažejo v isti vrsti.
      */
     @Composable
-    fun AdapterControls(app: si.whitesmoke.obd.AppServices, active: Vehicle, extra: @Composable () -> Unit)
+    fun AdapterControls(app: AppServices, active: Vehicle, extra: @Composable () -> Unit)
 
     /** Vrne funkcijo, ki vpraša za dovoljenje za lokacijo; [onResult] se pokliče po odgovoru. */
     @Composable

@@ -1,6 +1,8 @@
 package si.whitesmoke.obd.ios
 
 import androidx.compose.ui.window.ComposeUIViewController
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.Platform
 import platform.Foundation.NSProcessInfo
 import platform.UIKit.UIViewController
 import si.whitesmoke.obd.AppServices
@@ -33,8 +35,9 @@ fun MainViewController(onDarkChange: (Boolean) -> Unit): UIViewController {
  * `-demo` (demo vozilo), `-shot` (pogoji sprejeti, brez uvodnih oken), `-lang DE`, `-theme DARK`, `-tab SENSORS`.
  * V izdaji (.ipa) se ne upoštevajo – demo ni del vmesnika (odločitev lastnika 7. 12. 2026).
  */
+@OptIn(ExperimentalNativeApi::class)
 private fun debugSetup(app: AppServices): Tab {
-    if (!app.platform.isDebug) return Tab.DASHBOARD
+    if (!Platform.isDebugBinary) return Tab.DASHBOARD
     val args = NSProcessInfo.processInfo.arguments.map { it.toString() }
     fun arg(name: String) = args.indexOf(name).takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }
     arg("-lang")?.let { code ->

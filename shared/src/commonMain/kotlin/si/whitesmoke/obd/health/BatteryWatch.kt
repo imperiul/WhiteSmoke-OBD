@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import si.whitesmoke.obd.obd.ConnectionState
+import si.whitesmoke.obd.obd.LiveValue
 import si.whitesmoke.obd.obd.ObdManager
 import si.whitesmoke.obd.obd.pid.PidKeys
 
@@ -32,7 +33,7 @@ class BatteryWatch(private val obd: ObdManager) {
                 if (t <= lastT) return@collect
                 lastT = t
                 // vrednost, starejša od 10 s, ne velja
-                fun fresh(x: si.whitesmoke.obd.obd.LiveValue?) = x?.takeIf { t - it.timeMs < 10_000 }?.value
+                fun fresh(x: LiveValue?) = x?.takeIf { t - it.timeMs < 10_000 }?.value
                 _state.value = monitor.feed(t, fresh(v), fresh(rpm))
             }
         }

@@ -7,6 +7,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 
 @Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = BackHandler(enabled, onBack)
@@ -30,3 +33,8 @@ actual fun ProtectFromOverlays() {
         onDispose { }
     }
 }
+
+actual fun condensedFamily(): FontFamily = FontFamily(
+    Font(si.whitesmoke.obd.shared.R.font.roboto_condensed_regular, FontWeight.Normal),
+    Font(si.whitesmoke.obd.shared.R.font.roboto_condensed_bold, FontWeight.Bold),
+)

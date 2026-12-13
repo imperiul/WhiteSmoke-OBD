@@ -7,6 +7,9 @@ The application is provided "AS IS", WITHOUT WARRANTIES OR CONDITIONS OF ANY KIN
 their own risk and is solely responsible for its use. See docs/POGOJI_UPORABE.md (terms of use and limitation of
 liability, Slovenian and English).
 
+Included font:
+- Roboto Condensed, Copyright Google Inc. – Apache License 2.0
+
 Third-party data looked up on the user's request (not included in this software):
 - RDW Open Data (opendata.rdw.nl), Netherlands Vehicle Authority – CC0
 - U.S. EPA fueleconomy.gov web services – public domain

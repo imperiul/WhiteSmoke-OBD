@@ -49,6 +49,13 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }
+        // Objavljena različica na GitHubu: enako ime paketa in podpis kot debug (posodobitve delujejo), a brez možnosti
+        // razhroščevanja, demo načina in razvojnih orodij (MASVS-RESILIENCE, VARNOST §7).
+        create("objava") {
+            initWith(getByName("debug"))
+            isDebuggable = false
+            matchingFallbacks += "release"
+        }
     }
 
     compileOptions {

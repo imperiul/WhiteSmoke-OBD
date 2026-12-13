@@ -2,7 +2,6 @@
 
 package si.whitesmoke.obd.ios
 
-import si.whitesmoke.obd.i18n.tr
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
@@ -27,7 +26,6 @@ import platform.CoreBluetooth.CBManagerStateUnknown
 import platform.CoreBluetooth.CBPeripheral
 import platform.CoreBluetooth.CBPeripheralDelegateProtocol
 import platform.CoreBluetooth.CBService
-import platform.CoreBluetooth.CBUUID
 import platform.Foundation.NSData
 import platform.Foundation.NSError
 import platform.Foundation.NSNumber
@@ -35,6 +33,7 @@ import platform.Foundation.NSUUID
 import platform.Foundation.create
 import platform.darwin.NSObject
 import platform.posix.memcpy
+import si.whitesmoke.obd.i18n.tr
 import si.whitesmoke.obd.obd.transport.ChannelTransport
 import si.whitesmoke.obd.obd.transport.ObdIoException
 

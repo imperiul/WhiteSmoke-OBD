@@ -1,9 +1,9 @@
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlin.experimental.ExperimentalNativeApi::class)
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
 package si.whitesmoke.obd.ios
 
+import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.useContents
-import kotlin.native.Platform
 import platform.CoreLocation.CLLocation
 import platform.CoreLocation.CLLocationManager
 import platform.CoreLocation.CLLocationManagerDelegateProtocol
@@ -26,17 +26,16 @@ import platform.UIKit.UIAlertControllerStyleAlert
 import platform.UIKit.UIApplication
 import platform.UIKit.UIPasteboard
 import platform.UIKit.UIViewController
+import platform.darwin.DISPATCH_TIME_NOW
 import platform.darwin.NSObject
 import platform.darwin.dispatch_after
 import platform.darwin.dispatch_get_main_queue
 import platform.darwin.dispatch_time
-import platform.darwin.DISPATCH_TIME_NOW
 import platform.posix.FILE
 import platform.posix.fclose
 import platform.posix.fflush
 import platform.posix.fopen
 import platform.posix.fputs
-import kotlinx.cinterop.CPointer
 import si.whitesmoke.obd.platform.AppPlatform
 import si.whitesmoke.obd.platform.GpsFix
 import si.whitesmoke.obd.platform.LocationProvider
@@ -64,7 +63,6 @@ class IosPlatform : AppPlatform {
     override val prefs: Prefs = UserDefaultsPrefs(NSUserDefaults.standardUserDefaults)
     override val versionName: String =
         NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "?"
-    override val isDebug: Boolean = Platform.isDebugBinary
     override val location: IosLocation = IosLocation()
     override val records: RecordStorage = IosRecords()
 

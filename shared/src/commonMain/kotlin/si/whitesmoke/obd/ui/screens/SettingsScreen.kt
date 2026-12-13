@@ -15,7 +15,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import si.whitesmoke.obd.ui.components.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -27,25 +26,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import si.whitesmoke.obd.i18n.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.data.GaugeStyle
 import si.whitesmoke.obd.data.ThemeMode
 import si.whitesmoke.obd.i18n.AppLanguage
 import si.whitesmoke.obd.i18n.Lang
+import si.whitesmoke.obd.i18n.R
+import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.obd.PollingProfile
 import si.whitesmoke.obd.ui.components.AppIcons
+import si.whitesmoke.obd.ui.components.Button
 import si.whitesmoke.obd.ui.components.GroupHeader
 import si.whitesmoke.obd.ui.components.KeyValue
 import si.whitesmoke.obd.ui.components.Notice
 import si.whitesmoke.obd.ui.components.NoticeKind
+import si.whitesmoke.obd.ui.components.OutlinedButton
 import si.whitesmoke.obd.ui.components.SectionCard
 import si.whitesmoke.obd.ui.components.SettingsCard
+import si.whitesmoke.obd.ui.components.TermsDialog
+import si.whitesmoke.obd.ui.components.UpdateSettings
 
 /**
  * Nastavitve in O aplikaciji (FS-NAS-01 … -04, FS-UI-09). Vsaka skupina nastavitev je obrobljena [SettingsCard];
@@ -57,7 +60,7 @@ fun SettingsScreen(app: AppServices) {
     val drives by app.settings.drives.collectAsStateWithLifecycle()
     var showTerms by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
-    if (showTerms) si.whitesmoke.obd.ui.components.TermsDialog(onAccept = null, onDecline = { showTerms = false })
+    if (showTerms) TermsDialog(onAccept = null, onDecline = { showTerms = false })
     if (confirmClear) AlertDialog(
         onDismissRequest = { confirmClear = false },
         title = { Text(stringResource(R.string.health_clear_title)) },
@@ -127,11 +130,11 @@ fun SettingsScreen(app: AppServices) {
             }
         }
 
-        si.whitesmoke.obd.ui.components.UpdateSettings(app)
+        UpdateSettings(app)
 
         SettingsCard(stringResource(R.string.coffee_title), AppIcons.Coffee) {
             Text(stringResource(R.string.coffee_menu_text), style = MaterialTheme.typography.bodySmall)
-            si.whitesmoke.obd.ui.components.Button(onClick = { si.whitesmoke.obd.ui.components.openCoffee(app) }) { Text(stringResource(R.string.coffee_yes)) }
+            Button(onClick = { si.whitesmoke.obd.ui.components.openCoffee(app) }) { Text(stringResource(R.string.coffee_yes)) }
         }
 
         GroupHeader(stringResource(R.string.about_title), Icons.Filled.Info)

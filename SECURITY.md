@@ -31,7 +31,7 @@ person, so there is no bug bounty. Fixed issues are mentioned in the release not
   cluster and air-conditioning units. Airbag, hybrid and high-voltage battery units are never
   cleared.
 - **No accounts, no server, no analytics, no ads.** Settings and drive summaries stay on the
-  phone and are excluded from cloud backup and device transfer. Location is never stored.
+  phone; on Android they are excluded from cloud backup and device transfer. Location is never stored.
 - **Internet for two purposes only**, over HTTPS to a fixed list of hosts: the vehicle data lookup
   (RDW, NHTSA vPIC, EPA fueleconomy.gov), which runs only when the user presses the button and
   sends only make, model, year or VIN; and the update check (GitHub, at most once a day, can be
@@ -40,7 +40,10 @@ person, so there is no bug bounty. Fixed issues are mentioned in the release not
   and SHA-256 match the release, the package name is the same, the version is higher and it is
   signed with the same key as the installed app. Android asks the user to confirm. The iPhone
   version only opens the release page.
-- **Untrusted adapter input.** Replies from the adapter are size-limited and parsed defensively.
+- **Untrusted input.** Replies from the adapter and from the internet are size-limited and parsed defensively.
+- **Published Android build is not debuggable** (since 2.1.1) and contains no demo or test screens.
+- **Build chain.** The Gradle download is verified by checksum, GitHub Actions are pinned to exact
+  commits and run with a read-only token.
 
 The app follows OWASP MASVS 2.1 where it applies to an offline app without accounts.
 

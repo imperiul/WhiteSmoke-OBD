@@ -10,11 +10,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import si.whitesmoke.obd.ui.components.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import si.whitesmoke.obd.ui.components.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,19 +23,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import si.whitesmoke.obd.i18n.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
-import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.AppServices
+import si.whitesmoke.obd.i18n.R
+import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.obd.ConnectionState
 import si.whitesmoke.obd.obd.DtcResult
 import si.whitesmoke.obd.obd.ObdManager.ClearResult
+import si.whitesmoke.obd.ui.ProtectFromOverlays
+import si.whitesmoke.obd.ui.components.Button
 import si.whitesmoke.obd.ui.components.Notice
 import si.whitesmoke.obd.ui.components.NoticeKind
+import si.whitesmoke.obd.ui.components.OutlinedButton
 import si.whitesmoke.obd.ui.components.SectionCard
 import si.whitesmoke.obd.ui.theme.LocalStatus
 
@@ -110,7 +111,7 @@ fun ClearCodesPane(app: AppServices) {
         onDismissRequest = { step = 0 },
         title = { Text(stringResource(R.string.clr_confirm1_title)) },
         text = {
-            si.whitesmoke.obd.ui.ProtectFromOverlays()
+            ProtectFromOverlays()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.clr_effects), style = MaterialTheme.typography.bodySmall)
                 Row(
@@ -128,7 +129,7 @@ fun ClearCodesPane(app: AppServices) {
     if (step == 2) AlertDialog(
         onDismissRequest = { step = 0 },
         title = { Text(stringResource(R.string.clr_confirm2_title)) },
-        text = { si.whitesmoke.obd.ui.ProtectFromOverlays(); Text(stringResource(R.string.clr_confirm2_text) + if (moving) "\n\n" + stringResource(R.string.clr_driving) else "") },
+        text = { ProtectFromOverlays(); Text(stringResource(R.string.clr_confirm2_text) + if (moving) "\n\n" + stringResource(R.string.clr_driving) else "") },
         confirmButton = {
             Button(
                 onClick = {

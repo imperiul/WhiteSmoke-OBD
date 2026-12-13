@@ -1,15 +1,13 @@
 package si.whitesmoke.obd.obd.elm
 
-
-import si.whitesmoke.obd.i18n.tr
 import kotlin.concurrent.Volatile
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import si.whitesmoke.obd.i18n.tr
+import si.whitesmoke.obd.obd.transport.ObdTransport
 import si.whitesmoke.obd.platform.hex
 import si.whitesmoke.obd.platform.latin1
 import si.whitesmoke.obd.platform.nanoTime
-
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import si.whitesmoke.obd.obd.transport.ObdTransport
 
 /**
  * Strogo zaporedna vrsta ukazov (FS-ELM-02): naslednji ukaz gre šele, ko pride '>' ali poteče čas.
@@ -29,8 +27,8 @@ class Elm327Session(
 ) {
     private val mutex = Mutex()
 
-    /** koliko poslanih ukazov še ni dobilo '>' (iztekel čas) */
-    private var missingPrompts = 0
+    /** zadnji poslani ukaz še ni dobil '>' (iztekel čas ali prekinjeno čakanje) */
+    private var awaitingPrompt = false
 
     /**
      * Trenutno izbrani krmilnik (ATSH): null = privzeto (7DF). Če adapter ukaza ATSH ne potrdi z OK, je naslov
@@ -45,7 +43,7 @@ class Elm327Session(
 
     suspend fun execute(command: String, timeoutMs: Long, permit: ClearPermit? = null): ElmReply = mutex.withLock {
         CommandPolicy.requireAllowed(command, permit, header)
-        if (missingPrompts > 0) absorbLatePrompts()
+        if (awaitingPrompt) absorbLatePrompt()
         // zavrzi zaostale bajte prejšnjega odgovora
         // (omejeno, da adapter, ki neprestano pošilja, ne zaklene vrste)
         var drained = 0
@@ -53,6 +51,7 @@ class Elm327Session(
 
         val expected = expectedHeader(command)
         val start = nanoTime()
+        awaitingPrompt = true
         transport.write((command + "\r").encodeToByteArray())
         val sb = StringBuilder()
         val deadline = start + timeoutMs * 1_000_000
@@ -81,10 +80,10 @@ class Elm327Session(
                     continue
                 }
                 segment = seg
+                awaitingPrompt = false
                 break
             }
         }
-        if (timedOut) missingPrompts++
         val end = nanoTime()
         val reply = ElmResponseParser.parse(
             command, segment ?: sb.toString(), (end - start) / 1_000_000, start + (end - start) / 2, timedOut,
@@ -109,16 +108,16 @@ class Elm327Session(
         }
     }
 
-    /** Po izteku časa: počakaj na zapoznele '>' (največ [LATE_PROMPT_WAIT_MS]) in jih zavrzi. */
-    private suspend fun absorbLatePrompts() {
+    /** Po izteku časa: počakaj na zapozneli '>' (največ [LATE_PROMPT_WAIT_MS]) in odgovor zavrzi. */
+    private suspend fun absorbLatePrompt() {
         val deadline = nanoTime() + LATE_PROMPT_WAIT_MS * 1_000_000
-        while (missingPrompts > 0) {
+        while (true) {
             val remainingMs = (deadline - nanoTime()) / 1_000_000
             if (remainingMs <= 0) break
             val chunk = transport.readChunk(remainingMs) ?: break
-            missingPrompts -= chunk.latin1().count { it == '>' }
+            if ('>' in chunk.latin1()) break
         }
-        missingPrompts = 0
+        awaitingPrompt = false
     }
 
     companion object {

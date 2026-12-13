@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.data
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -50,6 +51,10 @@ class Recorder(private val obd: ObdManager, private val storage: RecordStorage) 
                     }
                     if (n > 0) { f.flush(); _rows.value = (_rows.value ?: 0) + n }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // poln pomnilnik ali pravkar zaprta datoteka: snemanje se konča, zapisano ostane
             } finally {
                 runCatching { f.close() }
             }

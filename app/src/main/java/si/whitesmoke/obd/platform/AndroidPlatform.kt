@@ -20,15 +20,15 @@ import android.os.Looper
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import si.whitesmoke.obd.BuildConfig
-import si.whitesmoke.obd.i18n.R
-import si.whitesmoke.obd.i18n.string
 import java.io.BufferedWriter
 import java.io.File
 import java.lang.ref.WeakReference
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import si.whitesmoke.obd.BuildConfig
+import si.whitesmoke.obd.i18n.R
+import si.whitesmoke.obd.i18n.string
 
 /** Storitve Androida za skupno kodo (AppPlatform). */
 class AndroidPlatform(private val ctx: Context) : AppPlatform {
@@ -37,7 +37,6 @@ class AndroidPlatform(private val ctx: Context) : AppPlatform {
 
     override val prefs: Prefs = SharedPrefs(ctx.getSharedPreferences("whitesmoke", Context.MODE_PRIVATE))
     override val versionName: String = BuildConfig.VERSION_NAME
-    override val isDebug: Boolean = BuildConfig.DEBUG
     override val location: LocationProvider = AndroidLocation(ctx)
     override val records: RecordStorage = AndroidRecords(ctx)
     override val updates = ApkInstaller(ctx)

@@ -1,27 +1,30 @@
 package si.whitesmoke.obd.data
 
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import si.whitesmoke.obd.health.DriveSummary
+import si.whitesmoke.obd.i18n.AppLanguage
 import si.whitesmoke.obd.json.JSONArray
 import si.whitesmoke.obd.json.JSONObject
-import si.whitesmoke.obd.platform.Prefs
-import si.whitesmoke.obd.i18n.AppLanguage
 import si.whitesmoke.obd.measure.AccelResult
 import si.whitesmoke.obd.measure.BrakeEvent
 import si.whitesmoke.obd.measure.BrakeSpec
+import si.whitesmoke.obd.measure.PerfChartType
 import si.whitesmoke.obd.measure.RunSpec
 import si.whitesmoke.obd.measure.TracePoint
 import si.whitesmoke.obd.obd.PollingProfile
 import si.whitesmoke.obd.obd.pid.PidCatalog
 import si.whitesmoke.obd.obd.pid.PidKeys
-import si.whitesmoke.obd.health.DriveSummary
+import si.whitesmoke.obd.platform.Prefs
 
 /** Naključna oznaka vozila ali zapisa (kot UUID.randomUUID). */
-@OptIn(kotlin.uuid.ExperimentalUuidApi::class)
-internal fun newId(): String = kotlin.uuid.Uuid.random().toString()
+@OptIn(ExperimentalUuidApi::class)
+internal fun newId(): String = Uuid.random().toString()
 
 /**
  * Prikaz kartice senzorja (FS-DSH-07): AUTO = po splošni nastavitvi [GaugeStyle]; NUMBER = digitalno (številka);
@@ -117,7 +120,7 @@ data class Settings(
     /** kompakten prikaz: dve meritvi v vrsti (Senzorji in prva stran), FS-UI-10 */
     val compact: Boolean = false,
     /** vrsta grafa pri meritvah (FS-MER-11) */
-    val perfChart: si.whitesmoke.obd.measure.PerfChartType = si.whitesmoke.obd.measure.PerfChartType.SPEED_TIME,
+    val perfChart: PerfChartType = PerfChartType.SPEED_TIME,
     /** obdobje grafov na zaslonu Senzorji v sekundah (FS-GRF-02) */
     val chartWindowS: Int = 60,
     /** videz prve strani (FS-DSH-13) */
@@ -129,7 +132,6 @@ data class Settings(
  * (SharedPreferences + JSON). Nič se ne pošilja drugam; edina izjema je izrecno iskanje podatkov vozila (VehicleLookup).
  */
 class SettingsRepository(private val prefs: Prefs) : AppStore {
-
 
     private val _settings = MutableStateFlow(loadSettings())
     val settings: StateFlow<Settings> = _settings.asStateFlow()

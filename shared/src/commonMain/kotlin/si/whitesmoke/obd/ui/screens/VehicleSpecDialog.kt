@@ -16,11 +16,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
-import si.whitesmoke.obd.ui.components.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import si.whitesmoke.obd.ui.components.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,35 +31,42 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import si.whitesmoke.obd.i18n.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlin.math.floor
 import kotlinx.coroutines.launch
-import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.data.AiSpecParser
 import si.whitesmoke.obd.data.FuelType
 import si.whitesmoke.obd.data.Vehicle
 import si.whitesmoke.obd.data.VehicleSpec
 import si.whitesmoke.obd.i18n.AppLanguage
 import si.whitesmoke.obd.i18n.Lang
+import si.whitesmoke.obd.i18n.R
+import si.whitesmoke.obd.i18n.formatString
+import si.whitesmoke.obd.i18n.string
+import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.net.EngineOption
 import si.whitesmoke.obd.net.EuVehicleData
 import si.whitesmoke.obd.net.LookupResult
 import si.whitesmoke.obd.net.VehicleLookup
+import si.whitesmoke.obd.platform.AppPlatform
+import si.whitesmoke.obd.ui.LocalPlatform
+import si.whitesmoke.obd.ui.components.Button
 import si.whitesmoke.obd.ui.components.Fmt
 import si.whitesmoke.obd.ui.components.Notice
 import si.whitesmoke.obd.ui.components.NoticeKind
+import si.whitesmoke.obd.ui.components.OutlinedButton
 
 /** Število iz polja: sprejme decimalno vejico ali piko; prazno ali neveljavno → null. */
 private fun num(s: String): Double? = s.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
 
 private fun show(d: Double?): String = when {
     d == null -> ""
-    d == kotlin.math.floor(d) -> d.toLong().toString()
+    d == floor(d) -> d.toLong().toString()
     else -> d.toString().let { if (Lang.current != AppLanguage.EN) it.replace('.', ',') else it }
 }
 
@@ -79,7 +84,7 @@ private sealed interface LookupState {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VehicleSpecDialog(vehicle: Vehicle, onDismiss: () -> Unit, onSave: (Vehicle) -> Unit) {
-    val ctx = si.whitesmoke.obd.ui.LocalPlatform.current
+    val ctx = LocalPlatform.current
     val scope = rememberCoroutineScope()
     val s0 = vehicle.spec ?: VehicleSpec()
     var make by remember { mutableStateOf(vehicle.make ?: "") }
@@ -135,12 +140,12 @@ fun VehicleSpecDialog(vehicle: Vehicle, onDismiss: () -> Unit, onSave: (Vehicle)
     }
 
     fun pickEngine(e: EngineOption) {
-        e.spec?.let { sp -> engines = emptyList(); lookup = LookupState.Message(si.whitesmoke.obd.i18n.formatString(txtDone, apply(LookupResult(null, null, sp), "rdw").joinToString(" · ")), true); return }
+        e.spec?.let { sp -> engines = emptyList(); lookup = LookupState.Message(formatString(txtDone, apply(LookupResult(null, null, sp), "rdw").joinToString(" · ")), true); return }
         lookup = LookupState.Busy
         scope.launch {
             VehicleLookup.engineDetails(e.id).fold(
-                onSuccess = { r -> engines = emptyList(); lookup = LookupState.Message(si.whitesmoke.obd.i18n.formatString(txtDone, apply(r, "epa").joinToString(" · ")), true) },
-                onFailure = { ex -> lookup = LookupState.Message(si.whitesmoke.obd.i18n.formatString(txtFailed, ex.message ?: ex::class.simpleName), false) },
+                onSuccess = { r -> engines = emptyList(); lookup = LookupState.Message(formatString(txtDone, apply(r, "epa").joinToString(" · ")), true) },
+                onFailure = { ex -> lookup = LookupState.Message(formatString(txtFailed, ex.message ?: ex::class.simpleName), false) },
             )
         }
     }
@@ -181,8 +186,8 @@ fun VehicleSpecDialog(vehicle: Vehicle, onDismiss: () -> Unit, onSave: (Vehicle)
             }
             lookup = when {
                 engines.isNotEmpty() -> LookupState.Message(txtPick, true)
-                found.isNotEmpty() -> LookupState.Message(si.whitesmoke.obd.i18n.formatString(txtDone, found.distinct().joinToString(" · ")), true)
-                error != null -> LookupState.Message(si.whitesmoke.obd.i18n.formatString(txtFailed, error), false)
+                found.isNotEmpty() -> LookupState.Message(formatString(txtDone, found.distinct().joinToString(" · ")), true)
+                error != null -> LookupState.Message(formatString(txtFailed, error), false)
                 else -> LookupState.Message(txtNone, false)
             }
         }
@@ -225,7 +230,7 @@ fun VehicleSpecDialog(vehicle: Vehicle, onDismiss: () -> Unit, onSave: (Vehicle)
                         val eu = EuVehicleData.models(make, yearInt).getOrDefault(emptyList())
                         (if (eu.isNotEmpty()) Result.success(eu) else VehicleLookup.models(make, yearInt)).fold(
                             onSuccess = { list -> models = list; lookup = if (list.isEmpty()) LookupState.Message(txtModelsNone, false) else LookupState.Idle },
-                            onFailure = { e -> lookup = LookupState.Message(si.whitesmoke.obd.i18n.formatString(txtFailed, e.message ?: e::class.simpleName), false) },
+                            onFailure = { e -> lookup = LookupState.Message(formatString(txtFailed, e.message ?: e::class.simpleName), false) },
                         )
                     }
                 }) { Text(stringResource(R.string.veh_lookup_models)) }
@@ -293,7 +298,7 @@ fun VehicleSpecDialog(vehicle: Vehicle, onDismiss: () -> Unit, onSave: (Vehicle)
                         value = aiText, onValueChange = { aiText = it.take(6000) }, minLines = 4, maxLines = 10,
                         label = { Text(stringResource(R.string.ai_paste_label)) }, modifier = Modifier.fillMaxWidth(),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { ctx.readClipboard()?.let { aiText = it.take(6000) } }) { Text(stringResource(R.string.ai_paste)) }
                         Button(enabled = aiText.isNotBlank(), onClick = {
                             val p = AiSpecParser.parse(aiText)
@@ -306,11 +311,11 @@ fun VehicleSpecDialog(vehicle: Vehicle, onDismiss: () -> Unit, onSave: (Vehicle)
                             p.cylinders?.let { cyl = it.toString(); filled += "$it $txtCyl" }
                             p.turbo?.let { turbo = it; filled += if (it) "turbo" else txtNoTurbo }
                             p.powerKw?.let { kw = show(it); filled += Fmt.num(it, 0) + " kW" }
-                            p.idleRpm?.let { idle = show(kotlin.math.floor(it + 0.5)); filled += "$txtIdle ${Fmt.num(it, 0)}" }
+                            p.idleRpm?.let { idle = show(floor(it + 0.5)); filled += "$txtIdle ${Fmt.num(it, 0)}" }
                             p.redlineRpm?.let { red = show(it); filled += "$txtRed ${Fmt.num(it, 0)}" }
                             p.maxBoostBar?.let { boost = show(it); filled += Fmt.num(it, 2) + " bar" }
                             if (filled.isNotEmpty()) { source = "ai"; advanced = true }
-                            aiMsg = if (filled.isEmpty()) txtAiNone to false else si.whitesmoke.obd.i18n.formatString(txtAiDone, filled.joinToString(" · ")) to true
+                            aiMsg = if (filled.isEmpty()) txtAiNone to false else formatString(txtAiDone, filled.joinToString(" · ")) to true
                         }) { Text(stringResource(R.string.ai_parse)) }
                     }
                     aiMsg?.let { (t, ok) -> Notice(t, if (ok) NoticeKind.OK else NoticeKind.WARN) }
@@ -384,10 +389,10 @@ private val AI_TOOLS = listOf(
 )
 
 /** [url] = null: samo kopira vprašanje (za katero koli AI aplikacijo uporabnika). */
-private fun askAi(ctx: si.whitesmoke.obd.platform.AppPlatform, prompt: String, url: String?) {
+private fun askAi(ctx: AppPlatform, prompt: String, url: String?) {
     ctx.copyText(prompt)
-    ctx.toast(si.whitesmoke.obd.i18n.string(if (url == null) R.string.ai_copied_only else R.string.ai_copied))
+    ctx.toast(string(if (url == null) R.string.ai_copied_only else R.string.ai_copied))
     if (url == null) return
     val target = if (url.endsWith("=")) url + si.whitesmoke.obd.platform.urlEncode(prompt) else url
-    if (!ctx.openUrl(target)) ctx.toast(si.whitesmoke.obd.i18n.string(R.string.dtc_no_browser))
+    if (!ctx.openUrl(target)) ctx.toast(string(R.string.dtc_no_browser))
 }

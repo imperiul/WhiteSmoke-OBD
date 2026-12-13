@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import si.whitesmoke.obd.ui.components.Button
 import androidx.compose.material3.MaterialTheme
-import si.whitesmoke.obd.ui.components.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -23,19 +21,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import si.whitesmoke.obd.i18n.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.AppServices
+import si.whitesmoke.obd.data.FuelType
 import si.whitesmoke.obd.data.Vehicle
+import si.whitesmoke.obd.data.VehicleSpec
+import si.whitesmoke.obd.i18n.R
+import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.obd.ConnectionState
+import si.whitesmoke.obd.ui.components.AppIcons
+import si.whitesmoke.obd.ui.components.Button
+import si.whitesmoke.obd.ui.components.Fmt
 import si.whitesmoke.obd.ui.components.KeyValue
 import si.whitesmoke.obd.ui.components.Notice
 import si.whitesmoke.obd.ui.components.NoticeKind
+import si.whitesmoke.obd.ui.components.OutlinedButton
 import si.whitesmoke.obd.ui.components.SectionCard
 import si.whitesmoke.obd.ui.components.SettingsCard
 
@@ -56,7 +60,7 @@ fun VehiclesCard(app: AppServices, vehicles: List<Vehicle>, active: Vehicle) {
     var dialog by remember { mutableStateOf<VehDialog?>(null) }
     val demo = (state as? ConnectionState.Connected)?.demo == true
 
-    SettingsCard(stringResource(R.string.veh_profiles), si.whitesmoke.obd.ui.components.AppIcons.Tune) {
+    SettingsCard(stringResource(R.string.veh_profiles), AppIcons.Tune) {
         Text(stringResource(R.string.veh_profiles_hint), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         vehicles.forEach { v ->
@@ -138,10 +142,10 @@ fun VehiclesCard(app: AppServices, vehicles: List<Vehicle>, active: Vehicle) {
 }
 
 /** Kratek povzetek podatkov motorja, npr. »dizel · 2,0 L · turbo«. */
-private fun specSummary(s: si.whitesmoke.obd.data.VehicleSpec): String = listOfNotNull(
-    s.fuel.takeIf { it != si.whitesmoke.obd.data.FuelType.UNKNOWN }?.label?.get(),
-    s.displacementL?.let { si.whitesmoke.obd.ui.components.Fmt.num(it, 1) + " L" },
-    s.powerKw?.let { si.whitesmoke.obd.ui.components.Fmt.num(it, 0) + " kW" },
+private fun specSummary(s: VehicleSpec): String = listOfNotNull(
+    s.fuel.takeIf { it != FuelType.UNKNOWN }?.label?.get(),
+    s.displacementL?.let { Fmt.num(it, 1) + " L" },
+    s.powerKw?.let { Fmt.num(it, 0) + " kW" },
     when (s.turbo) { true -> "turbo"; else -> null },
 ).joinToString(" · ")
 

@@ -1,7 +1,7 @@
 # WhiteSmoke OBD – user guide
 
-> This guide covers version 2.1.0. New in this version: home screen looks (3.1), sensor page and longer charts (4), cold
-> engine marking (3.3), electric and hybrid cars (7), codes of other control units (6.2) and automatic updates (8.1).
+> This guide covers version 2.1.1. New in this version: clearer rules for braking and acceleration between two speeds (5), a new
+> font and refreshed colours. See the release notes on GitHub for the full list.
 
 ## 1. What is WhiteSmoke OBD
 
@@ -22,7 +22,7 @@ Every value has a short explanation of what it means and which values are normal
 This section describes Android. For the **iPhone**, see chapter 11. Step-by-step instructions for both, with
 screens to expect and troubleshooting, are also in `INSTALL.md` on the project's GitHub page.
 
-1. Download `WhiteSmokeOBD-2.1.0-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
+1. Download `WhiteSmokeOBD-2.1.1-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
    cloud …).
 2. Open it. The phone asks you to allow "Install unknown apps" for the app you opened the file with (e.g. Files) –
    allow it.
@@ -207,7 +207,8 @@ the app. Only if you press **Open on a map** does the browser open OpenStreetMap
    measurement** panel and its button has a tick.
 2. Tap **Arm**.
 3. For a standing start, stop the vehicle – the text changes to "Ready – waiting for launch". For an interval (e.g.
-   80–120), drive below the lower limit – "waiting to enter the interval".
+   80–120), drive below the lower limit – "waiting to enter the interval". The time always counts from the moment you
+   cross the start speed.
 4. Accelerate. Timing starts and stops by itself. The time, end speed, distance and a chart are shown.
 5. **Split times:** for longer runs (e.g. 0–160 km/h) the app also records 0–60, 0–80, 0–100, 0–120, 0–140 … You see
    them in the "Split times" table and as orange dots with labels on the chart.
@@ -238,10 +239,11 @@ every reading and calculates the values in between (interpolation). At 5 reading
 1. Choose 50 → 0, 80 → 0, 100 → 0, 100 → 50 km/h or enter your own start and end speed.
 2. Tap **Arm** and accelerate. The panel is grey ("Accelerate to 50 km/h"), and **orange** just before the target
    ("Almost").
-3. When you reach the start speed, the panel turns **green – "BRAKE NOW"**. Brake when it is safe.
-4. Timing starts only when you **really brake** – lifting off the throttle does not trigger it. You need not hit the exact
-   speed: if you brake from 52 instead of 50 km/h, the distance is converted to 50 km/h and the app says so. The braking
-   distance, time, deceleration and a chart are shown. If it is the shortest distance so far, it says "★ New record!".
+3. The panel turns **green – "BRAKE NOW"** only while you drive at the start speed **or faster**. Brake when it is safe.
+4. You need not hit the exact speed: if you brake from 65 km/h, the panel tells you to keep braking, and **time and distance
+   count only from 50 km/h down**. Results are therefore comparable. Lifting off the throttle does not count as braking.
+5. The braking distance, time, deceleration and a chart are shown. If it is the shortest distance so far, it says
+   "★ New record!".
 
 If you release the brake too early or start too slowly, the app tells you and you simply try again – there is no need to arm it
 once more.

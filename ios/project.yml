@@ -13,6 +13,9 @@ targets:
     sources:
       - Sources
       - Assets.xcassets
+      # pisavi sta na enem mestu, pri Androidu
+      - path: ../shared/src/androidMain/res/font
+        buildPhase: resources
     info:
       path: Info.plist
       properties:

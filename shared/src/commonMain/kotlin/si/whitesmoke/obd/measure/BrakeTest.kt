@@ -1,13 +1,12 @@
 package si.whitesmoke.obd.measure
 
+import kotlin.math.max
 import si.whitesmoke.obd.platform.currentTimeMillis
 
-import kotlin.math.max
-
 /**
- * Ciljno zaviranje (FS-ZAV-04, predelano 12. 12. 2026 – prejšnje je bilo preobčutljivo): uporabnik izbere npr.
- * 50 → 0 km/h in pospeši približno do začetne hitrosti. Meritev se začne šele, ko vozilo res zavira (pojemek ≥
- * [BrakeTest.START_DECEL]), ne že ob spustu plina. Primerljivo med vožnjami in vozili (rekordi: čim krajša pot).
+ * Ciljno zaviranje (FS-ZAV-04, pravilo lastnika 13. 12. 2026): uporabnik izbere npr. 50 → 0 km/h. Zavira lahko šele
+ * pri 50 km/h ali več; pot in čas se vedno štejeta od točnega prehoda 50 km/h navzdol, tudi če zavira s 65 km/h.
+ * Zaviranje = pojemek ≥ [BrakeTest.START_DECEL], spust plina ne šteje. Primerljivo med vožnjami in vozili.
  */
 data class BrakeSpec(val fromKmh: Double, val toKmh: Double) {
     val id: String get() = "${fromKmh.toInt()}-${toKmh.toInt()}"
@@ -28,17 +27,17 @@ sealed interface BrakeTestState {
     data object Idle : BrakeTestState
     /** pospešujte do začetne hitrosti; [near] = manj kot 10 km/h do nje; [retry] = zakaj prejšnji poskus ni štel */
     data class Approach(val kmh: Double?, val near: Boolean, val retry: BrakeRetry? = null) : BrakeTestState
-    /** začetna hitrost je dosežena – zavirajte, ko je varno */
-    data class Ready(val kmh: Double) : BrakeTestState
+    /** začetna hitrost je dosežena; [braking] = vozilo že zavira, a je še nad njo – meritev steče ob prehodu */
+    data class Ready(val kmh: Double, val braking: Boolean = false) : BrakeTestState
     data class Running(val elapsedS: Double, val kmh: Double, val distanceM: Double) : BrakeTestState
     data class Finished(val event: BrakeEvent) : BrakeTestState
 }
 
 /**
  * Pravila:
- *  - pripravljeno je že od (začetna hitrost − [tolerance]) naprej in ostane pripravljeno [READY_HOLD_MS] po spustu plina,
- *  - začetek = zadnji vzorec pred močnim pojemkom; če je bila hitrost višja od začetne, se šteje od prehoda začetne,
- *  - če je voznik začel malo prepočasi (npr. 47 namesto 50 km/h), se pot preračuna na izbrano hitrost (v²) in to pove,
+ *  - pripravljeno je samo, dokler je hitrost enaka začetni ali višja,
+ *  - šteje se od točnega prehoda začetne hitrosti (linearno med vzorcema), ne od trenutka, ko voznik pritisne zavoro,
+ *  - zaviranje, ki se začne pod začetno hitrostjo, ne šteje; če je bilo blizu nje, aplikacija pove, zakaj,
  *  - popuščanje zavore ([RELEASE_MS] brez pojemka) ne »prekine« meritve: poskus se zavrže, plošča čaka na naslednjega.
  */
 class BrakeTest(
@@ -53,12 +52,10 @@ class BrakeTest(
     private val recent = ArrayDeque<Pair<Double, Double>>()
     private val pts = mutableListOf<Pair<Double, Double>>()
     private var distance = 0.0
-    private var readyUntil = Double.NEGATIVE_INFINITY
+    /** zaviranje je že zaznano; do konca zadošča blažji pojemek, da stanje ne preskakuje */
+    private var braking = false
     private var retry: BrakeRetry? = null
     private var weakSince: Double? = null
-
-    /** koliko pod izbrano hitrostjo se zaviranje še šteje (10 %, vsaj 5 km/h) */
-    val tolerance: Double get() = max(5.0, spec.fromKmh * 0.1)
 
     fun feed(tMs: Double, kmh: Double): BrakeTestState {
         if (recent.isNotEmpty() && tMs <= recent.last().first) return state
@@ -73,42 +70,44 @@ class BrakeTest(
     }
 
     private fun wait(tMs: Double, kmh: Double) {
-        if (kmh >= spec.fromKmh - tolerance) { readyUntil = tMs + READY_HOLD_MS; retry = null }
+        val reached = kmh >= spec.fromKmh
+        if (reached) retry = null
         val onset = brakingOnset(tMs, kmh)
-        if (onset != null && tMs <= readyUntil) {
-            if (recent[onset].second >= spec.fromKmh - tolerance) { start(onset); return }
-            retry = BrakeRetry.TOO_SLOW
+        braking = onset != null
+        if (onset != null && !reached) {
+            val startKmh = recent[onset].second
+            if (startKmh >= spec.fromKmh) { start(onset); return }
+            // običajno ustavljanje pri nizki hitrosti ni ponesrečen poskus
+            if (startKmh >= spec.fromKmh - NEAR_KMH) retry = BrakeRetry.TOO_SLOW
         }
-        state = if (kmh >= spec.fromKmh - tolerance) BrakeTestState.Ready(kmh)
-        else BrakeTestState.Approach(kmh, kmh >= spec.fromKmh - tolerance - 10, retry)
+        state = if (reached) BrakeTestState.Ready(kmh, braking)
+        else BrakeTestState.Approach(kmh, kmh >= spec.fromKmh - NEAR_KMH, retry)
     }
 
-    /** Indeks vzorca, pri katerem se je začelo močno zaviranje, ali null. Pojemek se meri čez vsaj 0,35 s. */
+    /** Indeks vzorca, pri katerem se je začelo zaviranje, ali null. Pojemek se meri čez vsaj [WINDOW_MS]. */
     private fun brakingOnset(tMs: Double, kmh: Double): Int? {
-        val i = recent.indexOfLast { tMs - it.first >= 350 }
-        if (i < 0 || decel(recent[i], tMs to kmh) < START_DECEL) return null
-        var k = i
-        while (k > 0 && decel(recent[k - 1], recent[k]) >= HOLD_DECEL) k--
-        // obratno: vzorci enakomerne vožnje pred začetkom zaviranja ne štejejo v zavorno pot
+        var k = recent.indexOfLast { tMs - it.first >= WINDOW_MS }
+        if (k < 0 || decel(recent[k], tMs to kmh) < (if (braking) HOLD_DECEL else START_DECEL)) return null
+        // nazaj do začetka; okno namesto sosednjih vzorcev, ker hitri adapterji cele km/h večkrat ponovijo
+        while (k > 0) {
+            val p = recent[k - 1]
+            val q = recent.first { it.first - p.first >= WINDOW_MS }
+            if (p.second < recent[k].second || decel(p, q) < HOLD_DECEL) break
+            k--
+        }
+        // vzorci enakomerne vožnje pred začetkom zaviranja ne štejejo v zavorno pot
         while (k < recent.lastIndex - 1 && decel(recent[k], recent[k + 1]) < HOLD_DECEL) k++
         return k
     }
 
+    /** Začetek meritve: točen prehod začetne hitrosti med zadnjim vzorcem nad njo in prvim pod njo. */
     private fun start(onset: Int) {
-        val from = recent.subList(onset, recent.size).toList()
-        pts.clear(); distance = 0.0; weakSince = null
-        val over = from.indexOfLast { it.second >= spec.fromKmh }
-        if (over >= 0 && over < from.lastIndex) {
-            // zaviranje z višje hitrosti: šteje se od točnega prehoda začetne hitrosti
-            pts += interp(from[over], from[over + 1], spec.fromKmh) to spec.fromKmh
-            advance(from.drop(over + 1))
-        } else if (over >= 0) {
-            // še vedno nad začetno hitrostjo – počakaj na prehod
-            state = BrakeTestState.Ready(from.last().second)
-        } else {
-            pts += from.first()
-            advance(from.drop(1))
-        }
+        val from = recent.drop(onset)
+        val above = from.indexOfLast { it.second >= spec.fromKmh }
+        distance = 0.0; weakSince = null
+        pts.clear()
+        pts += interp(from[above], from[above + 1], spec.fromKmh) to spec.fromKmh
+        advance(from.drop(above + 1))
     }
 
     private fun advance(list: List<Pair<Double, Double>>) {
@@ -130,15 +129,14 @@ class BrakeTest(
         }
         distance += seg(a, tMs to kmh)
         pts += tMs to kmh
-        val ref = pts.lastOrNull { tMs - it.first >= 350 } ?: pts.first()
+        val ref = pts.lastOrNull { tMs - it.first >= WINDOW_MS } ?: pts.first()
         // zadnji km/h pred ustavitvijo (speljevanje avtomatika, mehko zaviranje) imajo več časa
         val limit = if (kmh < 10) RELEASE_MS * 2 else RELEASE_MS
         val since = if (decel(ref, tMs to kmh) < HOLD_DECEL) weakSince ?: tMs else null
         weakSince = since
         if (since != null && tMs - since >= limit) {
             retry = BrakeRetry.RELEASED
-            readyUntil = Double.NEGATIVE_INFINITY
-            recent.clear(); recent.addLast(tMs to kmh)
+            recent.clear(); recent.addLast(tMs to kmh); braking = false
             wait(tMs, kmh)
             return
         }
@@ -155,12 +153,8 @@ class BrakeTest(
             val dt = (pts[j].first - pts[i].first) / 1000
             if (dt >= 0.5) { peak = max(peak, (pts[i].second - pts[j].second) / 3.6 / dt); break }
         }
-        // enak pojemek, druga začetna hitrost: pot raste s kvadratom hitrosti, čas linearno
-        val end = spec.toKmh
-        val k = if (v0 < spec.fromKmh) (spec.fromKmh * spec.fromKmh - end * end) / (v0 * v0 - end * end) else 1.0
-        val kt = if (v0 < spec.fromKmh) (spec.fromKmh - end) / (v0 - end) else 1.0
         state = BrakeTestState.Finished(BrakeEvent(
-            startKmh = v0, endKmh = pts.last().second, durationS = dur * kt, distanceM = distance * k,
+            startKmh = v0, endKmh = pts.last().second, durationS = dur, distanceM = distance,
             avgDecel = avg, peakDecel = max(avg, peak), fullStop = spec.toKmh <= 0.0,
             projectedStopM = StoppingDistance.brakingM(spec.fromKmh, avg), timestampMs = now(), demo = demo,
             trace = pts.map { TracePoint((it.first - t0) / 1000, it.second) }, spec = spec,
@@ -172,7 +166,9 @@ class BrakeTest(
         const val START_DECEL = 2.5
         const val HOLD_DECEL = 1.0
         const val RELEASE_MS = 1_200.0
-        const val READY_HOLD_MS = 8_000.0
+        const val WINDOW_MS = 350.0
+        /** »skoraj«: toliko pod začetno hitrostjo se plošča obarva oranžno */
+        const val NEAR_KMH = 10.0
 
         private fun decel(a: Pair<Double, Double>, b: Pair<Double, Double>) =
             (a.second - b.second) / 3.6 / ((b.first - a.first) / 1000)

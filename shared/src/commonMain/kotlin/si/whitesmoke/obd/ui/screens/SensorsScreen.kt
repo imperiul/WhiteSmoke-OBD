@@ -3,19 +3,15 @@ package si.whitesmoke.obd.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.IconButton
-import si.whitesmoke.obd.obd.LiveValue
-import si.whitesmoke.obd.obd.pid.PidDef
-import si.whitesmoke.obd.ui.components.SensorInfoButton
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -26,8 +22,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import si.whitesmoke.obd.ui.components.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,22 +37,38 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import si.whitesmoke.obd.i18n.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import si.whitesmoke.obd.i18n.R
-import si.whitesmoke.obd.obd.pid.PidKeys
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.data.DashboardItem
+import si.whitesmoke.obd.i18n.R
+import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.obd.ConnectionState
+import si.whitesmoke.obd.obd.LiveValue
 import si.whitesmoke.obd.obd.pid.PidCatalog
 import si.whitesmoke.obd.obd.pid.PidCategory
+import si.whitesmoke.obd.obd.pid.PidDef
+import si.whitesmoke.obd.obd.pid.PidKeys
+import si.whitesmoke.obd.ui.components.AppIcons
+import si.whitesmoke.obd.ui.components.Button
+import si.whitesmoke.obd.ui.components.CompassView
+import si.whitesmoke.obd.ui.components.EstimatedRangesNotice
 import si.whitesmoke.obd.ui.components.Fmt
+import si.whitesmoke.obd.ui.components.GpsPermissionNotice
 import si.whitesmoke.obd.ui.components.Notice
+import si.whitesmoke.obd.ui.components.OutlinedButton
 import si.whitesmoke.obd.ui.components.SectionCard
+import si.whitesmoke.obd.ui.components.SensorGraph
+import si.whitesmoke.obd.ui.components.SensorInfoButton
+import si.whitesmoke.obd.ui.components.StaleNote
+import si.whitesmoke.obd.ui.components.TripCard
+import si.whitesmoke.obd.ui.components.TypicalRow
+import si.whitesmoke.obd.ui.components.WindowPicker
 import si.whitesmoke.obd.ui.components.ZoneChip
+import si.whitesmoke.obd.ui.theme.LocalStatus
 
 /** Vsi senzorji – seznam podprtih parametrov z iskalnikom in "+ Na prvo stran" (FS-SEN-01 … -03). */
 @Composable
@@ -107,7 +119,7 @@ fun SensorsScreen(app: AppServices) {
                 if (connected) RecordRow(app)
                 // obdobje velja za vse grafe na tem zaslonu
                 if (connected) Text(stringResource(R.string.chart_range), style = MaterialTheme.typography.labelMedium)
-                if (connected) si.whitesmoke.obd.ui.components.WindowPicker(s.chartWindowS) { w -> app.settings.update { it.copy(chartWindowS = w) } }
+                if (connected) WindowPicker(s.chartWindowS) { w -> app.settings.update { it.copy(chartWindowS = w) } }
                 Text(
                     if (connected) stringResource(R.string.sensors_supported_count, available.count { !PidKeys.isGps(it.key) }) else stringResource(R.string.sensors_not_connected),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -115,9 +127,9 @@ fun SensorsScreen(app: AppServices) {
             }
         }
         if (connected && category == null && query.isBlank()) item(key = "battery") { SectionCard { si.whitesmoke.obd.ui.components.BatteryCard(app) } }
-        if (connected && category == null && query.isBlank()) item(key = "trip") { SectionCard { si.whitesmoke.obd.ui.components.TripCard(app) } }
-        item(key = "estimated") { si.whitesmoke.obd.ui.components.EstimatedRangesNotice() }
-        if (defs.any { PidKeys.isGps(it.key) }) item(key = "gps") { si.whitesmoke.obd.ui.components.GpsPermissionNotice(app) }
+        if (connected && category == null && query.isBlank()) item(key = "trip") { SectionCard { TripCard(app) } }
+        item(key = "estimated") { EstimatedRangesNotice() }
+        if (defs.any { PidKeys.isGps(it.key) }) item(key = "gps") { GpsPermissionNotice(app) }
         if (s.compact) {
             // kompakten prikaz (FS-UI-10): dva senzorja v vrstici
             items(defs.chunked(2), key = { row -> row.joinToString(",") { it.key.toString() } }) { row ->
@@ -142,13 +154,14 @@ fun SensorsScreen(app: AppServices) {
                     Column(horizontalAlignment = Alignment.End) {
                         Text("${Fmt.value(def, live?.value)} ${def.unit}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         ZoneChip(live?.let { def.zoneOf(it.value) })
-                        si.whitesmoke.obd.ui.components.StaleNote(live)
                     }
                     SensorInfoButton(def)
                 }
-                si.whitesmoke.obd.ui.components.TypicalRow(def, live?.value)
+                // čez celo širino: ob vrednosti bi dolgo opozorilo stisnilo ime senzorja v stolpec širok eno črko
+                StaleNote(live)
+                TypicalRow(def, live?.value)
                 // graf zadnje minute pri vsakem senzorju: os x čas, os y vrednost (FS-GRF-01, FS-SEN-05)
-                if (def.key == PidKeys.GPS_LAT) si.whitesmoke.obd.ui.components.CompassView(app)
+                if (def.key == PidKeys.GPS_LAT) CompassView(app)
                 else if (!isPosition(def.key)) SensorChart(app, def, live, 90.dp)
                 if (expanded == def.key) {
                     Text(def.description.get(), style = MaterialTheme.typography.bodyMedium)
@@ -180,7 +193,7 @@ private fun SensorTile(modifier: Modifier, app: AppServices, def: PidDef, live: 
         }
         Text("${Fmt.value(def, live?.value)} ${def.unit}".trim(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         ZoneChip(live?.let { def.zoneOf(it.value) })
-        si.whitesmoke.obd.ui.components.StaleNote(live)
+        StaleNote(live)
         if (!isPosition(def.key)) SensorChart(app, def, live, 64.dp)
         Spacer(Modifier.weight(1f))
         IconButton(onClick = onAdd, enabled = !onDash) {
@@ -192,9 +205,9 @@ private fun SensorTile(modifier: Modifier, app: AppServices, def: PidDef, live: 
 
 /** Graf zadnje minute za senzor; dokler ni vsaj dveh vzorcev, kratko obvestilo. */
 @Composable
-private fun SensorChart(app: AppServices, def: PidDef, live: LiveValue?, height: androidx.compose.ui.unit.Dp) {
+private fun SensorChart(app: AppServices, def: PidDef, live: LiveValue?, height: Dp) {
     val s by app.settings.settings.collectAsStateWithLifecycle()
-    si.whitesmoke.obd.ui.components.SensorGraph(app, def, live, s.chartWindowS, null, height)
+    SensorGraph(app, def, live, s.chartWindowS, null, height)
 }
 
 /** Koordinate, smer in natančnost nimajo smiselnega grafa – prikaže jih kompas (FS-GPS-03). */
@@ -204,15 +217,15 @@ private fun isPosition(key: Int) = key == PidKeys.GPS_LAT || key == PidKeys.GPS_
 @Composable
 private fun RecordRow(app: AppServices) {
     val rows by app.recorder.rows.collectAsStateWithLifecycle()
-    val st = si.whitesmoke.obd.ui.theme.LocalStatus.current
+    val st = LocalStatus.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (rows == null) {
             OutlinedButton(onClick = { app.recorder.start() }) {
-                Icon(si.whitesmoke.obd.ui.components.AppIcons.Pulse, null)
+                Icon(AppIcons.Pulse, null)
                 Text(stringResource(R.string.rec_start), Modifier.padding(start = 6.dp))
             }
         } else {
-            si.whitesmoke.obd.ui.components.Button(onClick = { app.recorder.stopAndShare() }) {
+            Button(onClick = { app.recorder.stopAndShare() }) {
                 Icon(Icons.Filled.Check, null)
                 Text(stringResource(R.string.rec_stop), Modifier.padding(start = 6.dp))
             }

@@ -15,7 +15,6 @@
 
     <string name="onboarding_title">Dobrodošli v WhiteSmoke OBD</string>
     <string name="onboarding_text">Priključite Bluetooth adapter ELM327 v vtičnico OBD2 vozila in ga seznanite s telefonom v nastavitvah Bluetooth. Nato izberite adapter pod Vozilo.</string>
-    <string name="start_demo">Zaženi demo</string>
     <string name="connect_adapter">Poveži adapter</string>
     <string name="ok">V redu</string>
     <string name="close">Zapri</string>
@@ -46,7 +45,6 @@
     <string name="display_bar">Vrstica</string>
     <string name="window_60">60 s</string>
     <string name="window_300">5 min</string>
-    <string name="chart_window">zadnjih %1$d s</string>
     <string name="min_max">Min %1$s · maks %2$s %3$s (ta seja)</string>
     <string name="no_value_yet">Čakam na prvo vrednost …</string>
     <string name="value_stale">Ni osveženo že %1$d s – prikazana je zadnja prejeta vrednost</string>
@@ -73,12 +71,11 @@
     <string name="from_kmh">od km/h</string>
     <string name="to_kmh">do km/h</string>
     <string name="use_custom">Uporabi</string>
-    <string name="accel_selected">Izbrano: %1$s</string>
     <string name="timer_idle">Pritisnite »Pripravi«, nato speljite ali pospešite.</string>
     <string name="timer_stop_first">Ustavite vozilo – merjenje se začne ob speljevanju.</string>
     <string name="timer_below_start">Zmanjšajte hitrost pod %1$s km/h.</string>
     <string name="timer_armed_launch">Pripravljeno – čaka na speljevanje.</string>
-    <string name="timer_armed_range">Pripravljeno – čaka na vstop v interval (%1$s km/h).</string>
+    <string name="timer_armed_range">Pripravljeno – pospešite. Čas začne teči pri %1$s km/h.</string>
     <string name="timer_running">Merjenje teče …</string>
     <string name="arm">Pripravi</string>
     <string name="demo_launch">Simuliraj speljevanje</string>
@@ -178,7 +175,7 @@
     <string name="disclaimer_text">Prikazani podatki in razlage so informativni. Vrednosti so odvisne od vozila in adapterja; za diagnozo in popravila se obrnite na servis. Aplikacija ni nadomestilo za opozorilne lučke vozila.</string>
     <string name="privacy_text">Zasebnost: nastavitve in rezultati meritev ostanejo samo na tem telefonu. Internet aplikacija uporabi le za dvoje: ko pri podatkih vozila pritisnete iskanje na spletu (pošlje samo VIN ali znamko, model in letnik) in za preverjanje ter prenos nove različice z GitHuba (podatkov o vas ali vozilu ne pošlje; izklopite ga lahko v Nastavitvah).</string>
     <string name="whats_new_title">Kaj je novega v %1$s</string>
-    <string name="whats_new_text">Novo v 2.1:\n• Električna vozila: slika pretoka energije, zdravje baterije, celice in temperature za več znamk; hibridni prikaz zdaj tudi za druge znamke\n• Nove različice aplikacija najde sama, jih prenese z GitHuba in ponudi namestitev\n• Nova podoba: v Nastavitvah izberite »Jasno stanje«, »Kokpit« ali svoje kartice; hibridni sklop je narisan v avtu od zgoraj\n• Grafi so vedno sklenjeni in imajo obdobja 60 s, 5, 15, 30 min in 1 h\n• Meritve: kratek padec hitrosti ne prekine več pospeševanja; zaviranje se sproži šele ob pravem zaviranju\n• Oznaka hladnega olja in motora s priporočeno mejo vrtljajev\n• Kompas z avtom in prevoženo potjo\n• Razmere ob napaki in poročilo za mehanika\n• Hitrejše branje z adapterji OBDLink, samodejna ponovna povezava\n• Toyota / Lexus hibrid (preizkusno): dinamična slika pretoka energije, baterija, napetosti celic, temperature in ocena stanja – na Moji strani in zaslonu Hibridni sistem\n• Napake drugih krmilnikov (ABS/VSC, zračne blazine, hibrid …) pod Diagnoza → Napake\n• Brisanje napak ABS/VSC, instrumentne plošče in klime z enako dvojno potrditvijo kot pri motorju\n• Zajem za razvijalca – pošljite ga, da dodamo podporo za vaš model</string>
+    <string name="whats_new_text">Novo v 2.1.1:\n• Zaviranje: »ZAVIRAJTE ZDAJ« se pokaže šele pri izbrani začetni hitrosti ali več; če zavirate z višje hitrosti, se pot šteje šele od izbrane hitrosti\n• Pospeševanje med dvema hitrostma se šteje od trenutka, ko prečkate začetno hitrost\n• Posamezna napačna vrednost hitrosti ne pokvari več meritve\n• Popravljen prikaz kartic, ko senzor ne pošilja podatkov\n• Osvežena podoba: nova pisava in barve\n• Zanesljivejša povezava in varnejša, manjša namestitvena datoteka</string>
     <string name="licenses_title">Odprtokodne knjižnice</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) in Kotlin / kotlinx.coroutines – licenca Apache 2.0. Grafi in merilniki so lastna izvedba. Aplikacija je brezplačna in ne vsebuje oglasov ali sledilnikov.</string>
     <string name="category_all">Vse</string>
@@ -186,7 +183,6 @@
     <string name="size_full">Cela širina</string>
     <string name="size_large">Velika</string>
     <string name="typical_range">Okvirno (splošno): %1$s–%2$s %3$s</string>
-    <string name="tab_faults">Napake</string>
     <string name="back">Nazaj</string>
     <string name="dtc_disclaimer_title">Razlage so le informativne</string>
     <string name="dtc_disclaimer">Razlage, vzroki in rešitve so splošni in za vaše vozilo niso nujno pravilni. Niso diagnoza in ne nadomestijo servisa. Če lučka motorja utripa, motor se pregreva ali so prizadete zavore, se ustavite na varnem mestu in pokličite pomoč.</string>
@@ -345,23 +341,19 @@
     <string name="cd_chart">Graf %1$s, zadnja vrednost %2$s</string>
     <string name="chart_now">zdaj</string>
     <string name="chart_time_axis">čas (s)</string>
-    <string name="info_what">Kaj to pomeni</string>
-    <string name="info_technical">Tehnično</string>
-    <string name="info_why">Zakaj je pomembno</string>
-    <string name="info_now">Trenutna vrednost</string>
     <string name="info_group">Skupina: %1$s · koda %2$s</string>
     <string name="compact_view">Kompakten prikaz</string>
     <string name="compact_view_text">Dve meritvi v eni vrstici – na prvi strani in pri vseh senzorjih.</string>
     <string name="custom_distance_m">Razdalja (m)</string>
     <string name="brake_test_title">Ciljno zaviranje</string>
-    <string name="brake_test_text">Izberite začetno in končno hitrost. Ko se plošča obarva zeleno, zavirajte, ko je varno. Ni treba zadeti točne hitrosti: rezultat se preračuna nanjo.</string>
+    <string name="brake_test_text">Izberite začetno in končno hitrost. Zavirate lahko pri začetni hitrosti ali katerikoli višji – pot in čas se vedno štejeta šele od začetne hitrosti navzdol.</string>
     <string name="brake_test_label">Zaviranje %1$s</string>
-    <string name="brake_test_selected">Izbrano: %1$s</string>
     <string name="brake_test_idle">Pritisnite »Pripravi« in pospešite do začetne hitrosti (%1$s).</string>
     <string name="brake_test_approach">Pospešite do %1$s km/h</string>
     <string name="brake_test_near">Skoraj – še do %1$s km/h</string>
     <string name="brake_test_ready">ZAVIRAJTE ZDAJ</string>
-    <string name="brake_test_ready_text">Hitrost %1$s km/h je dosežena. Meritev steče šele, ko zares zavirate – spust plina je ne sproži. Zavirajte samo, ko je varno in za vami ni nikogar.</string>
+    <string name="brake_test_braking">Zavirajte naprej – meri se od %1$s km/h</string>
+    <string name="brake_test_ready_text">Zavirate lahko od %1$s km/h ali hitreje. Pot in čas se štejeta šele, ko hitrost pade na %1$s km/h. Spust plina meritve ne sproži. Zavirajte samo, ko je varno in za vami ni nikogar.</string>
     <string name="brake_test_running">Zaviranje se meri …</string>
     <string name="brake_test_done">Zavorna pot %1$s</string>
     <string name="new_record">★ Nov rekord!</string>
@@ -504,7 +496,6 @@
     <string name="hyb_engine">Motor</string>
     <string name="hyb_battery">Baterija</string>
     <string name="hyb_motor">Elektromotor</string>
-    <string name="hyb_wheels">Kolesa</string>
     <string name="hyb_battery_title">Visokonapetostna baterija</string>
     <string name="hyb_soc">napolnjenost</string>
     <string name="hyb_power">Moč baterije</string>
@@ -578,8 +569,7 @@
     <string name="timer_dips_ok">Menjava prestave, zdrs ali kratek padec hitrosti meritve ne prekine – čas teče do cilja.</string>
     <string name="accel_dip">Med poskusom je hitrost za trenutek padla za %1$s km/h; čas to vključuje.</string>
     <string name="brake_retry_released">Zavora je bila popuščena. Nič hudega – znova pospešite in poskusite še enkrat.</string>
-    <string name="brake_retry_slow">Zaviranje se je začelo pri prenizki hitrosti. Pospešite še malo in poskusite znova.</string>
-    <string name="brake_normalized">Zavirali ste od %1$s km/h; zavorna pot je preračunana na %2$s km/h.</string>
+    <string name="brake_retry_slow">Zaviranje se je začelo pod %1$s km/h, zato ne šteje. Pospešite vsaj do %1$s km/h in poskusite znova.</string>
     <string name="adapter_capable">Zmogljiv adapter: aplikacija sama uporablja hitri način in bere več vrednosti hkrati.</string>
     <string name="freeze_title">Kaj se je dogajalo ob napaki</string>
     <string name="freeze_text">Vozilo ob napaki shrani »zamrznjeno sliko«: ali je bil motor hladen, kako hitro ste vozili, koliko je bil obremenjen. Mehaniku to pomaga najti vzrok.</string>

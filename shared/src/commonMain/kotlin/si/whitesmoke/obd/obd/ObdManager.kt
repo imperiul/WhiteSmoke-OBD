@@ -1,20 +1,13 @@
 package si.whitesmoke.obd.obd
 
-
-import si.whitesmoke.obd.i18n.tr
 import kotlin.concurrent.Volatile
-import si.whitesmoke.obd.platform.Lock
-import si.whitesmoke.obd.platform.withLock
-import si.whitesmoke.obd.platform.concurrentMap
-import si.whitesmoke.obd.platform.hex
-import si.whitesmoke.obd.platform.nanoTime
-
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -23,34 +16,40 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
+import si.whitesmoke.obd.i18n.L
+import si.whitesmoke.obd.i18n.tr
 import si.whitesmoke.obd.obd.elm.ClearPermit
 import si.whitesmoke.obd.obd.elm.CommandPolicy
 import si.whitesmoke.obd.obd.elm.Elm327Initializer
 import si.whitesmoke.obd.obd.elm.Elm327Session
 import si.whitesmoke.obd.obd.elm.ElmInfo
-import si.whitesmoke.obd.obd.elm.ElmReply
 import si.whitesmoke.obd.obd.elm.ElmResponseParser
 import si.whitesmoke.obd.obd.elm.ElmStatus
 import si.whitesmoke.obd.obd.elm.LinkStats
-import si.whitesmoke.obd.obd.pid.DtcDecoder
-import si.whitesmoke.obd.obd.pid.PidCatalog
-import si.whitesmoke.obd.obd.pid.PidKeys
-import si.whitesmoke.obd.obd.pid.PidBatch
-import si.whitesmoke.obd.obd.pid.SupportedPids
-import si.whitesmoke.obd.obd.transport.ObdTransport
+import si.whitesmoke.obd.obd.ev.HvChoice
 import si.whitesmoke.obd.obd.monitor.MonitorResult
 import si.whitesmoke.obd.obd.monitor.MonitorTests
-import si.whitesmoke.obd.obd.vin.EcuInfo
-import si.whitesmoke.obd.obd.vin.VinDecoder
-import si.whitesmoke.obd.i18n.L
-import si.whitesmoke.obd.obd.vin.VinInfo
-import si.whitesmoke.obd.sim.SimulatedElm327Transport
-import si.whitesmoke.obd.sim.VehicleSimulator
+import si.whitesmoke.obd.obd.monitor.Readiness
+import si.whitesmoke.obd.obd.pid.DtcDecoder
+import si.whitesmoke.obd.obd.pid.PidBatch
+import si.whitesmoke.obd.obd.pid.PidCatalog
+import si.whitesmoke.obd.obd.pid.PidKeys
+import si.whitesmoke.obd.obd.pid.SupportedPids
 import si.whitesmoke.obd.obd.toyota.HybridData
 import si.whitesmoke.obd.obd.toyota.ToyotaEcu
-import si.whitesmoke.obd.obd.toyota.ToyotaHybridCatalog
 import si.whitesmoke.obd.obd.toyota.ToyotaHybridDecoder
-import kotlinx.coroutines.sync.withLock
+import si.whitesmoke.obd.obd.transport.ObdTransport
+import si.whitesmoke.obd.obd.vin.EcuInfo
+import si.whitesmoke.obd.obd.vin.VinDecoder
+import si.whitesmoke.obd.obd.vin.VinInfo
+import si.whitesmoke.obd.platform.Lock
+import si.whitesmoke.obd.platform.concurrentMap
+import si.whitesmoke.obd.platform.hex
+import si.whitesmoke.obd.platform.nanoTime
+import si.whitesmoke.obd.platform.withLock
+import si.whitesmoke.obd.sim.SimulatedElm327Transport
+import si.whitesmoke.obd.sim.VehicleSimulator
 
 sealed interface ConnectionState {
     data object Disconnected : ConnectionState
@@ -110,8 +109,9 @@ class ObdManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
     private var transport: ObdTransport? = null
-    private var session: Elm327Session? = null
-    private var info: ElmInfo? = null
+    /** vodilo trenutne povezave; null, dokler adapter ni pripravljen */
+    @Volatile private var bus: EcuBus? = null
+    private val info: ElmInfo? get() = bus?.info
     private val stats = LinkStats()
 
     @Volatile var profile: PollingProfile = PollingProfile.ECONOMY
@@ -153,8 +153,8 @@ class ObdManager {
     val ecu: StateFlow<EcuInfo?> = _ecu.asStateFlow()
 
     /** zadnji rezultati samopreverjanj (Mode 06) */
-    private val _readiness = MutableStateFlow<si.whitesmoke.obd.obd.monitor.Readiness?>(null)
-    val readiness: StateFlow<si.whitesmoke.obd.obd.monitor.Readiness?> = _readiness.asStateFlow()
+    private val _readiness = MutableStateFlow<Readiness?>(null)
+    val readiness: StateFlow<Readiness?> = _readiness.asStateFlow()
 
     private val _monitor = MutableStateFlow<MonitorResult?>(null)
     val monitor: StateFlow<MonitorResult?> = _monitor.asStateFlow()
@@ -243,10 +243,9 @@ class ObdManager {
         _ecu.value = null
         _monitor.value = null
         _readiness.value = null
-        _hybrid.value = null
         _ecuCodes.value = emptyMap()
         _freeze.value = null
-        clearHybrid()
+        hybridReader.reset()
         lastRead.clear()
         // isti adapter (ponovna povezava): zgodovina grafov ostane, sicer gre za drugo vozilo
         if (demo || t.label != lastLabel) histories.clear()
@@ -263,28 +262,29 @@ class ObdManager {
             try {
                 _state.value = ConnectionState.Connecting(if (attempt == 0) t.label else "${t.label} · $attempt/$RECONNECT_MAX")
                 t.open()
-                val s = Elm327Session(t, stats) { line -> appendLog(line) }
-                session = s
+                val s = Elm327Session(t, stats, ::appendLog)
                 val i = Elm327Initializer(s) { step -> _state.value = ConnectionState.Connecting(step) }
                     .initialize(effective.optionalAtCommands)
-                info = i
+                val b = EcuBus(s, i, ::appendLog)
+                bus = b
                 _supported.value = i.supported
                 _diagnostics.update {
                     it.copy(elmVersion = listOfNotNull(i.device, i.stnChip).joinToString(" · ").ifEmpty { i.version }, capable = i.capable, protocol = i.protocolName, supportedCount = i.supported.size,
                         skippedCommands = i.skippedCommands)
                 }
-                readVin(s)
-                readEcuInfo(s)
+                readVin(b)
+                readEcuInfo(b)
                 _state.value = ConnectionState.Connected(t.label, demo)
                 wasConnected = true
                 attempt = 0
-                pollLoop(s)
+                pollLoop(b)
                 return@launch
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 runCatching { t.close() }
-                session = null
+                ensureActive() // prekinil jo je uporabnik – stanja (morda že nove) povezave ne spreminja
+                bus = null
                 // samo prekinjena povezava, ki je že delovala; neuspel prvi poskus uporabnik ponovi sam
                 val next = if (wasConnected && attempt < RECONNECT_MAX) {
                     attempt++
@@ -309,20 +309,32 @@ class ObdManager {
         job = null
         runCatching { transport?.close() }
         transport = null
-        session = null
+        bus = null
         _state.value = ConnectionState.Disconnected
+    }
+
+    /**
+     * Branja na zahtevo kliče vmesnik; če se povezava medtem prekine, uporabnik dobi sporočilo ([failed]) – napaka ne
+     * sme ustaviti aplikacije. Ponovno povezovanje ureja zanka branja.
+     */
+    private inline fun <T> safely(failed: (Exception) -> T, block: () -> T): T = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        failed(e)
     }
 
     /**
      * Pasivno branje napak: shranjene (03), čakajoče (07) in trajne (0A; odločitev 7. 12. 2026). Brisanja ni.
      * 03 je obvezen; 07 in 0A sta neobvezna – če ju vozilo ali poceni klon ne podpira, se to le zabeleži.
      */
-    suspend fun readCodes(): DtcResult {
-        val s = session ?: return DtcResult.Failed(tr("Ni povezave.", "Not connected."))
+    suspend fun readCodes(): DtcResult = safely({ e -> DtcResult.Failed(e.message ?: "").also { _dtc.value = it } }) {
+        val s = bus ?: return DtcResult.Failed(tr("Ni povezave.", "Not connected."))
         val byKind = mutableMapOf<DtcKind, List<String>>()
         val unsupported = mutableSetOf<DtcKind>()
         for (kind in DtcKind.entries) {
-            val r = exec(s, kind.mode, 5_000)
+            val r = s.exec(kind.mode, 5_000)
             when (r.status) {
                 ElmStatus.OK -> byKind[kind] = DtcDecoder.decode(ElmResponseParser.allBytes(r.lines), info?.isCan ?: true, kind.responseByte)
                 ElmStatus.NO_DATA -> byKind[kind] = emptyList()
@@ -333,9 +345,7 @@ class ObdManager {
                 } else unsupported += kind
             }
         }
-        val result = DtcResult.Codes(byKind, unsupported)
-        _dtc.value = result
-        return result
+        DtcResult.Codes(byKind, unsupported).also { _dtc.value = it }
     }
 
     /**
@@ -344,8 +354,8 @@ class ObdManager {
      * lučko MIL in ponastavi samopreverjanja. Trajnih napak (0A) ne izbriše. Ne popravi vzroka.
      */
     suspend fun clearCodes(): ClearResult {
-        val s = session ?: return ClearResult.NotConnected
-        val r = runCatching { exec(s, CommandPolicy.CLEAR_CODES, 10_000, ClearPermit()) }.getOrElse { return ClearResult.Failed(it.message ?: "") }
+        val s = bus ?: return ClearResult.NotConnected
+        val r = runCatching { s.exec(CommandPolicy.CLEAR_CODES, 10_000, ClearPermit()) }.getOrElse { return ClearResult.Failed(it.message ?: "") }
         val rows = r.lines.map { it.uppercase().replace(Regex("[^0-9A-F]"), "").replace(Regex("^[0-9A-F]{3}(?=44|7F)"), "") }
         val refused = rows.firstOrNull { it.contains("7F04") }
         val result = when {
@@ -363,19 +373,19 @@ class ObdManager {
     }
 
     /** Pripravljenost za tehnični pregled iz PID 0101 (FS-RDY-01, Mode 01 – samo branje). */
-    suspend fun readReadiness(): si.whitesmoke.obd.obd.monitor.Readiness? {
-        val s = session ?: return null
-        val r = runCatching { exec(s, "0101", 3_000) }.getOrNull()?.takeIf { it.isOk } ?: return null
+    suspend fun readReadiness(): Readiness? {
+        val s = bus ?: return null
+        val r = runCatching { s.exec("0101", 3_000) }.getOrNull()?.takeIf { it.isOk } ?: return null
         val d = ElmResponseParser.extractMode01(r.lines, 0x01) ?: return null
-        return si.whitesmoke.obd.obd.monitor.Readiness.decode(d).also { _readiness.value = it }
+        return Readiness.decode(d).also { _readiness.value = it }
     }
 
     /**
      * Samopreverjanja krmilnika (Mode 06, FS-M06-01, odločitev lastnika 7. 12. 2026): najprej podprti nadzorniki
      * (0600, 0620 …), nato rezultati vsakega. Samo branje. Starejši (ne-CAN) zapis ni podprt.
      */
-    suspend fun readMonitorTests(): MonitorResult {
-        val s = session ?: return MonitorResult.Failed(tr("Ni povezave.", "Not connected.")).also { _monitor.value = it }
+    suspend fun readMonitorTests(): MonitorResult = safely({ e -> MonitorResult.Failed(e.message ?: "").also { _monitor.value = it } }) {
+        val s = bus ?: return MonitorResult.Failed(tr("Ni povezave.", "Not connected.")).also { _monitor.value = it }
         if (info?.isCan == false) {
             return MonitorResult.NotSupported(L(
                 "Samopreverjanja aplikacija bere pri vozilih s protokolom CAN (večina od leta 2008). To vozilo uporablja starejši protokol.",
@@ -384,7 +394,7 @@ class ObdManager {
         }
         val mids = mutableSetOf<Int>()
         for (base in MonitorTests.RANGES) {
-            val r = exec(s, "06" + base.hex(), 3_000)
+            val r = s.exec("06" + base.hex(), 3_000)
             if (!r.isOk) break
             val found = MonitorTests.supported(base, ElmResponseParser.frameBytes(r.lines))
             if (found.isEmpty()) break
@@ -398,23 +408,23 @@ class ObdManager {
             )).also { _monitor.value = it }
         }
         val tests = wanted.flatMap { mid ->
-            val r = exec(s, "06" + mid.hex(), 3_000)
+            val r = s.exec("06" + mid.hex(), 3_000)
             if (r.isOk) MonitorTests.parse(ElmResponseParser.frameBytes(r.lines)).filter { it.mid == mid } else emptyList()
         }
         val result = MonitorResult.Tests(tests)
         _monitor.value = result
         appendLog(tr("Mode 06: ${tests.size} preizkusov, ${tests.count { !it.passed }} izven razpona", "Mode 06: ${tests.size} tests, ${tests.count { !it.passed }} out of range"))
-        return result
+        result
     }
 
     /** Ime krmilnika, kalibracija in CVN (Mode 09). Neuspeh ni napaka – mnoga vozila tega ne pošljejo. */
-    private suspend fun readEcuInfo(s: Elm327Session) {
+    private suspend fun readEcuInfo(s: EcuBus) {
         var name: String? = null
         var cal = emptyList<String>()
         var cvn = emptyList<String>()
-        runCatching { exec(s, "090A", 3_000) }.getOrNull()?.takeIf { it.isOk }?.let { name = EcuInfo.ecuName(ElmResponseParser.frameBytes(it.lines)) }
-        runCatching { exec(s, "0904", 3_000) }.getOrNull()?.takeIf { it.isOk }?.let { cal = EcuInfo.ascii(ElmResponseParser.frameBytes(it.lines), 0x04, 16) }
-        runCatching { exec(s, "0906", 3_000) }.getOrNull()?.takeIf { it.isOk }?.let { cvn = EcuInfo.cvn(ElmResponseParser.frameBytes(it.lines)) }
+        runCatching { s.exec("090A", 3_000) }.getOrNull()?.takeIf { it.isOk }?.let { name = EcuInfo.ecuName(ElmResponseParser.frameBytes(it.lines)) }
+        runCatching { s.exec("0904", 3_000) }.getOrNull()?.takeIf { it.isOk }?.let { cal = EcuInfo.ascii(ElmResponseParser.frameBytes(it.lines), 0x04, 16) }
+        runCatching { s.exec("0906", 3_000) }.getOrNull()?.takeIf { it.isOk }?.let { cvn = EcuInfo.cvn(ElmResponseParser.frameBytes(it.lines)) }
         val e = EcuInfo(name, cal, cvn)
         if (!e.isEmpty) _ecu.value = e
     }
@@ -425,8 +435,8 @@ class ObdManager {
 
     /** Zamrznjena slika ob napaki (Mode 02, okvir 0). Prazna, če je vozilo nima. */
     suspend fun readFreezeFrame(): FreezeFrame? {
-        val s = session ?: return null
-        suspend fun frame(pid: Int): IntArray? = runCatching { exec(s, "02" + pid.hex() + "00", 2_000) }.getOrNull()
+        val s = bus ?: return null
+        suspend fun frame(pid: Int): IntArray? = runCatching { s.exec("02" + pid.hex() + "00", 2_000) }.getOrNull()
             ?.takeIf { it.isOk }?.let { FreezeFrame.payload(ElmResponseParser.frameBytes(it.lines), pid) }
         val pids = mutableSetOf<Int>()
         for (base in listOf(0x00, 0x20, 0x40, 0x60)) {
@@ -441,8 +451,8 @@ class ObdManager {
     }
 
     /** Branje VIN (ukaz 0902, dovoljen 6. 12. 2026). Neuspeh ni napaka – mnoga starejša vozila VIN ne pošljejo. */
-    private suspend fun readVin(s: Elm327Session) {
-        val r = runCatching { exec(s, "0902", 5_000) }.getOrNull() ?: return
+    private suspend fun readVin(s: EcuBus) {
+        val r = runCatching { s.exec("0902", 5_000) }.getOrNull() ?: return
         if (r.status != ElmStatus.OK) return
         val vin = VinDecoder.parseResponse(r.lines) ?: return
         _vehicle.value = VinDecoder.decode(vin)
@@ -460,266 +470,40 @@ class ObdManager {
         return historyLock.withLock { h.since(nanoTime() / 1e6 - windowMs, lead = true) }
     }
 
-    // ------------------------------------------------------------------------- Toyota / Lexus (FS-TOY, 8. 12. 2026)
+    // ------------------------------------------------- hibridna in električna vozila (FS-TOY, FS-EV) – HybridReader
 
-    /**
-     * Vse poizvedbe na privzetem naslovu gredo skozi [exec], izbira drugega krmilnika ([withEcu]) pa zaklene vodilo
-     * za ves čas – tako se standardna poizvedba nikoli ne pošlje drugemu krmilniku (CommandPolicy bi jo tudi zavrnila).
-     */
-    private val busLock = kotlinx.coroutines.sync.Mutex()
+    private val hybridReader = HybridReader { _supported.value }
+    val hybrid: StateFlow<HybridData?> = hybridReader.data
 
-    private suspend fun exec(s: Elm327Session, command: String, timeoutMs: Long, permit: ClearPermit? = null) =
-        busLock.withLock { s.execute(command, timeoutMs, permit) }
+    fun setHybridDemand(owner: String, on: Boolean) = hybridReader.setDemand(owner, on)
 
-    /** Ali vozilo uporablja 11-bitni CAN – le tam se krmilniki naslavljajo z ATSH (Toyota od ~2008). */
-    val canAddressEcus: Boolean get() = info?.protocolCode in setOf("6", "8")
+    /** Katera znamka in pogon se berejo (izbere vmesnik po profilu vozila, HvChooser). */
+    fun setHybridChoice(c: HvChoice?) = hybridReader.setChoice(c)
 
-    private val _hybrid = MutableStateFlow<HybridData?>(null)
-    /** zadnji podatki hibridnega sistema (null = še nič prebrano) */
-    val hybrid: StateFlow<HybridData?> = _hybrid.asStateFlow()
+    val canReadHybrid: Boolean get() = bus?.let(hybridReader::canRead) == true
 
-    private val hybridOwners = concurrentMap<String, Boolean>()
-    private val hybridDemand: Boolean get() = hybridOwners.isNotEmpty()
-    private var lastHybridMs = 0.0
-    private var lastHybridSlowMs = 0.0
-    private val resistance = si.whitesmoke.obd.obd.toyota.BatteryResistance()
-    private val hybridMisses = concurrentMap<Int, Int>()
+    /** Zajem za razvijalca: surovi odgovori kot besedilo za kopiranje (brez VIN). */
+    suspend fun captureHv(onProgress: (Int, Int) -> Unit = { _, _ -> }): String =
+        safely({ e -> e.message ?: "" }) { bus?.let { hybridReader.captureHv(it, _vehicle.value, onProgress) } ?: "" }
 
-    /** Zaslon Hibrid sporoči, da prikazuje podatke (bere se samo prikazano – FS-ELM-05). */
-    fun setHybridDemand(owner: String, on: Boolean) { if (on) hybridOwners[owner] = true else hybridOwners.remove(owner) }
+    suspend fun captureToyota(onProgress: (Int, Int) -> Unit = { _, _ -> }): String =
+        safely({ e -> e.message ?: "" }) { bus?.let { hybridReader.captureToyota(it, _vehicle.value, _ecuCodes.value, onProgress) } ?: "" }
+
+    /** Ali se drugi krmilniki pri tem vozilu lahko naslavljajo (11-bitni CAN). */
+    val canAddressEcus: Boolean get() = bus?.canAddressEcus == true
 
     private val _ecuCodes = MutableStateFlow<Map<ToyotaEcu, EcuDtc>>(emptyMap())
     /** napake drugih krmilnikov (ABS/VSC, zračne blazine, hibrid …) – zadnje branje */
     val ecuCodes: StateFlow<Map<ToyotaEcu, EcuDtc>> = _ecuCodes.asStateFlow()
 
-    /**
-     * Izbere krmilnik (ATSH + ATCRA), izvede [block] in se vrne na privzeti naslov. Če adapter naslova ne potrdi,
-     * se ne pošlje nič in vrne null.
-     */
-    private suspend fun <T> withEcu(s: Elm327Session, ecu: ToyotaEcu, block: suspend () -> T): T? = busLock.withLock {
-        try {
-            s.execute("ATSH" + ecu.tx, 1_500)
-            if (s.header != ecu.tx) return@withLock null
-            s.execute("ATCRA" + ecu.rx, 1_500) // filter odgovorov; kloni brez podpore vrnejo "?" – ni nujen
-            block()
-        } finally {
-            restoreHeader(s)
-        }
-    }
-
-    private suspend fun restoreHeader(s: Elm327Session) {
-        runCatching { s.execute("ATAR", 1_000) }
-        val wide = info?.protocolCode == "7" || info?.protocolCode == "9"
-        runCatching { s.execute("ATSH" + if (wide) CommandPolicy.DEFAULT_HEADER_29 else CommandPolicy.DEFAULT_HEADER, 1_500) }
-        if (s.header != null) {
-            // adapter ni potrdil vrnitve – ponastavitev in osnovne nastavitve (kot ob povezavi)
-            appendLog(tr("Naslov ni potrjen – ponastavitev vmesnika", "Address not confirmed – resetting the adapter"))
-            runCatching { s.execute("ATZ", 3_000) }
-            delay(300)
-            for (c in listOf("ATE0", "ATL0", "ATS0", "ATH0", "ATSP0")) runCatching { s.execute(c, 1_500) }
-        }
-    }
-
-    // ---------------------------------------------------------------- druge znamke: električna in hibridna (FS-EV)
-
-    @Volatile private var hvChoice: si.whitesmoke.obd.obd.ev.HvChoice? = null
-    @Volatile private var hvActive: si.whitesmoke.obd.obd.ev.HvVariant? = null
-    private val hvMisses = concurrentMap<String, Int>()
-    private val hvSign = si.whitesmoke.obd.obd.ev.CurrentSign()
-    private var hvNextProbeMs = 0.0
-
-    /** Katera znamka in pogon se berejo (izbere vmesnik po profilu vozila, [si.whitesmoke.obd.obd.ev.HvChooser]). */
-    fun setHybridChoice(c: si.whitesmoke.obd.obd.ev.HvChoice?) {
-        if (c == hvChoice) return
-        hvChoice = c
-        _hybrid.value = null
-        clearHybrid()
-    }
-
-    private fun clearHybrid() {
-        hybridMisses.clear(); resistance.clear(); hvMisses.clear(); hvSign.clear()
-        hvActive = null; hvNextProbeMs = 0.0; lastHybridSlowMs = 0.0
-    }
-
-    /** Ali se napredni podatki pri tem vozilu sploh lahko berejo (druge znamke: vsak CAN, Toyota: 11-bitni). */
-    val canReadHybrid: Boolean get() = if (hvChoice?.toyota != false) canAddressEcus else info?.isCan == true
-
-    /**
-     * Kot [withEcu], za krmilnike iz HvCatalog: po potrebi še protokol (11/29 bitov), prednost naslova in potrditev
-     * večokvirnih odgovorov. Vse so nastavitve adapterja; na koncu se vrnejo na prejšnje.
-     */
-    private suspend fun <T> withHvEcu(s: Elm327Session, ecu: si.whitesmoke.obd.obd.ev.HvEcu?, block: suspend () -> T): T? = busLock.withLock {
-        if (ecu == null) return@withLock block() // standardni PID-i na privzetem naslovu
-        val code = info?.protocolCode
-        val switch = ecu.extended != (code == "7" || code == "9")
-        fun ok(r: ElmReply) = r.lines.any { it.trim().equals("OK", true) }
-        var flow = false
-        try {
-            if (switch && !ok(s.execute(if (ecu.extended) "ATSP7" else "ATSP6", 1_500))) return@withLock null
-            if (ecu.priority != null && !ok(s.execute("ATCP" + ecu.priority, 1_500))) return@withLock null
-            s.execute("ATSH" + ecu.header, 1_500)
-            if (s.header != ecu.header) return@withLock null
-            s.execute("ATCRA" + ecu.rx, 1_500)
-            if (ecu.flow) {
-                // brez potrditve pošlje krmilnik le prvi okvir; če je adapter ne zna, delajo vsaj kratki odgovori
-                flow = ok(s.execute("ATFCSH" + ecu.header, 1_000)) && ok(s.execute("ATFCSD300000", 1_000)) && ok(s.execute("ATFCSM1", 1_000))
-            }
-            block()
-        } finally {
-            if (flow) runCatching { s.execute("ATFCSM0", 1_000) }
-            if (ecu.priority != null && ecu.priority != "18") runCatching { s.execute("ATCP18", 1_000) }
-            if (switch && code != null) runCatching { s.execute("ATSP$code", 1_500) }
-            restoreHeader(s)
-        }
-    }
-
-    /** Prebere [commands] (združene po krmilnikih) in vpiše vrednosti v [start]. */
-    private suspend fun readHv(
-        s: Elm327Session, v: si.whitesmoke.obd.obd.ev.HvVariant, commands: List<si.whitesmoke.obd.obd.ev.HvCommand>, start: HybridData,
-    ): HybridData {
-        var d = start
-        for ((ecu, list) in commands.groupBy { it.ecu }) {
-            val todo = list.filter { (hvMisses[v.id + it.cmd + ecu?.header] ?: 0) < NO_DATA_LIMIT && (ecu != null || it.cmd.drop(2).toInt(16) in _supported.value) }
-            if (todo.isEmpty()) continue
-            withHvEcu(s, ecu) {
-                for (c in todo) {
-                    val key = v.id + c.cmd + ecu?.header
-                    val r = s.execute(c.cmd, if (c.cells != null) 2_000 else 1_200)
-                    val p = si.whitesmoke.obd.obd.ev.HvDecoder.payload(r.lines, c.cmd)
-                    if (p != null) {
-                        d = si.whitesmoke.obd.obd.ev.HvDecoder.apply(d, v, c, p)
-                        hvMisses.remove(key)
-                        continue
-                    }
-                    val nrc = ToyotaHybridDecoder.negative(ElmResponseParser.frameBytes(r.lines), c.cmd.take(2).toInt(16))
-                    val known = nrc == 0x11 || nrc == 0x12 || nrc == 0x31
-                    hvMisses[key] = if (known) NO_DATA_LIMIT else (hvMisses[key] ?: 0) + 1
-                }
-            }
-        }
-        return d
-    }
-
-    /** Po vrsti preizkusi znane zapise izbrane znamke; obvelja prvi, ki vrne smiselno napetost ali napolnjenost. */
-    private suspend fun probeHv(s: Elm327Session, choice: si.whitesmoke.obd.obd.ev.HvChoice) {
-        for (v in choice.variants) {
-            if (hvChoice != choice) return
-            // dve osnovni poizvedbi zadoščata za prepoznavo
-            val d = readHv(s, v, v.fast.take(2), HybridData())
-            if (si.whitesmoke.obd.obd.ev.HvDecoder.confirms(d)) {
-                hvMisses.clear()
-                hvActive = v
-                _hybrid.value = d.copy(variant = v.id, responding = true)
-                appendLog(tr("Baterija: odgovoril je zapis ${v.id}", "Battery: format ${v.id} answered"))
-                return
-            }
-        }
-        hvMisses.clear()
-        hvNextProbeMs = nanoTime() / 1e6 + HV_PROBE_RETRY_MS
-        appendLog(tr("Baterija: znani zapisi (${choice.variants.joinToString { it.id }}) ne vrnejo podatkov", "Battery: known formats (${choice.variants.joinToString { it.id }}) return no data"))
-        _hybrid.value = HybridData(noResponse = true)
-    }
-
-    private suspend fun pollHv(s: Elm327Session, choice: si.whitesmoke.obd.obd.ev.HvChoice) {
-        val now = nanoTime() / 1e6
-        if (now - lastHybridMs < HYBRID_INTERVAL_MS) return
-        lastHybridMs = now
-        val v = hvActive ?: run { if (now >= hvNextProbeMs) probeHv(s, choice); return }
-        val slow = now - lastHybridSlowMs >= HYBRID_SLOW_MS
-        if (slow) lastHybridSlowMs = now
-        val before = (_hybrid.value ?: HybridData()).let { if (hvSign.inverted && it.hvCurrent != null) it.copy(hvCurrent = -it.hvCurrent) else it }
-        var d = readHv(s, v, if (slow) v.commands else v.fast, before)
-        val u = d.hvVoltage; val a = d.hvCurrent
-        if (u != null && a != null) {
-            val was = hvSign.inverted
-            hvSign.add(u, a)
-            if (was != hvSign.inverted) { resistance.clear(); appendLog(tr("Baterija: predznak toka popravljen po napetosti", "Battery: current sign corrected from the voltage")) }
-            if (hvSign.inverted) d = d.copy(hvCurrent = -a)
-            resistance.add(u, d.hvCurrent ?: a)
-        }
-        // vsi osnovni ukazi so utihnili (kontakt izključen, drugo vozilo) – ponovno prepoznavanje
-        if (v.fast.all { (hvMisses[v.id + it.cmd + it.ecu?.header] ?: 0) >= NO_DATA_LIMIT }) {
-            hvActive = null; hvMisses.clear(); hvNextProbeMs = now + HV_PROBE_RETRY_MS
-            _hybrid.value = HybridData(noResponse = true)
-            return
-        }
-        if (hvChoice == choice) _hybrid.value = d.copy(variant = v.id, responding = true, resistanceMilliOhm = resistance.milliOhm)
-    }
-
-    /** Zajem za razvijalca pri drugih znamkah (FS-EV-06): surovi odgovori vseh znanih zapisov izbrane znamke. */
-    suspend fun captureHv(onProgress: (Int, Int) -> Unit = { _, _ -> }): String {
-        val s = session ?: return ""
-        val choice = hvChoice ?: return ""
-        val sb = StringBuilder()
-        sb.appendLine("WhiteSmoke OBD – ${choice.family.name} ${if (choice.electric) "EV" else "hybrid"} capture")
-        sb.appendLine("adapter: ${info?.version} · protocol: ${info?.protocolCode} ${info?.protocolName} · active: ${hvActive?.id}")
-        _vehicle.value?.let { sb.appendLine("vehicle: ${it.make ?: "?"} ${it.modelYear ?: ""}") }
-        val total = choice.variants.sumOf { it.commands.size }
-        var done = 0
-        for (v in choice.variants) {
-            sb.appendLine("== ${v.id}")
-            for ((ecu, list) in v.commands.groupBy { it.ecu }) {
-                val ok = withHvEcu(s, ecu) {
-                    for (c in list) {
-                        val r = s.execute(c.cmd, 2_000)
-                        sb.appendLine("${ecu?.header ?: "OBD"} ${c.cmd}: " + if (r.status == ElmStatus.OK) r.lines.joinToString(" | ") else r.status.name)
-                        onProgress(++done, total)
-                    }
-                }
-                if (ok == null) { sb.appendLine("${ecu?.header}: not confirmed by the adapter"); done += list.size }
-            }
-        }
-        return sb.toString()
-    }
-
-    private suspend fun pollHybrid(s: Elm327Session) {
-        hvChoice?.let { if (!it.toyota) { pollHv(s, it); return } }
-        val now = nanoTime() / 1e6
-        if (now - lastHybridMs < HYBRID_INTERVAL_MS) return
-        lastHybridMs = now
-        val slow = now - lastHybridSlowMs >= HYBRID_SLOW_MS
-        if (slow) lastHybridSlowMs = now
-        var d = _hybrid.value ?: HybridData()
-        val unsupported = d.unsupported.toMutableSet()
-        var responding = d.responding
-        suspend fun read(did: Int, timeoutMs: Long) {
-            if (did in unsupported) return
-            val r = s.execute(ToyotaHybridCatalog.command(did), timeoutMs)
-            val bytes = ElmResponseParser.frameBytes(r.lines)
-            val p = ToyotaHybridDecoder.payload(bytes, did)
-            if (p != null) {
-                d = ToyotaHybridDecoder.apply(d, did, p)
-                responding = true
-                hybridMisses.remove(did)
-                return
-            }
-            val nrc = ToyotaHybridDecoder.negative(bytes, 0x22)
-            val misses = (hybridMisses[did] ?: 0) + 1
-            hybridMisses[did] = misses
-            // 11/12/31 = krmilnik identifikatorja ne pozna; po več zaporednih neuspehih se ne bere več
-            if (nrc == 0x11 || nrc == 0x12 || nrc == 0x31 || misses >= NO_DATA_LIMIT) {
-                unsupported += did
-                appendLog(tr("Toyota ${did.hex(4)}: ni podatka – ne berem več", "Toyota ${did.hex(4)}: no data – no longer read"))
-            }
-        }
-        withEcu(s, ToyotaEcu.HYBRID) {
-            ToyotaHybridCatalog.fastHybrid.forEach { read(it, 1_000) }
-            if (slow) ToyotaHybridCatalog.slowHybrid.forEach { read(it, 1_000) }
-        }
-        if (slow) withEcu(s, ToyotaEcu.BATTERY) { ToyotaHybridCatalog.slowBattery.forEach { read(it, 2_000) } }
-        val u = d.hvVoltage; val a = d.hvCurrent
-        if (u != null && a != null) resistance.add(u, a)
-        _hybrid.value = d.copy(unsupported = unsupported, responding = responding, resistanceMilliOhm = resistance.milliOhm)
-    }
-
     /** Napake vseh znanih krmilnikov (samo branje): UDS 19 02, sicer KWP 13, sicer 03. */
     suspend fun readEcuCodes(onProgress: (ToyotaEcu) -> Unit = {}): Map<ToyotaEcu, EcuDtc> {
-        val s = session ?: return emptyMap()
-        if (!canAddressEcus) return emptyMap()
+        val s = bus ?: return emptyMap()
+        if (!s.canAddressEcus) return emptyMap()
         val out = linkedMapOf<ToyotaEcu, EcuDtc>()
         for (ecu in ToyotaEcu.entries) {
             onProgress(ecu)
-            out[ecu] = withEcu(s, ecu) { readOneEcu(s) } ?: EcuDtc.NoResponse
+            out[ecu] = safely({ null }) { s.withEcu(ecu, ::readOneEcu) } ?: EcuDtc.NoResponse
             _ecuCodes.value = out.toMap()
         }
         return out
@@ -739,8 +523,8 @@ class ObdManager {
      * Brisanje napak drugega krmilnika (odločitev lastnika 8. 12. 2026): le za [ToyotaEcu.clearAllowed], le po dvojni
      * potrditvi v vmesniku in le z ukazom, s katerim je krmilnik napake poslal (UDS 14, KWP 14 ali 04).
      */
-    suspend fun clearEcuCodes(ecu: ToyotaEcu): ClearResult {
-        val s = session ?: return ClearResult.NotConnected
+    suspend fun clearEcuCodes(ecu: ToyotaEcu): ClearResult = safely({ e -> ClearResult.Failed(e.message ?: "") }) {
+        val s = bus ?: return ClearResult.NotConnected
         if (!ecu.clearAllowed) return ClearResult.Failed("—")
         val method = (_ecuCodes.value[ecu] as? EcuDtc.Codes)?.method ?: return ClearResult.Failed("—")
         val (cmd, ok, service) = when (method) {
@@ -748,8 +532,8 @@ class ObdManager {
             EcuDtc.Method.KWP -> Triple(CommandPolicy.CLEAR_KWP, 0x54, 0x14)
             EcuDtc.Method.OBD -> Triple(CommandPolicy.CLEAR_CODES, 0x44, 0x04)
         }
-        val result = withEcu(s, ecu) {
-            val r = s.execute(cmd, 10_000, ClearPermit())
+        val result = s.withEcu(ecu) { e ->
+            val r = e.execute(cmd, 10_000, ClearPermit())
             val bytes = ElmResponseParser.frameBytes(r.lines)
             val nrc = ToyotaHybridDecoder.negative(bytes, service)
             when {
@@ -760,43 +544,15 @@ class ObdManager {
         } ?: ClearResult.Failed("ATSH")
         appendLog(tr("Brisanje napak ${ecu.tx}: $result", "Clearing codes ${ecu.tx}: $result"))
         if (result == ClearResult.Cleared) {
-            val again = withEcu(s, ecu) { readOneEcu(s) } ?: EcuDtc.NoResponse
+            val again = safely({ null }) { s.withEcu(ecu, ::readOneEcu) } ?: EcuDtc.NoResponse
             _ecuCodes.update { it + (ecu to again) }
         }
-        return result
-    }
-
-    /**
-     * Zajem za razvijalca (FS-TOY-04): vsi dovoljeni identifikatorji obeh krmilnikov in napake, kot jih vrne vozilo –
-     * besedilo za kopiranje. VIN ni vključen (le proizvajalec in letnik).
-     */
-    suspend fun captureToyota(onProgress: (Int, Int) -> Unit = { _, _ -> }): String {
-        val s = session ?: return ""
-        val sb = StringBuilder()
-        sb.appendLine("WhiteSmoke OBD – Toyota capture")
-        sb.appendLine("adapter: ${info?.version} · protocol: ${info?.protocolCode} ${info?.protocolName}")
-        _vehicle.value?.let { sb.appendLine("vehicle: ${it.make ?: "?"} ${it.modelYear ?: ""}") }
-        val total = ToyotaHybridCatalog.allowed.values.sumOf { it.size }
-        var done = 0
-        for ((ecu, dids) in ToyotaHybridCatalog.allowed) {
-            sb.appendLine("== ${ecu.tx} → ${ecu.rx}")
-            val ok = withEcu(s, ecu) {
-                for (did in dids.sorted()) {
-                    val r = s.execute(ToyotaHybridCatalog.command(did), 1_500)
-                    if (r.status == ElmStatus.OK) sb.appendLine("22${did.hex(4)}: " + r.lines.joinToString(" | "))
-                    else sb.appendLine("22${did.hex(4)}: ${r.status}")
-                    onProgress(++done, total)
-                }
-            }
-            if (ok == null) { sb.appendLine("ATSH ${ecu.tx}: not confirmed by the adapter"); done += dids.size }
-        }
-        _ecuCodes.value.forEach { (ecu, r) -> sb.appendLine("DTC ${ecu.tx}: $r") }
-        return sb.toString()
+        result
     }
 
     // ------------------------------------------------------------------------------------------------ branje
 
-    private suspend fun kotlinx.coroutines.CoroutineScope.pollLoop(s: Elm327Session) {
+    private suspend fun CoroutineScope.pollLoop(s: EcuBus) {
         var failures = 0
         while (isActive) {
             val sup = _supported.value
@@ -830,7 +586,7 @@ class ObdManager {
             (due + chartDue + extra).forEach { lastRead[it] = nowMs }
             if (speedPriority && PidKeys.SPEED in sup && PidKeys.SPEED !in pids) pids += PidKeys.SPEED
             if (pids.isEmpty()) {
-                if (hybridDemand && canReadHybrid) { pollHybrid(s); delay(50) } else delay(300)
+                if (hybridReader.wanted(s)) { hybridReader.poll(s); delay(50) } else delay(300)
                 publishStats(); continue
             }
 
@@ -850,7 +606,7 @@ class ObdManager {
                 failures = if (ok) 0 else failures + 1
                 if (!batching && effective.interCommandDelayMs > 0) delay(effective.interCommandDelayMs)
             }
-            if (hybridDemand && canReadHybrid && isActive) pollHybrid(s)
+            if (isActive && hybridReader.wanted(s)) hybridReader.poll(s)
             if (failures >= 12) {
                 _diagnostics.update { it.copy(lastProblem = tr("Vozilo ne odgovarja na poizvedbe – je kontakt vključen?", "The vehicle does not answer – is the ignition on?")) }
                 delay(1_000)
@@ -864,8 +620,8 @@ class ObdManager {
     private val batching: Boolean get() = info?.capable == true && info?.isCan == true && batchFailures < BATCH_FAILURES_MAX
 
     /** Več PID-ov v eni poizvedbi; po več nerazumljivih odgovorih se ta način za to povezavo izklopi. */
-    private suspend fun readBatch(s: Elm327Session, pids: List<Int>): Boolean {
-        val r = exec(s, PidBatch.command(pids), effective.timeoutMs)
+    private suspend fun readBatch(s: EcuBus, pids: List<Int>): Boolean {
+        val r = s.exec(PidBatch.command(pids), effective.timeoutMs)
         val m = if (r.isOk) PidBatch.parse(r.lines, pids) else null
         if (m == null) {
             if (++batchFailures == BATCH_FAILURES_MAX) appendLog(tr("Združene poizvedbe: vozilo jih ne podpira – berem posamično", "Combined requests: not supported by the vehicle – reading one by one"))
@@ -882,11 +638,11 @@ class ObdManager {
         return any
     }
 
-    private suspend fun readPid(s: Elm327Session, pid: Int): Boolean {
+    private suspend fun readPid(s: EcuBus, pid: Int): Boolean {
         val defs = PidCatalog.forPid(pid)
         if (defs.isEmpty()) return false
         val useSuffix = effective.singleResponseSuffix && !suffixDisabled
-        val r = exec(s, defs.first().command + if (useSuffix) "1" else "", effective.timeoutMs)
+        val r = s.exec(defs.first().command + if (useSuffix) "1" else "", effective.timeoutMs)
         if (r.status == ElmStatus.UNKNOWN_COMMAND && useSuffix) { suffixDisabled = true; return false }
         if (r.status == ElmStatus.NO_DATA) {
             // po NO_DATA_LIMIT zaporednih NO DATA se senzor skrije in ne bere več (ne upočasnjuje ostalih)
@@ -927,8 +683,8 @@ class ObdManager {
         return true
     }
 
-    private suspend fun readVoltage(s: Elm327Session) {
-        val r = exec(s, "ATRV", 1_500)
+    private suspend fun readVoltage(s: EcuBus) {
+        val r = s.exec("ATRV", 1_500)
         val v = r.lines.firstNotNullOfOrNull { Regex("(\\d+[.,]\\d+)").find(it)?.groupValues?.get(1) }
             ?.replace(',', '.')?.toDoubleOrNull() ?: return
         publish(PidKeys.ADAPTER_VOLTAGE, v, r.sampleTimeNanos / 1e6)
@@ -958,12 +714,6 @@ class ObdManager {
     companion object {
         /** koliko zaporednih NO DATA, preden se senzor skrije */
         const val NO_DATA_LIMIT = 5
-
-        /** Toyota hibrid: hitri podatki največ vsakih 700 ms, počasni (temperature, celice) vsakih 5 s */
-        const val HYBRID_INTERVAL_MS = 700.0
-        const val HYBRID_SLOW_MS = 5_000.0
-        /** kdaj se po neuspešnem prepoznavanju baterije poskusi znova */
-        const val HV_PROBE_RETRY_MS = 30_000.0
 
         const val CHARTED_INTERVAL_MS = 2_500.0
         const val ROUND_ROBIN_MS = 1_500.0

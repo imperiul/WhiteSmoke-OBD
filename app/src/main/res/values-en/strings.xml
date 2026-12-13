@@ -14,7 +14,6 @@
 
     <string name="onboarding_title">Welcome to WhiteSmoke OBD</string>
     <string name="onboarding_text">Plug an ELM327 Bluetooth adapter into the vehicle\'s OBD2 socket and pair it with the phone in the Bluetooth settings. Then choose the adapter under Vehicle.</string>
-    <string name="start_demo">Start demo</string>
     <string name="connect_adapter">Connect adapter</string>
     <string name="ok">OK</string>
     <string name="close">Close</string>
@@ -45,7 +44,6 @@
     <string name="display_bar">Bar</string>
     <string name="window_60">60 s</string>
     <string name="window_300">5 min</string>
-    <string name="chart_window">last %1$d s</string>
     <string name="min_max">Min %1$s · max %2$s %3$s (this session)</string>
     <string name="no_value_yet">Waiting for the first value …</string>
     <string name="value_stale">Not refreshed for %1$d s – showing the last received value</string>
@@ -72,12 +70,11 @@
     <string name="from_kmh">from km/h</string>
     <string name="to_kmh">to km/h</string>
     <string name="use_custom">Use</string>
-    <string name="accel_selected">Selected: %1$s</string>
     <string name="timer_idle">Press \"Arm\", then launch or accelerate.</string>
     <string name="timer_stop_first">Stop the vehicle – timing starts when you pull away.</string>
     <string name="timer_below_start">Slow down below %1$s km/h.</string>
     <string name="timer_armed_launch">Ready – waiting for launch.</string>
-    <string name="timer_armed_range">Ready – waiting to enter the interval (%1$s km/h).</string>
+    <string name="timer_armed_range">Ready – accelerate. Timing starts at %1$s km/h.</string>
     <string name="timer_running">Measuring …</string>
     <string name="arm">Arm</string>
     <string name="demo_launch">Simulate launch</string>
@@ -177,7 +174,7 @@
     <string name="disclaimer_text">Displayed data and explanations are informative. Values depend on the vehicle and adapter; for diagnosis and repairs consult a workshop. The app does not replace the vehicle\'s warning lights.</string>
     <string name="privacy_text">Privacy: settings and measurement results stay on this phone only. The app uses the internet for two things only: when you press an online lookup in the vehicle details (it sends only the VIN or the make, model and year), and to check for and download a new version from GitHub (no data about you or the car is sent; you can turn it off in Settings).</string>
     <string name="whats_new_title">What\'s new in %1$s</string>
-    <string name="whats_new_text">New in 2.1:\n• Electric cars: energy flow picture, battery health, cells and temperatures for many makes; the hybrid view now also covers other makes\n• The app finds new versions by itself, downloads them from GitHub and offers to install them\n• New look: in Settings choose “Clear status”, “Cockpit” or your own cards; the hybrid system is now drawn inside the car, seen from above\n• Charts are always continuous, with periods of 60 s, 5, 15, 30 min and 1 h\n• Measurements: a brief speed drop no longer stops an acceleration run; braking starts only when you really brake\n• Cold oil and engine marking with a suggested rev limit\n• Compass with a car and the path driven\n• Conditions at the fault and a report for a mechanic\n• Faster reading with OBDLink adapters, automatic reconnection\n• Toyota / Lexus hybrid (experimental): live energy-flow picture, battery, cell voltages, temperatures and a health assessment – on My view and the Hybrid system screen\n• Codes of other control units (ABS/VSC, airbags, hybrid …) under Diagnosis → Faults\n• Clear ABS/VSC, instrument cluster and air-conditioning codes with the same double confirmation as for the engine\n• Capture for developer – send it so your model can be supported</string>
+    <string name="whats_new_text">New in 2.1.1:\n• Braking: “BRAKE NOW” appears only at or above the chosen start speed; if you brake from a higher speed, the distance counts only from the chosen speed down\n• Acceleration between two speeds counts from the moment you cross the start speed\n• A single wrong speed reading no longer spoils a measurement\n• Fixed sensor cards that stretched when a sensor sent no data\n• Refreshed look: new font and colours\n• More reliable connection and a safer, smaller installation file</string>
     <string name="licenses_title">Open-source libraries</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) and Kotlin / kotlinx.coroutines – Apache 2.0 licence. Charts and gauges are custom-built. The app is free and contains no ads or trackers.</string>
     <string name="category_all">All</string>
@@ -185,7 +182,6 @@
     <string name="size_full">Full width</string>
     <string name="size_large">Large</string>
     <string name="typical_range">Approx. (general): %1$s–%2$s %3$s</string>
-    <string name="tab_faults">Faults</string>
     <string name="back">Back</string>
     <string name="dtc_disclaimer_title">Explanations are for information only</string>
     <string name="dtc_disclaimer">Explanations, causes and fixes are general and may not be correct for your vehicle. They are not a diagnosis and do not replace a workshop. If the engine light flashes, the engine overheats or the brakes are affected, stop in a safe place and call for help.</string>
@@ -344,23 +340,19 @@
     <string name="cd_chart">Chart %1$s, last value %2$s</string>
     <string name="chart_now">now</string>
     <string name="chart_time_axis">time (s)</string>
-    <string name="info_what">What it means</string>
-    <string name="info_technical">Technical</string>
-    <string name="info_why">Why it matters</string>
-    <string name="info_now">Current value</string>
     <string name="info_group">Group: %1$s · code %2$s</string>
     <string name="compact_view">Compact view</string>
     <string name="compact_view_text">Two readings per row – on the dashboard and in all sensors.</string>
     <string name="custom_distance_m">Distance (m)</string>
     <string name="brake_test_title">Brake test</string>
-    <string name="brake_test_text">Choose the start and end speed. When the panel turns green, brake when it is safe. You need not hit the exact speed: the result is converted to it.</string>
+    <string name="brake_test_text">Choose the start and end speed. You can brake from the start speed or any higher one – distance and time always count only from the start speed down.</string>
     <string name="brake_test_label">Braking %1$s</string>
-    <string name="brake_test_selected">Selected: %1$s</string>
     <string name="brake_test_idle">Press “Arm” and accelerate to the start speed (%1$s).</string>
     <string name="brake_test_approach">Accelerate to %1$s km/h</string>
     <string name="brake_test_near">Almost – up to %1$s km/h</string>
     <string name="brake_test_ready">BRAKE NOW</string>
-    <string name="brake_test_ready_text">Speed %1$s km/h reached. Timing starts only when you really brake – lifting off the throttle does not trigger it. Brake only when it is safe and nobody is behind you.</string>
+    <string name="brake_test_braking">Keep braking – measuring starts at %1$s km/h</string>
+    <string name="brake_test_ready_text">You can brake from %1$s km/h or faster. Distance and time count only once the speed falls to %1$s km/h. Lifting off the throttle does not start it. Brake only when it is safe and nobody is behind you.</string>
     <string name="brake_test_running">Measuring braking …</string>
     <string name="brake_test_done">Braking distance %1$s</string>
     <string name="new_record">★ New record!</string>
@@ -503,7 +495,6 @@
     <string name="hyb_engine">Engine</string>
     <string name="hyb_battery">Battery</string>
     <string name="hyb_motor">Electric motor</string>
-    <string name="hyb_wheels">Wheels</string>
     <string name="hyb_battery_title">High-voltage battery</string>
     <string name="hyb_soc">charge</string>
     <string name="hyb_power">Battery power</string>
@@ -577,8 +568,7 @@
     <string name="timer_dips_ok">A gear change, wheel slip or brief speed drop does not stop the run – the clock keeps going to the target.</string>
     <string name="accel_dip">Speed briefly dropped by %1$s km/h during the run; the time includes it.</string>
     <string name="brake_retry_released">The brake was released. No problem – speed up again and retry.</string>
-    <string name="brake_retry_slow">Braking started at too low a speed. Go a little faster and retry.</string>
-    <string name="brake_normalized">You braked from %1$s km/h; the distance is converted to %2$s km/h.</string>
+    <string name="brake_retry_slow">Braking started below %1$s km/h, so it does not count. Reach at least %1$s km/h and retry.</string>
     <string name="adapter_capable">Capable adapter: the app automatically uses fast mode and reads several values at once.</string>
     <string name="freeze_title">What was happening at the fault</string>
     <string name="freeze_text">When a fault occurs the car saves a “freeze frame”: whether the engine was cold, how fast you drove, how hard it worked. It helps a mechanic find the cause.</string>

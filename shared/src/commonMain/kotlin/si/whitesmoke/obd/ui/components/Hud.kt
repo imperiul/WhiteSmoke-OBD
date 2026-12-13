@@ -22,17 +22,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import si.whitesmoke.obd.i18n.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.AppServices
+import si.whitesmoke.obd.i18n.R
+import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.obd.pid.PidCatalog
 import si.whitesmoke.obd.obd.pid.PidKeys
+import si.whitesmoke.obd.ui.theme.Numerals
 
 /**
  * Način HUD (FS-HUD-01; po zgledu Torque / Car Scanner): velika vrednost na črnem ozadju, po želji zrcaljena, da se
@@ -55,7 +55,7 @@ fun HudDialog(app: AppServices, onDismiss: () -> Unit) {
                 Modifier.fillMaxSize().graphicsLayer { scaleX = if (mirror) -1f else 1f },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
-                Text(def?.let { Fmt.value(it, values[key]?.value) } ?: "–", color = green, fontSize = 160.sp, fontWeight = FontWeight.Bold)
+                Text(def?.let { Fmt.value(it, values[key]?.value) } ?: "–", color = green, fontSize = 180.sp, style = Numerals)
                 Text(def?.unit ?: "", color = green, fontSize = 40.sp)
             }
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {

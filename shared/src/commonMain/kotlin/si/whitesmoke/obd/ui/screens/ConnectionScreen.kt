@@ -1,46 +1,35 @@
 package si.whitesmoke.obd.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import si.whitesmoke.obd.ui.components.Button
 import androidx.compose.material3.MaterialTheme
-import si.whitesmoke.obd.ui.components.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import si.whitesmoke.obd.i18n.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.AppServices
-import si.whitesmoke.obd.data.SavedDevice
+import si.whitesmoke.obd.i18n.R
+import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.obd.ConnectionState
+import si.whitesmoke.obd.obd.PollingProfile
 import si.whitesmoke.obd.obd.pid.PidKeys
+import si.whitesmoke.obd.ui.components.AppIcons
 import si.whitesmoke.obd.ui.components.Fmt
 import si.whitesmoke.obd.ui.components.HighlightCard
 import si.whitesmoke.obd.ui.components.KeyValue
 import si.whitesmoke.obd.ui.components.Notice
 import si.whitesmoke.obd.ui.components.NoticeKind
+import si.whitesmoke.obd.ui.components.OutlinedButton
 import si.whitesmoke.obd.ui.components.SectionCard
 
 /** Povezava, diagnostika in pasivno branje napak (FS-POV, FS-DIA, FS-DTC). */
@@ -63,7 +52,7 @@ fun ConnectionScreen(app: AppServices) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        HighlightCard(stringResource(R.string.conn_title), si.whitesmoke.obd.ui.components.AppIcons.Bluetooth) {
+        HighlightCard(stringResource(R.string.conn_title), AppIcons.Bluetooth) {
             when (val s = state) {
                 is ConnectionState.Connected -> Text(if (s.demo) stringResource(R.string.status_demo) else stringResource(R.string.status_connected, s.label), fontWeight = FontWeight.Bold)
                 is ConnectionState.Connecting -> Text(stringResource(R.string.status_connecting, s.step))
@@ -90,7 +79,7 @@ fun ConnectionScreen(app: AppServices) {
             KeyValue(stringResource(R.string.diag_failed), Fmt.num(diag.failed.toDouble(), 0))
             KeyValue(stringResource(R.string.diag_supported), Fmt.num(diag.supportedCount.toDouble(), 0))
             KeyValue(stringResource(R.string.diag_speed_rate), if (diag.speedHz > 0) "${Fmt.num(diag.speedHz, 1)} Hz" else "–")
-            KeyValue(stringResource(R.string.diag_profile), (if (diag.capable) si.whitesmoke.obd.obd.PollingProfile.FAST else settings.profile).title.get())
+            KeyValue(stringResource(R.string.diag_profile), (if (diag.capable) PollingProfile.FAST else settings.profile).title.get())
             if (diag.capable) Notice(stringResource(R.string.adapter_capable), NoticeKind.OK)
             if (diag.skippedCommands.isNotEmpty()) KeyValue(stringResource(R.string.diag_skipped), diag.skippedCommands.joinToString(", "))
             diag.lastProblem?.let { Notice(it, NoticeKind.WARN) }

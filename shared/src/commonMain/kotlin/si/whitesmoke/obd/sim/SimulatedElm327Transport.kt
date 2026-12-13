@@ -1,19 +1,18 @@
 package si.whitesmoke.obd.sim
 
-
-import si.whitesmoke.obd.platform.fixed
-import si.whitesmoke.obd.platform.hex
-
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import si.whitesmoke.obd.obd.toyota.ToyotaEcu
 import si.whitesmoke.obd.obd.transport.ChannelTransport
-import kotlin.math.roundToInt
-import kotlin.math.roundToLong
-import kotlin.random.Random
+import si.whitesmoke.obd.platform.fixed
+import si.whitesmoke.obd.platform.hex
 
 /**
  * Navidezni adapter ELM327 za Demo način in preizkuse (FS-DEM-02). Obnaša se kot poceni klon v2.1:
@@ -151,7 +150,7 @@ class SimulatedElm327Transport(
         return multi(listOf(0x42, pid, 0) + d)
     }
 
-    private val TOYOTA_HEADERS = si.whitesmoke.obd.obd.toyota.ToyotaEcu.entries.map { it.tx }
+    private val TOYOTA_HEADERS = ToyotaEcu.entries.map { it.tx }
 
     /** Odgovori izbranega krmilnika (Toyota): Mode 22, napake, brisanje. */
     private fun answerEcu(h: String, cmd: String): List<String> {

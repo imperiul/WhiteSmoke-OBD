@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -52,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.data.FuelType
@@ -64,25 +64,23 @@ import si.whitesmoke.obd.obd.ev.HvChoice
 import si.whitesmoke.obd.obd.ev.HvChooser
 import si.whitesmoke.obd.obd.ev.HvFamily
 import si.whitesmoke.obd.obd.pid.PidKeys
-import si.whitesmoke.obd.ui.components.LocalVehicle
 import si.whitesmoke.obd.obd.toyota.HybridData
 import si.whitesmoke.obd.obd.toyota.HybridFlow
 import si.whitesmoke.obd.obd.toyota.HybridHealth
-import si.whitesmoke.obd.obd.toyota.HybridMode
 import si.whitesmoke.obd.ui.components.Button
 import si.whitesmoke.obd.ui.components.Fmt
 import si.whitesmoke.obd.ui.components.HybridCar
 import si.whitesmoke.obd.ui.components.HybridModeLine
 import si.whitesmoke.obd.ui.components.HybridPowerBar
 import si.whitesmoke.obd.ui.components.KeyValue
-import si.whitesmoke.obd.ui.components.flowColors
+import si.whitesmoke.obd.ui.components.LocalVehicle
 import si.whitesmoke.obd.ui.components.Notice
 import si.whitesmoke.obd.ui.components.NoticeKind
 import si.whitesmoke.obd.ui.components.OutlinedButton
 import si.whitesmoke.obd.ui.components.SectionCard
+import si.whitesmoke.obd.ui.components.flowColors
 import si.whitesmoke.obd.ui.theme.LocalStatus
 import si.whitesmoke.obd.ui.theme.Overline
-import kotlin.math.abs
 
 /** Ali se pokažejo napredni podatki Toyota (FS-TOY-02): nastavitev, proizvajalec iz VIN (Toyota/Lexus) ali demo. */
 @Composable

@@ -15,12 +15,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import si.whitesmoke.obd.i18n.stringResource
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.AppServices
+import si.whitesmoke.obd.i18n.R
+import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.measure.Records
 import si.whitesmoke.obd.ui.components.Fmt
 import si.whitesmoke.obd.ui.components.GroupHeader
@@ -67,7 +68,7 @@ fun RecordsSection(app: AppServices) {
 }
 
 @Composable
-private fun RecordRow(label: String, value: String, sub: String, star: androidx.compose.ui.graphics.Color) {
+private fun RecordRow(label: String, value: String, sub: String, star: Color) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.Star, null, tint = star)
         Column(Modifier.weight(1f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

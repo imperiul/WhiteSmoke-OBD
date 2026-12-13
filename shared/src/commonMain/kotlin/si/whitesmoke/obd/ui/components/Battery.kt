@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
@@ -24,19 +23,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import si.whitesmoke.obd.i18n.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.health.BatteryMonitor.Charging
 import si.whitesmoke.obd.health.BatteryMonitor.Crank
 import si.whitesmoke.obd.health.BatteryMonitor.Rest
+import si.whitesmoke.obd.i18n.R
+import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.obd.pid.PidCatalog
 import si.whitesmoke.obd.obd.pid.PidKeys
 import si.whitesmoke.obd.ui.theme.LocalStatus
+import si.whitesmoke.obd.ui.theme.Numerals
 
 /**
  * Akumulator in polnjenje (FS-AKU-01): trenutna napetost, ali alternator polni in s kakšno napetostjo, napetost v
@@ -56,7 +56,7 @@ fun BatteryCard(app: AppServices, compact: Boolean = false) {
     val v = s.volts
 
     Text(stringResource(R.string.bat_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-    Text(if (v != null) "${Fmt.num(v, 1)} V" else "– V", fontSize = if (compact) 32.sp else 44.sp, fontWeight = FontWeight.Bold)
+    Text(if (v != null) "${Fmt.num(v, 1)} V" else "– V", fontSize = if (compact) 32.sp else 44.sp, style = Numerals)
 
     // glavno stanje: polnjenje (motor teče) ali stanje akumulatorja (motor miruje)
     when {
@@ -95,7 +95,7 @@ fun BatteryCard(app: AppServices, compact: Boolean = false) {
 @Composable
 private fun Status(fg: Color, bg: Color, icon: ImageVector, text: String) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(bg).padding(10.dp),
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(bg).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(icon, null, tint = fg, modifier = Modifier.size(22.dp))

@@ -1,5 +1,9 @@
 package si.whitesmoke.obd.gps
 
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
@@ -14,9 +18,6 @@ import si.whitesmoke.obd.obd.ObdManager
 import si.whitesmoke.obd.obd.pid.PidKeys
 import si.whitesmoke.obd.platform.GpsFix
 import si.whitesmoke.obd.platform.LocationProvider
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * GPS telefona kot vir podatkov (FS-GPS-01, odločitev 6. 12. 2026): lokacija se posluša SAMO, ko je kakšen podatek
@@ -124,7 +125,7 @@ object GeoMath {
         (lon - lon0) * 111_320.0 * cos(lat0 * PI / 180) to (lat - lat0) * 111_320.0
 
     fun distanceM(lat0: Double, lon0: Double, lat: Double, lon: Double): Double =
-        offsetM(lat0, lon0, lat, lon).let { (x, y) -> kotlin.math.sqrt(x * x + y * y) }
+        offsetM(lat0, lon0, lat, lon).let { (x, y) -> sqrt(x * x + y * y) }
 
     /** ena od 8 strani neba (0 = sever, 2 = vzhod …) */
     fun octant(bearing: Double): Int = (((bearing % 360 + 360) % 360 + 22.5) / 45).toInt() % 8

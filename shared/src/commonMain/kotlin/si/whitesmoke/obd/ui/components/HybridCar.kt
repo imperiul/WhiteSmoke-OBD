@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,31 +51,31 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.obd.toyota.HybridData
 import si.whitesmoke.obd.obd.toyota.HybridMode
 import si.whitesmoke.obd.ui.theme.LocalStatus
-import si.whitesmoke.obd.ui.theme.TABULAR
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.sin
+import si.whitesmoke.obd.ui.theme.Numerals
 
-/** Barve pretoka energije: motor z notranjim izgorevanjem = signalno oranžna, elektrika = petrol, polnjenje = zelena. */
+/** Barve pretoka energije: motor z notranjim izgorevanjem = signalno oranžna, elektrika = modra, polnjenje = zelena. */
 internal data class FlowColors(val engine: Color, val electric: Color, val regen: Color, val idle: Color, val ink: Color, val muted: Color)
 
 @Composable
 internal fun flowColors(): FlowColors {
     val st = LocalStatus.current
     val cs = MaterialTheme.colorScheme
-    return FlowColors(st.accent, cs.primary, st.ok, cs.outlineVariant, cs.onSurface, cs.onSurfaceVariant)
+    return FlowColors(st.accent, st.info, st.ok, cs.outlineVariant, cs.onSurface, cs.onSurfaceVariant)
 }
 
 internal fun FlowColors.of(mode: HybridMode): Color = when (mode) {
@@ -227,7 +229,7 @@ fun HybridCar(d: HybridData, mode: HybridMode, engineRpm: Double?, kmh: Double?,
 
 /** Napis s središčem v [at]; če je predolg za [maxW], se pomanjša (8 jezikov). */
 private fun DrawScope.label(m: TextMeasurer, text: String, at: Offset, px: Float, color: Color, maxW: Float, weight: FontWeight = FontWeight.Medium) {
-    fun style(p: Float) = TextStyle(fontSize = (p / density / fontScale).sp, color = color, fontWeight = weight, fontFeatureSettings = TABULAR)
+    fun style(p: Float) = Numerals.copy(fontSize = (p / density / fontScale).sp, color = color, fontWeight = weight)
     var tl = m.measure(text, style(px), maxLines = 1, softWrap = false)
     if (tl.size.width > maxW) tl = m.measure(text, style(px * maxW / tl.size.width), maxLines = 1, softWrap = false)
     drawText(tl, topLeft = Offset(at.x - tl.size.width / 2f, at.y - tl.size.height / 2f))
@@ -479,9 +481,9 @@ internal fun HybridModeLine(mode: HybridMode, electric: Boolean = false) {
         Box(Modifier.size(10.dp).background(c.of(mode), CircleShape))
         Spacer(Modifier.width(8.dp))
         val style = MaterialTheme.typography.titleSmall
-        androidx.compose.foundation.text.BasicText(
+        BasicText(
             modeText(mode, electric), maxLines = 1, style = style.copy(color = c.ink),
-            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize),
+            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize),
         )
     }
 }
@@ -507,7 +509,7 @@ internal fun HybridPowerBar(powerKw: Double?, engineRpm: Double?, electric: Bool
             if (engineRpm != null && engineRpm > 400) Text(Fmt.num(engineRpm, 0) + " " + stringResource(R.string.unit_rpm),
                 style = MaterialTheme.typography.labelMedium, color = c.engine)
             Text(stringResource(R.string.hyb_bar_drive) + " →", style = MaterialTheme.typography.labelMedium, color = c.electric, modifier = Modifier.weight(1f),
-                textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                textAlign = TextAlign.End)
         }
     }
 }

@@ -1,5 +1,6 @@
 package si.whitesmoke.obd
 
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -7,7 +8,6 @@ import si.whitesmoke.obd.measure.BrakeRetry
 import si.whitesmoke.obd.measure.BrakeSpec
 import si.whitesmoke.obd.measure.BrakeTest
 import si.whitesmoke.obd.measure.BrakeTestState
-import kotlin.math.roundToInt
 
 /** FS-ZAV-04: ciljno zaviranje – barvna stanja in izmerjena pot (izmišljeni podatki). */
 class BrakeTestTest {
@@ -54,13 +54,42 @@ class BrakeTestTest {
         assertTrue(b.state is BrakeTestState.Ready)
     }
 
-    /** zaviranje se začne malo pod izbrano hitrostjo: šteje in se preračuna na 50 km/h */
-    @Test fun slightlyTooSlowIsNormalized() {
-        val st = drive(BrakeTest(BrakeSpec(50.0, 0.0), now = { 0L }), 47.0, 8.0)
-        val e = (st as BrakeTestState.Finished).event
-        assertTrue(e.normalized)
-        assertEquals(12.1, e.distanceM, 1.5)
-        assertEquals(47.0, e.startKmh, 0.01)
+    /** pod začetno hitrostjo nikoli »zavirajte zdaj« in nikoli meritev (lastnik, 13. 12. 2026: pri 45–47 km/h je že pisalo) */
+    @Test fun belowStartSpeedNeverReady() {
+        val b = BrakeTest(BrakeSpec(50.0, 0.0), now = { 0L })
+        var t = 0.0
+        for (v in listOf(0, 20, 40, 45, 47, 49, 49, 49, 43, 37, 31, 25, 19, 13, 7, 1, 0)) {
+            val st = b.feed(t, v.toDouble()); t += 200
+            assertTrue("pri $v: $st", st is BrakeTestState.Approach)
+        }
+        assertEquals(BrakeRetry.TOO_SLOW, (b.state as BrakeTestState.Approach).retry)
+    }
+
+    @Test fun readyExactlyAtStartSpeedAndGoneBelow() {
+        val b = BrakeTest(BrakeSpec(50.0, 0.0), now = { 0L })
+        assertTrue(b.feed(0.0, 49.0) is BrakeTestState.Approach)
+        assertTrue(b.feed(200.0, 50.0) is BrakeTestState.Ready)
+        assertTrue(b.feed(400.0, 65.0) is BrakeTestState.Ready)
+        assertTrue(b.feed(2400.0, 49.0) is BrakeTestState.Approach)
+    }
+
+    /** zaviranje s 65 km/h: do 50 km/h se še ne šteje, nato od točno 50 do 0 */
+    @Test fun brakingFromHigherSpeedCountsFromStartSpeed() {
+        for (hz in listOf(2.0, 5.0, 10.0, 20.0)) for (a in listOf(4.0, 8.0)) {
+            val b = BrakeTest(BrakeSpec(50.0, 0.0), now = { 0L })
+            var t = 0.0; var st = b.state; var early = false
+            while (st !is BrakeTestState.Finished && t < 30) {
+                val v = maxOf(0.0, 65 - maxOf(0.0, t - 3) * a * 3.6).roundToInt()
+                st = b.feed(t * 1000, v.toDouble()); t += 1 / hz
+                if (st is BrakeTestState.Ready && st.braking) early = true
+                if (v >= 50) assertTrue("$hz Hz pri $v: $st", st is BrakeTestState.Ready)
+                if (st is BrakeTestState.Running) assertTrue(st.kmh < 50)
+            }
+            val e = (st as BrakeTestState.Finished).event
+            assertEquals(50.0, e.startKmh, 0.01)
+            assertEquals("$hz Hz, $a m/s²", (50 / 3.6) * (50 / 3.6) / (2 * a), e.distanceM, if (hz < 5) 2.5 else 1.0)
+            if (hz >= 5) assertTrue("plošča pove, da že zavira", early)
+        }
     }
 
     /** popuščena zavora: brez napake, plošča čaka na nov poskus, ki nato uspe */

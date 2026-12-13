@@ -1,8 +1,5 @@
 package si.whitesmoke.obd.measure
 
-import si.whitesmoke.obd.platform.Lock
-import si.whitesmoke.obd.platform.withLock
-
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,12 +11,15 @@ import si.whitesmoke.obd.data.AppStore
 import si.whitesmoke.obd.obd.ConnectionState
 import si.whitesmoke.obd.obd.ObdManager
 import si.whitesmoke.obd.obd.pid.PidKeys
+import si.whitesmoke.obd.platform.Lock
+import si.whitesmoke.obd.platform.withLock
 
 /**
  * Poveže merilnike z živim tokom hitrosti (FS-MER-05, FS-ZAV-03). Med meritvijo se hitrost bere prednostno.
  */
 class MeasurementController(private val obd: ObdManager, private val repo: AppStore) {
     private val lock = Lock()
+    private val filter = SpeedFilter()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var timer: AccelerationTimer? = null
@@ -45,13 +45,11 @@ class MeasurementController(private val obd: ObdManager, private val repo: AppSt
     private val _brakeWatching = MutableStateFlow(false)
     val brakeWatching: StateFlow<Boolean> = _brakeWatching.asStateFlow()
 
-    private val _lastBrake = MutableStateFlow<BrakeEvent?>(null)
-    val lastBrake: StateFlow<BrakeEvent?> = _lastBrake.asStateFlow()
-
     init {
         scope.launch {
             obd.speedSamples.collect { s ->
                 lock.withLock {
+                    if (!filter.accept(s.timeMs, s.kmh)) return@withLock
                     timer?.let { t ->
                         val st = t.feed(s.timeMs, s.kmh)
                         _timerState.value = st
@@ -66,10 +64,10 @@ class MeasurementController(private val obd: ObdManager, private val repo: AppSt
                     brakeTest?.let { b ->
                         val st = b.feed(s.timeMs, s.kmh)
                         _brakeTestState.value = st
-                        if (st is BrakeTestState.Finished) { repo.addBrake(st.event); _lastBrake.value = st.event; stopBrakeTest(keepState = true) }
+                        if (st is BrakeTestState.Finished) { repo.addBrake(st.event); stopBrakeTest(keepState = true) }
                     }
                     // med ciljnim zaviranjem samodejno zaznavanje ne zapiše istega dogodka še enkrat
-                    if (brakeTest == null) brakeMonitor?.feed(s.timeMs, s.kmh)?.let { e -> repo.addBrake(e); _lastBrake.value = e }
+                    if (brakeTest == null) brakeMonitor?.feed(s.timeMs, s.kmh)?.let(repo::addBrake)
                 }
             }
         }

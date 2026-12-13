@@ -1,7 +1,5 @@
 package si.whitesmoke.obd.health
 
-import si.whitesmoke.obd.platform.nanoTime
-
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,6 +15,7 @@ import si.whitesmoke.obd.obd.DtcKind
 import si.whitesmoke.obd.obd.DtcResult
 import si.whitesmoke.obd.obd.ObdManager
 import si.whitesmoke.obd.obd.monitor.MonitorResult
+import si.whitesmoke.obd.platform.nanoTime
 
 /**
  * Spremljanje zdravja vozila (FS-HLT-01 … -06): vsaki 2 s požene [HealthAnalyzer] nad zadnjimi vrednostmi,
@@ -30,9 +29,6 @@ class HealthMonitor(private val obd: ObdManager, private val settings: AppStore)
 
     private val _insights = MutableStateFlow<List<Insight>>(emptyList())
     val insights: StateFlow<List<Insight>> = _insights.asStateFlow()
-
-    /** število opozoril (WARN + DANGER) za značko na prvi strani */
-    val warningCount: Int get() = _insights.value.count { it.severity >= Severity.WARN }
 
     init {
         // branje v ozadju: samo ob povezavi in če je vklopljeno

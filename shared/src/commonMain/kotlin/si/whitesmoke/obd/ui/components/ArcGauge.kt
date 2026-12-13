@@ -23,20 +23,18 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import si.whitesmoke.obd.obd.Sample
-import si.whitesmoke.obd.platform.nanoTime
-import si.whitesmoke.obd.ui.theme.LocalStatus
-import si.whitesmoke.obd.ui.theme.TABULAR
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import si.whitesmoke.obd.obd.Sample
+import si.whitesmoke.obd.platform.nanoTime
+import si.whitesmoke.obd.ui.theme.LocalStatus
+import si.whitesmoke.obd.ui.theme.Numerals
 
 /**
  * Merilnik videza »Kokpit« (FS-DSH-15): lok 240° z veliko številko. [limit] = modri zunanji lok do priporočene meje
@@ -87,7 +85,7 @@ fun ArcGauge(
                 while (v <= max + 1e-6) {
                     val r = d / 2 - stroke
                     drawLine(cs.onSurfaceVariant, at(frac(v), r), at(frac(v), r - stroke * 0.45f), 2.dp.toPx(), StrokeCap.Round)
-                    val t = measurer.measure(Fmt.num(v / tickDiv, 0), TextStyle(fontSize = 13.sp, color = cs.onSurfaceVariant, fontWeight = FontWeight.Medium))
+                    val t = measurer.measure(Fmt.num(v / tickDiv, 0), Numerals.copy(fontSize = 14.sp, color = cs.onSurfaceVariant))
                     val p = at(frac(v), r - stroke * 1.3f)
                     drawText(t, topLeft = Offset(p.x - t.size.width / 2f, p.y - t.size.height / 2f))
                     val half = v + tickStep / 2
@@ -97,8 +95,7 @@ fun ArcGauge(
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text, fontSize = if (big) 58.sp else 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, letterSpacing = (-0.5).sp, color = cs.onSurface,
-                style = TextStyle(fontFeatureSettings = TABULAR))
+            Text(text, fontSize = if (big) 64.sp else 30.sp, maxLines = 1, color = cs.onSurface, style = Numerals)
             Text(unit, style = if (big) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, maxLines = 1)
         }
     }

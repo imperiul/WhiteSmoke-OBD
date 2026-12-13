@@ -31,7 +31,7 @@ class AppServices(val platform: AppPlatform, val ui: PlatformUi) {
     val battery: BatteryWatch
     val trip: TripWatch
     val recorder: Recorder
-    val updates = Updater(platform.prefs, platform.versionName, platform.isDebug, platform.updates)
+    val updates = Updater(platform.prefs, platform.versionName, platform.updates)
 
     init {
         Lang.current = settings.settings.value.language

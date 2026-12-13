@@ -1,0 +1,245 @@
+package si.whitesmoke.obd.obd
+
+import kotlin.concurrent.Volatile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import si.whitesmoke.obd.i18n.tr
+import si.whitesmoke.obd.obd.elm.Elm327Session
+import si.whitesmoke.obd.obd.elm.ElmResponseParser
+import si.whitesmoke.obd.obd.elm.ElmStatus
+import si.whitesmoke.obd.obd.ev.CurrentSign
+import si.whitesmoke.obd.obd.ev.HvChoice
+import si.whitesmoke.obd.obd.ev.HvCommand
+import si.whitesmoke.obd.obd.ev.HvDecoder
+import si.whitesmoke.obd.obd.ev.HvVariant
+import si.whitesmoke.obd.obd.toyota.BatteryResistance
+import si.whitesmoke.obd.obd.toyota.HybridData
+import si.whitesmoke.obd.obd.toyota.ToyotaEcu
+import si.whitesmoke.obd.obd.toyota.ToyotaHybridCatalog
+import si.whitesmoke.obd.obd.toyota.ToyotaHybridDecoder
+import si.whitesmoke.obd.obd.vin.VinInfo
+import si.whitesmoke.obd.platform.concurrentMap
+import si.whitesmoke.obd.platform.hex
+import si.whitesmoke.obd.platform.nanoTime
+
+/**
+ * Napredni podatki pogonske baterije in hibridnega sklopa: Toyota / Lexus (FS-TOY) ter električna in hibridna vozila
+ * drugih znamk (FS-EV). Samo branje iz zaprtih katalogov; [supported] = standardni PID-i, ki jih vozilo pozna.
+ */
+internal class HybridReader(private val supported: () -> Set<Int>) {
+
+    private val _data = MutableStateFlow<HybridData?>(null)
+    /** zadnji podatki hibridnega sistema (null = še nič prebrano) */
+    val data: StateFlow<HybridData?> = _data.asStateFlow()
+
+    private val owners = concurrentMap<String, Boolean>()
+    private var lastMs = 0.0
+    private var lastSlowMs = 0.0
+    private val resistance = BatteryResistance()
+    /** zaporedni neuspehi po identifikatorju (Toyota) */
+    private val misses = concurrentMap<Int, Int>()
+
+    /** Zaslon sporoči, da prikazuje podatke (bere se samo prikazano – FS-ELM-05). */
+    fun setDemand(owner: String, on: Boolean) { if (on) owners[owner] = true else owners.remove(owner) }
+
+    /** Ali kdo podatke prikazuje in jih to vozilo lahko da. */
+    fun wanted(bus: EcuBus): Boolean = owners.isNotEmpty() && canRead(bus)
+
+    /** Ali se napredni podatki pri tem vozilu sploh lahko berejo (druge znamke: vsak CAN, Toyota: 11-bitni). */
+    fun canRead(bus: EcuBus): Boolean = if (hvChoice?.toyota != false) bus.canAddressEcus else bus.info.isCan
+
+    // ---------------------------------------------------------------- druge znamke: električna in hibridna (FS-EV)
+
+    @Volatile private var hvChoice: HvChoice? = null
+    @Volatile private var hvActive: HvVariant? = null
+    private val hvMisses = concurrentMap<String, Int>()
+    private val hvSign = CurrentSign()
+    private var hvNextProbeMs = 0.0
+
+    /** Katera znamka in pogon se berejo (izbere vmesnik po profilu vozila, HvChooser). */
+    fun setChoice(c: HvChoice?) {
+        if (c == hvChoice) return
+        hvChoice = c
+        reset()
+    }
+
+    fun reset() {
+        _data.value = null
+        misses.clear(); resistance.clear(); hvMisses.clear(); hvSign.clear()
+        hvActive = null; hvNextProbeMs = 0.0; lastSlowMs = 0.0
+    }
+
+    /** Prebere [commands] (združene po krmilnikih) in vpiše vrednosti v [start]. */
+    private suspend fun readHv(
+        bus: EcuBus, v: HvVariant, commands: List<HvCommand>, start: HybridData,
+    ): HybridData {
+        var d = start
+        for ((ecu, list) in commands.groupBy { it.ecu }) {
+            val todo = list.filter { (hvMisses[v.id + it.cmd + ecu?.header] ?: 0) < ObdManager.NO_DATA_LIMIT && (ecu != null || it.cmd.drop(2).toInt(16) in supported()) }
+            if (todo.isEmpty()) continue
+            bus.withHvEcu(ecu) { s ->
+                for (c in todo) {
+                    val key = v.id + c.cmd + ecu?.header
+                    val r = s.execute(c.cmd, if (c.cells != null) 2_000 else 1_200)
+                    val p = HvDecoder.payload(r.lines, c.cmd)
+                    if (p != null) {
+                        d = HvDecoder.apply(d, v, c, p)
+                        hvMisses.remove(key)
+                        continue
+                    }
+                    val nrc = ToyotaHybridDecoder.negative(ElmResponseParser.frameBytes(r.lines), c.cmd.take(2).toInt(16))
+                    val known = nrc == 0x11 || nrc == 0x12 || nrc == 0x31
+                    hvMisses[key] = if (known) ObdManager.NO_DATA_LIMIT else (hvMisses[key] ?: 0) + 1
+                }
+            }
+        }
+        return d
+    }
+
+    /** Po vrsti preizkusi znane zapise izbrane znamke; obvelja prvi, ki vrne smiselno napetost ali napolnjenost. */
+    private suspend fun probeHv(bus: EcuBus, choice: HvChoice) {
+        for (v in choice.variants) {
+            if (hvChoice != choice) return
+            // dve osnovni poizvedbi zadoščata za prepoznavo
+            val d = readHv(bus, v, v.fast.take(2), HybridData())
+            if (HvDecoder.confirms(d)) {
+                hvMisses.clear()
+                hvActive = v
+                _data.value = d.copy(variant = v.id, responding = true)
+                bus.log(tr("Baterija: odgovoril je zapis ${v.id}", "Battery: format ${v.id} answered"))
+                return
+            }
+        }
+        hvMisses.clear()
+        hvNextProbeMs = nanoTime() / 1e6 + PROBE_RETRY_MS
+        bus.log(tr("Baterija: znani zapisi (${choice.variants.joinToString { it.id }}) ne vrnejo podatkov", "Battery: known formats (${choice.variants.joinToString { it.id }}) return no data"))
+        _data.value = HybridData(noResponse = true)
+    }
+
+    private suspend fun pollHv(bus: EcuBus, choice: HvChoice) {
+        val now = nanoTime() / 1e6
+        if (now - lastMs < INTERVAL_MS) return
+        lastMs = now
+        val v = hvActive ?: run { if (now >= hvNextProbeMs) probeHv(bus, choice); return }
+        val slow = now - lastSlowMs >= SLOW_MS
+        if (slow) lastSlowMs = now
+        val before = (_data.value ?: HybridData()).let { if (hvSign.inverted && it.hvCurrent != null) it.copy(hvCurrent = -it.hvCurrent) else it }
+        var d = readHv(bus, v, if (slow) v.commands else v.fast, before)
+        val u = d.hvVoltage; val a = d.hvCurrent
+        if (u != null && a != null) {
+            val was = hvSign.inverted
+            hvSign.add(u, a)
+            if (was != hvSign.inverted) { resistance.clear(); bus.log(tr("Baterija: predznak toka popravljen po napetosti", "Battery: current sign corrected from the voltage")) }
+            if (hvSign.inverted) d = d.copy(hvCurrent = -a)
+            resistance.add(u, d.hvCurrent ?: a)
+        }
+        // vsi osnovni ukazi so utihnili (kontakt izključen, drugo vozilo) – ponovno prepoznavanje
+        if (v.fast.all { (hvMisses[v.id + it.cmd + it.ecu?.header] ?: 0) >= ObdManager.NO_DATA_LIMIT }) {
+            hvActive = null; hvMisses.clear(); hvNextProbeMs = now + PROBE_RETRY_MS
+            _data.value = HybridData(noResponse = true)
+            return
+        }
+        if (hvChoice == choice) _data.value = d.copy(variant = v.id, responding = true, resistanceMilliOhm = resistance.milliOhm)
+    }
+
+    /** Zajem za razvijalca pri drugih znamkah (FS-EV-06): surovi odgovori vseh znanih zapisov izbrane znamke. */
+    suspend fun captureHv(bus: EcuBus, vehicle: VinInfo?, onProgress: (Int, Int) -> Unit): String {
+        val choice = hvChoice ?: return ""
+        val sb = StringBuilder()
+        sb.appendLine("WhiteSmoke OBD – ${choice.family.name} ${if (choice.electric) "EV" else "hybrid"} capture")
+        sb.appendLine("adapter: ${bus.info.version} · protocol: ${bus.info.protocolCode} ${bus.info.protocolName} · active: ${hvActive?.id}")
+        vehicle?.let { sb.appendLine("vehicle: ${it.make ?: "?"} ${it.modelYear ?: ""}") }
+        val total = choice.variants.sumOf { it.commands.size }
+        var done = 0
+        for (v in choice.variants) {
+            sb.appendLine("== ${v.id}")
+            for ((ecu, list) in v.commands.groupBy { it.ecu }) {
+                val ok = bus.withHvEcu(ecu) { s ->
+                    for (c in list) {
+                        val r = s.execute(c.cmd, 2_000)
+                        sb.appendLine("${ecu?.header ?: "OBD"} ${c.cmd}: " + if (r.status == ElmStatus.OK) r.lines.joinToString(" | ") else r.status.name)
+                        onProgress(++done, total)
+                    }
+                }
+                if (ok == null) { sb.appendLine("${ecu?.header}: not confirmed by the adapter"); done += list.size }
+            }
+        }
+        return sb.toString()
+    }
+
+    suspend fun poll(bus: EcuBus) {
+        hvChoice?.let { if (!it.toyota) { pollHv(bus, it); return } }
+        val now = nanoTime() / 1e6
+        if (now - lastMs < INTERVAL_MS) return
+        lastMs = now
+        val slow = now - lastSlowMs >= SLOW_MS
+        if (slow) lastSlowMs = now
+        var d = _data.value ?: HybridData()
+        val unsupported = d.unsupported.toMutableSet()
+        var responding = d.responding
+        suspend fun read(s: Elm327Session, did: Int, timeoutMs: Long) {
+            if (did in unsupported) return
+            val r = s.execute(ToyotaHybridCatalog.command(did), timeoutMs)
+            val bytes = ElmResponseParser.frameBytes(r.lines)
+            val p = ToyotaHybridDecoder.payload(bytes, did)
+            if (p != null) {
+                d = ToyotaHybridDecoder.apply(d, did, p)
+                responding = true
+                misses.remove(did)
+                return
+            }
+            val nrc = ToyotaHybridDecoder.negative(bytes, 0x22)
+            val n = (misses[did] ?: 0) + 1
+            misses[did] = n
+            // 11/12/31 = krmilnik identifikatorja ne pozna; po več zaporednih neuspehih se ne bere več
+            if (nrc == 0x11 || nrc == 0x12 || nrc == 0x31 || n >= ObdManager.NO_DATA_LIMIT) {
+                unsupported += did
+                bus.log(tr("Toyota ${did.hex(4)}: ni podatka – ne berem več", "Toyota ${did.hex(4)}: no data – no longer read"))
+            }
+        }
+        bus.withEcu(ToyotaEcu.HYBRID) { s ->
+            ToyotaHybridCatalog.fastHybrid.forEach { read(s, it, 1_000) }
+            if (slow) ToyotaHybridCatalog.slowHybrid.forEach { read(s, it, 1_000) }
+        }
+        if (slow) bus.withEcu(ToyotaEcu.BATTERY) { s -> ToyotaHybridCatalog.slowBattery.forEach { read(s, it, 2_000) } }
+        val u = d.hvVoltage; val a = d.hvCurrent
+        if (u != null && a != null) resistance.add(u, a)
+        _data.value = d.copy(unsupported = unsupported, responding = responding, resistanceMilliOhm = resistance.milliOhm)
+    }
+
+    /**
+     * Zajem za razvijalca (FS-TOY-04): vsi dovoljeni identifikatorji obeh krmilnikov in napake, kot jih vrne vozilo –
+     * besedilo za kopiranje. VIN ni vključen (le proizvajalec in letnik).
+     */
+    suspend fun captureToyota(bus: EcuBus, vehicle: VinInfo?, codes: Map<ToyotaEcu, EcuDtc>, onProgress: (Int, Int) -> Unit): String {
+        val sb = StringBuilder()
+        sb.appendLine("WhiteSmoke OBD – Toyota capture")
+        sb.appendLine("adapter: ${bus.info.version} · protocol: ${bus.info.protocolCode} ${bus.info.protocolName}")
+        vehicle?.let { sb.appendLine("vehicle: ${it.make ?: "?"} ${it.modelYear ?: ""}") }
+        val total = ToyotaHybridCatalog.allowed.values.sumOf { it.size }
+        var done = 0
+        for ((ecu, dids) in ToyotaHybridCatalog.allowed) {
+            sb.appendLine("== ${ecu.tx} → ${ecu.rx}")
+            val ok = bus.withEcu(ecu) { s ->
+                for (did in dids.sorted()) {
+                    val r = s.execute(ToyotaHybridCatalog.command(did), 1_500)
+                    if (r.status == ElmStatus.OK) sb.appendLine("22${did.hex(4)}: " + r.lines.joinToString(" | "))
+                    else sb.appendLine("22${did.hex(4)}: ${r.status}")
+                    onProgress(++done, total)
+                }
+            }
+            if (ok == null) { sb.appendLine("ATSH ${ecu.tx}: not confirmed by the adapter"); done += dids.size }
+        }
+        codes.forEach { (ecu, r) -> sb.appendLine("DTC ${ecu.tx}: $r") }
+        return sb.toString()
+    }
+
+    private companion object {
+        /** hitri podatki največ vsakih 700 ms, počasni (temperature, celice) vsakih 5 s */
+        const val INTERVAL_MS = 700.0
+        const val SLOW_MS = 5_000.0
+        /** kdaj se po neuspešnem prepoznavanju baterije poskusi znova */
+        const val PROBE_RETRY_MS = 30_000.0
+    }
+}

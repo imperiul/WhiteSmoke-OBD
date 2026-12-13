@@ -1,5 +1,8 @@
 package si.whitesmoke.obd.json
 
+import kotlin.math.abs
+import kotlin.math.floor
+
 /**
  * Majhna izvedba JSON z enakim vmesnikom kot org.json (ki ga ima le Android), da hramba in razčlenjevanje
  * odgovorov spletnih virov delujeta tudi na iPhonu. Zapis je standardni JSON – podatki, ki jih je shranila
@@ -26,7 +29,6 @@ class JSONObject() {
     }
 
     fun has(key: String) = map.containsKey(key)
-    fun isNull(key: String) = map[key].let { it == null || it == JSONNull }
     fun keys(): Iterator<String> = map.keys.iterator()
     fun length() = map.size
     fun remove(key: String): Any? = map.remove(key)
@@ -102,7 +104,7 @@ private fun toBool(v: Any): Boolean? = when (v) {
 /** Število kot pri org.json: cela števila brez ".0". */
 private fun numberText(d: Double): String {
     if (d.isNaN() || d.isInfinite()) throw JSONException("JSON does not allow non-finite numbers.")
-    if (d == kotlin.math.floor(d) && kotlin.math.abs(d) < 1e15) return d.toLong().toString()
+    if (d == floor(d) && abs(d) < 1e15) return d.toLong().toString()
     return d.toString()
 }
 
@@ -148,10 +150,19 @@ private fun quote(s: String, sb: StringBuilder) {
     sb.append('"')
 }
 
+private const val MAX_DEPTH = 64
+
 private class Parser(val s: String) {
     var i = 0
+    private var depth = 0
 
     fun parseValue(): Any {
+        // zunanji podatek z nesmiselno globokim gnezdenjem bi sicer porabil ves sklad in ustavil aplikacijo
+        if (++depth > MAX_DEPTH) throw JSONException("JSON is nested too deeply")
+        return value().also { depth-- }
+    }
+
+    private fun value(): Any {
         ws()
         if (i >= s.length) throw JSONException("Unexpected end of JSON")
         return when (val c = s[i]) {

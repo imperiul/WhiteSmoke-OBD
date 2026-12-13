@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,19 +18,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
-import si.whitesmoke.obd.ui.components.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import si.whitesmoke.obd.ui.components.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,24 +41,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import si.whitesmoke.obd.i18n.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
-import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.i18n.AppLanguage
 import si.whitesmoke.obd.i18n.Lang
+import si.whitesmoke.obd.i18n.R
+import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.obd.ConnectionState
 import si.whitesmoke.obd.obd.DtcKind
 import si.whitesmoke.obd.obd.DtcResult
 import si.whitesmoke.obd.obd.dtc.DtcInfo
 import si.whitesmoke.obd.obd.dtc.DtcLibrary
 import si.whitesmoke.obd.obd.dtc.DtcSeverity
+import si.whitesmoke.obd.ui.LocalPlatform
+import si.whitesmoke.obd.ui.components.Button
+import si.whitesmoke.obd.ui.components.Fmt
+import si.whitesmoke.obd.ui.components.KeyValue
 import si.whitesmoke.obd.ui.components.Notice
 import si.whitesmoke.obd.ui.components.NoticeKind
+import si.whitesmoke.obd.ui.components.OutlinedButton
 import si.whitesmoke.obd.ui.components.SectionCard
 import si.whitesmoke.obd.ui.theme.LocalStatus
 
@@ -130,7 +135,7 @@ private fun FreezeFrameCard(app: AppServices) {
             if (f.isEmpty) Text(stringResource(R.string.freeze_none), style = MaterialTheme.typography.bodyMedium)
             else {
                 f.code?.let { Text(stringResource(R.string.freeze_code, it), fontWeight = FontWeight.Bold) }
-                f.values.forEach { (d, v) -> si.whitesmoke.obd.ui.components.KeyValue(d.name.get(), "${si.whitesmoke.obd.ui.components.Fmt.value(d, v)} ${d.unit}") }
+                f.values.forEach { (d, v) -> KeyValue(d.name.get(), "${Fmt.value(d, v)} ${d.unit}") }
             }
         }
     }
@@ -139,11 +144,11 @@ private fun FreezeFrameCard(app: AppServices) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DtcCard(info: DtcInfo, kinds: List<DtcKind>, make: String?) {
-    val ctx = si.whitesmoke.obd.ui.LocalPlatform.current
+    val ctx = LocalPlatform.current
     var open by rememberSaveable(info.code) { mutableStateOf(true) }
     Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -192,7 +197,6 @@ private fun SeverityChip(sev: DtcSeverity) {
         Text(sev.label.get(), color = fg, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }
-
 
 @Composable
 private fun kindLabel(kind: DtcKind): String = stringResource(

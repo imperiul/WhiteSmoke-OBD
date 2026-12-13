@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,30 +31,31 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import si.whitesmoke.obd.i18n.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import si.whitesmoke.obd.i18n.R
-import si.whitesmoke.obd.i18n.AppLanguage
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import si.whitesmoke.obd.data.FuelType
+import si.whitesmoke.obd.data.Vehicle
 import si.whitesmoke.obd.i18n.Lang
+import si.whitesmoke.obd.i18n.R
+import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.obd.LiveValue
-import si.whitesmoke.obd.obd.Sample
 import si.whitesmoke.obd.obd.pid.PidDef
+import si.whitesmoke.obd.obd.pid.PidKeys
 import si.whitesmoke.obd.obd.pid.RangeStatus
 import si.whitesmoke.obd.obd.pid.TypicalRanges
 import si.whitesmoke.obd.obd.pid.Zone
-import si.whitesmoke.obd.data.Vehicle
-import androidx.compose.runtime.staticCompositionLocalOf
 import si.whitesmoke.obd.ui.theme.LocalStatus
-import kotlin.math.max
-import kotlin.math.min
+import si.whitesmoke.obd.ui.theme.Numerals
 
 /** Številke v lokalnem zapisu (GR-UX-10): 1.234,5 v slovenščini. */
 object Fmt {
@@ -72,7 +74,7 @@ fun ZoneChip(zone: Zone?) {
         else -> Icons.Filled.Warning
     }
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 8.dp, vertical = 3.dp),
+        Modifier.clip(MaterialTheme.shapes.extraSmall).background(bg).padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = fg, modifier = Modifier.size(14.dp))
@@ -86,8 +88,7 @@ fun BigValue(def: PidDef, live: LiveValue?, size: Int = 44) {
     Row(verticalAlignment = Alignment.Bottom) {
         Text(
             Fmt.value(def, live?.value),
-            fontSize = size.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.03 * size).sp,
-            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = si.whitesmoke.obd.ui.theme.TABULAR),
+            fontSize = size.sp, style = Numerals,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.semantics { contentDescription = "${def.name.get()} ${Fmt.value(def, live?.value)} ${def.unit}" },
         )
@@ -115,7 +116,7 @@ fun StaleNote(live: LiveValue?) {
         Icon(Icons.Filled.Warning, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
         Text(
             stringResource(R.string.value_stale, ageS), Modifier.padding(start = 4.dp),
-            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
         )
     }
 }
@@ -138,7 +139,7 @@ val LocalVehicle = staticCompositionLocalOf<Vehicle?> { null }
  * Običajne meje za orientacijo (FS-PID-06, prilagojene vozilu – FS-VOZ-04), npr. »Običajno: 85–105 °C«, in ob živi
  * vrednosti oznaka stanja (FS-PID-07): v mejah / pod mejo / nad mejo – barva + ikona + besedilo.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TypicalRow(def: PidDef, value: Double? = null) {
     val v = LocalVehicle.current
@@ -160,7 +161,7 @@ fun TypicalRow(def: PidDef, value: Double? = null) {
         if (value != null) {
             val st = TypicalRanges.status(value, r)
             // hladen motor takoj po zagonu ni napaka: modra oznaka »se ogreva« namesto opozorila »pod mejo«
-            val warming = st == RangeStatus.BELOW && (def.key == 0x5C || def.key == si.whitesmoke.obd.obd.pid.PidKeys.COOLANT)
+            val warming = st == RangeStatus.BELOW && (def.key == 0x5C || def.key == PidKeys.COOLANT)
             RangeChip(st, if (warming) stringResource(R.string.state_warming) else null)
         }
     }
@@ -176,7 +177,7 @@ fun RangeChip(status: RangeStatus, calm: String? = null) {
         RangeStatus.ABOVE -> R.string.range_above
     })
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 8.dp, vertical = 3.dp),
+        Modifier.clip(MaterialTheme.shapes.extraSmall).background(bg).padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(if (calm != null) AppIcons.Snowflake else if (status == RangeStatus.IN) Icons.Filled.CheckCircle else Icons.Filled.Warning, null, tint = fg, modifier = Modifier.size(14.dp))
@@ -205,13 +206,13 @@ fun Gauge(def: PidDef, live: LiveValue?, modifier: Modifier = Modifier, scale: F
             drawArc(track, 150f, 240f, false, topLeft, arcSize, style = Stroke(stroke * 0.5f))
             for (i in 0..40) {
                 val major = i % 5 == 0
-                val a = ((150 + 240.0 * i / 40) * kotlin.math.PI / 180.0)
+                val a = ((150 + 240.0 * i / 40) * PI / 180.0)
                 val r1 = d / 2 - stroke * 0.55f
                 val r2 = r1 - (if (major) stroke * 0.85f else stroke * 0.4f)
                 drawLine(
                     tick.copy(alpha = if (major) 0.9f else 0.45f),
-                    Offset(c.x + (r1 * kotlin.math.cos(a)).toFloat(), c.y + (r1 * kotlin.math.sin(a)).toFloat()),
-                    Offset(c.x + (r2 * kotlin.math.cos(a)).toFloat(), c.y + (r2 * kotlin.math.sin(a)).toFloat()),
+                    Offset(c.x + (r1 * cos(a)).toFloat(), c.y + (r1 * sin(a)).toFloat()),
+                    Offset(c.x + (r2 * cos(a)).toFloat(), c.y + (r2 * sin(a)).toFloat()),
                     if (major) 2.dp.toPx() * scale else 1.dp.toPx() * scale,
                 )
             }
@@ -223,7 +224,7 @@ fun Gauge(def: PidDef, live: LiveValue?, modifier: Modifier = Modifier, scale: F
                     val s = ((from - def.min) / (def.max - def.min) * 240).toFloat()
                     val e = ((to - def.min) / (def.max - def.min) * 240).toFloat()
                     // barvna območja kot tanek obroč zunaj lestvice (normalno območje ostane nevtralno – poudarjeni so robovi)
-                    if (z.zone != si.whitesmoke.obd.obd.pid.Zone.NORMAL) {
+                    if (z.zone != Zone.NORMAL) {
                         val o = stroke * 0.45f
                         drawArc(status.of(z.zone).first.copy(alpha = 0.8f), 150f + s, e - s, false,
                             Offset(topLeft.x - o, topLeft.y - o), Size(d + 2 * o, d + 2 * o), style = Stroke(stroke * 0.22f))
@@ -234,13 +235,13 @@ fun Gauge(def: PidDef, live: LiveValue?, modifier: Modifier = Modifier, scale: F
             live?.let {
                 val frac = ((it.value - def.min) / (def.max - def.min)).coerceIn(0.0, 1.0).toFloat()
                 drawArc(primary, 150f, 240f * frac, false, topLeft, arcSize, style = Stroke(stroke * 0.5f))
-                val ang = ((150 + 240 * frac).toDouble() * kotlin.math.PI / 180.0)
+                val ang = ((150 + 240 * frac).toDouble() * PI / 180.0)
                 val r = d / 2 - stroke * 0.3f
                 val back = stroke * 0.9f
                 drawLine(
                     needle,
-                    Offset(c.x - (back * kotlin.math.cos(ang)).toFloat(), c.y - (back * kotlin.math.sin(ang)).toFloat()),
-                    Offset(c.x + (r * kotlin.math.cos(ang)).toFloat(), c.y + (r * kotlin.math.sin(ang)).toFloat()),
+                    Offset(c.x - (back * cos(ang)).toFloat(), c.y - (back * sin(ang)).toFloat()),
+                    Offset(c.x + (r * cos(ang)).toFloat(), c.y + (r * sin(ang)).toFloat()),
                     3.dp.toPx() * scale, StrokeCap.Round,
                 )
                 drawCircle(hub, 7.dp.toPx() * scale, c)
@@ -249,8 +250,7 @@ fun Gauge(def: PidDef, live: LiveValue?, modifier: Modifier = Modifier, scale: F
         }
         if (showNumber) {
             Column(Modifier.padding(top = (96 * scale).dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(Fmt.value(def, live?.value), fontSize = (30 * scale).sp, fontWeight = FontWeight.SemiBold,
-                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = si.whitesmoke.obd.ui.theme.TABULAR), letterSpacing = (-0.5).sp)
+                Text(Fmt.value(def, live?.value), fontSize = (30 * scale).sp, style = Numerals)
                 Text(def.unit, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
@@ -311,6 +311,6 @@ fun StackedBar(parts: List<Pair<Double, Color>>, modifier: Modifier = Modifier) 
 fun EstimatedRangesNotice() {
     val spec = LocalVehicle.current?.spec
     // električno vozilo nima motorja, katerega podatki bi manjkali
-    if (spec?.hasEngineData == true || spec?.fuel == si.whitesmoke.obd.data.FuelType.ELECTRIC) return
+    if (spec?.hasEngineData == true || spec?.fuel == FuelType.ELECTRIC) return
     Notice(stringResource(R.string.est_notice), NoticeKind.INFO, stringResource(R.string.est_notice_title))
 }

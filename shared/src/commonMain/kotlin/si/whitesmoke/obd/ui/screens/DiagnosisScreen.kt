@@ -1,25 +1,28 @@
 package si.whitesmoke.obd.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
-import si.whitesmoke.obd.ui.components.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -27,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,21 +42,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import si.whitesmoke.obd.i18n.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.math.abs
+import kotlin.math.floor
 import kotlinx.coroutines.launch
-import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.health.Insight
 import si.whitesmoke.obd.health.InsightKind
 import si.whitesmoke.obd.health.Severity
+import si.whitesmoke.obd.health.VehicleReport
+import si.whitesmoke.obd.i18n.Lang
+import si.whitesmoke.obd.i18n.R
+import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.obd.ConnectionState
+import si.whitesmoke.obd.obd.DtcResult
+import si.whitesmoke.obd.obd.EcuDtc
 import si.whitesmoke.obd.obd.monitor.MonitorResult
 import si.whitesmoke.obd.obd.monitor.MonitorTest
 import si.whitesmoke.obd.obd.monitor.MonitorTests
 import si.whitesmoke.obd.ui.components.AppIcons
+import si.whitesmoke.obd.ui.components.Button
 import si.whitesmoke.obd.ui.components.Fmt
 import si.whitesmoke.obd.ui.components.Notice
 import si.whitesmoke.obd.ui.components.NoticeKind
@@ -70,10 +81,10 @@ fun DiagnosisScreen(app: AppServices) {
     val warn = insights.count { it.severity >= Severity.WARN }
     Column(Modifier.fillMaxSize()) {
         PrimaryScrollableTabRow(selectedTabIndex = sub, edgePadding = 8.dp, containerColor = MaterialTheme.colorScheme.background) {
-            Tab(sub == 0, { sub = 0 }, text = { Text(stringResource(R.string.diag_insights) + if (warn > 0) " ($warn)" else "", maxLines = 1) })
-            Tab(sub == 1, { sub = 1 }, text = { Text(stringResource(R.string.diag_codes), maxLines = 1) })
-            Tab(sub == 2, { sub = 2 }, text = { Text(stringResource(R.string.diag_monitor), maxLines = 1) })
-            Tab(sub == 3, { sub = 3 }, text = { Text(stringResource(R.string.clr_tab), maxLines = 1) })
+            Tab(sub == 0, { sub = 0 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.diag_insights) + if (warn > 0) " ($warn)" else "", maxLines = 1) })
+            Tab(sub == 1, { sub = 1 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.diag_codes), maxLines = 1) })
+            Tab(sub == 2, { sub = 2 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.diag_monitor), maxLines = 1) })
+            Tab(sub == 3, { sub = 3 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.clr_tab), maxLines = 1) })
         }
         when (sub) {
             0 -> InsightsPane(app, insights) { sub = 1 }
@@ -114,34 +125,34 @@ private fun InsightsPane(app: AppServices, insights: List<Insight>, openCodes: (
 /** Poročilo za mehanika (FS-HLT-05): manjkajoče podatke najprej prebere, nato pokaže besedilo za kopiranje. */
 @Composable
 private fun ReportCard(app: AppServices, insights: List<Insight>) {
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var busy by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var busy by androidx.compose.runtime.remember { mutableStateOf(false) }
     var text by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
-    si.whitesmoke.obd.ui.components.SectionCard(title = stringResource(R.string.report_title)) {
+    SectionCard(title = stringResource(R.string.report_title)) {
         Text(stringResource(R.string.report_text), style = MaterialTheme.typography.bodySmall)
-        si.whitesmoke.obd.ui.components.Button(enabled = !busy, onClick = {
+        Button(enabled = !busy, onClick = {
             busy = true
             scope.launch {
                 try {
-                    if (app.obd.dtc.value !is si.whitesmoke.obd.obd.DtcResult.Codes) app.obd.readCodes()
+                    if (app.obd.dtc.value !is DtcResult.Codes) app.obd.readCodes()
                     if (app.obd.readiness.value == null) app.obd.readReadiness()
                     if (app.obd.freezeFrame.value == null) app.obd.readFreezeFrame()
-                    val ecus = app.obd.ecuCodes.value.mapNotNull { (e, r) -> (r as? si.whitesmoke.obd.obd.EcuDtc.Codes)?.let { e.label.get() to it.codes } }.toMap()
-                    text = si.whitesmoke.obd.health.VehicleReport.build(app.settings.activeVehicle, app.obd.dtc.value, app.obd.freezeFrame.value,
+                    val ecus = app.obd.ecuCodes.value.mapNotNull { (e, r) -> (r as? EcuDtc.Codes)?.let { e.label.get() to it.codes } }.toMap()
+                    text = VehicleReport.build(app.settings.activeVehicle, app.obd.dtc.value, app.obd.freezeFrame.value,
                         app.obd.readiness.value, insights, app.obd.values.value, ecus,
-                        si.whitesmoke.obd.platform.formatDateTimeShort(si.whitesmoke.obd.platform.currentTimeMillis(), si.whitesmoke.obd.i18n.Lang.current.name.lowercase()))
+                        si.whitesmoke.obd.platform.formatDateTimeShort(si.whitesmoke.obd.platform.currentTimeMillis(), Lang.current.name.lowercase()))
                 } finally { busy = false }
             }
         }) { Text(stringResource(R.string.report_make)) }
     }
     text?.let { t ->
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { text = null },
             title = { Text(stringResource(R.string.report_title)) },
-            text = { androidx.compose.foundation.text.selection.SelectionContainer {
+            text = { SelectionContainer {
                 Text(t, style = MaterialTheme.typography.bodySmall, modifier = Modifier.verticalScroll(rememberScrollState())) } },
-            confirmButton = { si.whitesmoke.obd.ui.components.Button(onClick = { app.platform.copyText(t) }) { Text(stringResource(R.string.hyb_copy)) } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { text = null }) { Text(stringResource(R.string.close)) } },
+            confirmButton = { Button(onClick = { app.platform.copyText(t) }) { Text(stringResource(R.string.hyb_copy)) } },
+            dismissButton = { TextButton(onClick = { text = null }) { Text(stringResource(R.string.close)) } },
         )
     }
 }
@@ -163,7 +174,7 @@ private fun InsightCard(i: Insight) {
     }
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(
@@ -259,11 +270,11 @@ private fun MisfireRow(t: MonitorTest, maxValue: Double) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.m06_cylinder, t.cylinder ?: 0), Modifier.width(72.dp), fontWeight = FontWeight.Medium)
         val frac = if (maxValue > 0) (t.value / maxValue).toFloat().coerceIn(0f, 1f) else 0f
-        androidx.compose.foundation.layout.Box(
+        Box(
             Modifier.weight(1f).padding(horizontal = 8.dp).height(14.dp).clip(RoundedCornerShape(6.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
-            if (frac > 0f) androidx.compose.foundation.layout.Box(
+            if (frac > 0f) Box(
                 Modifier.fillMaxHeight().fillMaxWidth(frac).background(if (bad) st.warn else st.ok),
             )
         }
@@ -293,8 +304,8 @@ private fun TestRow(t: MonitorTest) {
 }
 
 private fun fmt(x: Double): String = when {
-    kotlin.math.abs(x) >= 100 || x == kotlin.math.floor(x) -> Fmt.num(x, 0)
-    kotlin.math.abs(x) >= 1 -> Fmt.num(x, 2)
+    abs(x) >= 100 || x == floor(x) -> Fmt.num(x, 0)
+    abs(x) >= 1 -> Fmt.num(x, 2)
     else -> Fmt.num(x, 3)
 }
 
@@ -305,7 +316,7 @@ private fun ReadinessCard(app: AppServices, connected: Boolean) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    val st = si.whitesmoke.obd.ui.theme.LocalStatus.current
+    val st = LocalStatus.current
     SectionCard(title = stringResource(R.string.rdy_title)) {
         Text(stringResource(R.string.rdy_text), style = MaterialTheme.typography.bodySmall)
         Button(enabled = connected && !busy, onClick = {

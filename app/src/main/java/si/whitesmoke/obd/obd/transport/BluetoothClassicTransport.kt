@@ -1,17 +1,17 @@
 package si.whitesmoke.obd.obd.transport
 
-import si.whitesmoke.obd.i18n.tr
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
 import kotlin.concurrent.thread
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import si.whitesmoke.obd.i18n.tr
 
 /**
  * Bluetooth Classic SPP (RFCOMM, UUID 00001101-…) – večina ELM327 klonov v1.5 / v2.1 (FS-POV-01).
@@ -42,13 +42,17 @@ class BluetoothClassicTransport(
         var last: Exception? = null
         for (make in attempts) {
             val s = runCatching { make() }.getOrElse { last = it as? Exception; null } ?: continue
+            // shranjeno že pred povezovanjem: če uporabnik prekine, close() ustavi čakanje in sprosti adapter
+            socket = s
             try {
+                if (closed) throw IOException()
                 s.connect()
-                socket = s
                 break
             } catch (e: IOException) {
                 last = e
+                socket = null
                 runCatching { s.close() }
+                if (closed) break
             }
         }
         val s = socket ?: throw IOException(tr("Povezava z adapterjem ni uspela: ${last?.message ?: "neznana napaka"}", "Could not connect to the adapter: ${last?.message ?: "unknown error"}"), last)

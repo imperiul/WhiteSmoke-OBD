@@ -87,7 +87,7 @@ class UpdaterTest {
     private var calls = 0
     private var reply: () -> HttpResponse = { HttpResponse(200, release()) }
     private fun updater(i: UpdateInstaller, p: Prefs = MemPrefs()) =
-        Updater(p, "2.1.0", false, i, CoroutineScope(Dispatchers.Unconfined), { now }) { assertEquals(UpdateInfo.API, it); calls++; reply() }
+        Updater(p, "2.1.0", i, CoroutineScope(Dispatchers.Unconfined), { now }) { assertEquals(UpdateInfo.API, it); calls++; reply() }
 
     @Test fun checksOnceADayAndRespectsSwitchAndLater() {
         val day = 24L * 3600 * 1000

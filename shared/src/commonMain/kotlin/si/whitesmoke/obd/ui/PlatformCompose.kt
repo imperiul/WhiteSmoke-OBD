@@ -1,6 +1,9 @@
 package si.whitesmoke.obd.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.text.font.FontFamily
+import si.whitesmoke.obd.platform.AppPlatform
 
 // Drobci vmesnika, ki so na Androidu in iPhonu različni (androidMain / iosMain).
 
@@ -13,7 +16,7 @@ expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
 expect fun SystemBarsEffect(dark: Boolean)
 
 /** Storitve telefona za dele vmesnika, ki nimajo dostopa do AppServices (npr. kartica napake). */
-val LocalPlatform = androidx.compose.runtime.staticCompositionLocalOf<si.whitesmoke.obd.platform.AppPlatform> { error("AppPlatform ni nastavljen") }
+val LocalPlatform = staticCompositionLocalOf<AppPlatform> { error("AppPlatform ni nastavljen") }
 
 /**
  * Potrditvena okna (brisanje napak): dotik se ne upošteva, če čez okno leži druga aplikacija (tapjacking,
@@ -21,3 +24,6 @@ val LocalPlatform = androidx.compose.runtime.staticCompositionLocalOf<si.whitesm
  */
 @Composable
 expect fun ProtectFromOverlays()
+
+/** Ozka pisava napisov in številk (Roboto Condensed), vgrajena v aplikacijo. */
+expect fun condensedFamily(): FontFamily

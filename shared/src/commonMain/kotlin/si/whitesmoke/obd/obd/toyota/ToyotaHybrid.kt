@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.obd.toyota
 
+import kotlin.math.abs
 import si.whitesmoke.obd.i18n.L
 import si.whitesmoke.obd.obd.pid.DtcDecoder
 import si.whitesmoke.obd.platform.hex
@@ -356,11 +357,14 @@ object HybridHealth {
 enum class HybridMode { STOPPED, EV, ENGINE, ENGINE_AND_MOTOR, REGEN, CHARGING }
 
 object HybridFlow {
+    /** toliko moči baterija oddaja le med speljevanjem (klima in gretje porabita manj) – hitrost se bere redkeje */
+    private const val PULLING_KW = 10.0
+
     /** Način iz toka baterije, obratov motorja in hitrosti. */
     fun mode(d: HybridData, engineRpm: Double?, speedKmh: Double?): HybridMode {
         val power = d.powerKw ?: 0.0
         val engineOn = (engineRpm ?: 0.0) > 400
-        val moving = (speedKmh ?: 0.0) > 1 || (d.motorRpm ?: 0.0) > 50
+        val moving = (speedKmh ?: 0.0) > 1 || (d.motorRpm ?: 0.0) > 50 || power > PULLING_KW
         return when {
             !moving && !engineOn -> HybridMode.STOPPED
             power < -1 && !engineOn -> HybridMode.REGEN
@@ -377,7 +381,7 @@ object HybridFlow {
      */
     fun electric(d: HybridData, speedKmh: Double?): HybridMode {
         val power = d.powerKw ?: 0.0
-        val moving = (speedKmh ?: 0.0) > 1 || kotlin.math.abs(d.motorRpm ?: 0.0) > 50
+        val moving = (speedKmh ?: 0.0) > 1 || abs(d.motorRpm ?: 0.0) > 50 || power > PULLING_KW
         return when {
             power < -1 -> if (moving) HybridMode.REGEN else HybridMode.CHARGING
             moving -> HybridMode.EV

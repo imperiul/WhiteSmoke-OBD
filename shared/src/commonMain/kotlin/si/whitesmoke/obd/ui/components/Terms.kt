@@ -10,9 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
-import si.whitesmoke.obd.ui.components.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,12 +23,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import si.whitesmoke.obd.i18n.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import si.whitesmoke.obd.i18n.AppLanguage
+import si.whitesmoke.obd.i18n.Lang
 import si.whitesmoke.obd.i18n.R
+import si.whitesmoke.obd.i18n.stringFor
+import si.whitesmoke.obd.i18n.stringResource
+import si.whitesmoke.obd.ui.components.Button
 
 /**
  * Pogoji uporabe (docs/POGOJI_UPORABE.md). Ob spremembi besedila povečaj različico – uporabnik jih sprejme znova.
@@ -44,8 +47,8 @@ object Terms {
     val LANGUAGES = listOf("en", "sl")
 
     /** angleščina je primarna (odločitev 13. 12. 2026); v slovenski aplikaciji je slovensko besedilo prvo */
-    fun ordered(lang: si.whitesmoke.obd.i18n.AppLanguage) =
-        if (lang == si.whitesmoke.obd.i18n.AppLanguage.SL) LANGUAGES.reversed() else LANGUAGES
+    fun ordered(lang: AppLanguage) =
+        if (lang == AppLanguage.SL) LANGUAGES.reversed() else LANGUAGES
 }
 
 /**
@@ -59,9 +62,9 @@ fun TermsDialog(onAccept: (() -> Unit)?, onDecline: () -> Unit) {
     val mandatory = onAccept != null
     // besedilo pogojev v vsakem jeziku posebej (privzeti values = slovenščina, values-en = angleščina)
     val texts = remember {
-        Terms.ordered(si.whitesmoke.obd.i18n.Lang.current).map { tag ->
-            val l = si.whitesmoke.obd.i18n.AppLanguage.of(tag.uppercase())
-            si.whitesmoke.obd.i18n.stringFor(l, R.string.terms_lang) to si.whitesmoke.obd.i18n.stringFor(l, R.string.terms_text)
+        Terms.ordered(Lang.current).map { tag ->
+            val l = AppLanguage.of(tag.uppercase())
+            stringFor(l, R.string.terms_lang) to stringFor(l, R.string.terms_text)
         }
     }
     AlertDialog(

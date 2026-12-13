@@ -1,7 +1,8 @@
 package si.whitesmoke.obd.obd.ev
 
-import si.whitesmoke.obd.obd.toyota.HybridData
 import kotlin.math.abs
+import si.whitesmoke.obd.obd.elm.ElmResponseParser
+import si.whitesmoke.obd.obd.toyota.HybridData
 
 /** Razbiranje odgovorov po zapisih iz [HvCatalog] (FS-EV-02). Vrednosti zunaj smiselnih meja se zavržejo. */
 object HvDecoder {
@@ -12,7 +13,7 @@ object HvDecoder {
      */
     fun payload(lines: List<String>, cmd: String): IntArray? {
         val declared = lines.map { it.trim() }.firstOrNull { it.length == 3 && it.all { c -> c.isDigit() || c.uppercaseChar() in 'A'..'F' } }?.toInt(16)
-        val bytes = si.whitesmoke.obd.obd.elm.ElmResponseParser.frameBytes(lines)
+        val bytes = ElmResponseParser.frameBytes(lines)
         val head = cmd.chunked(2).map { it.toInt(16) }.toMutableList().also { it[0] += 0x40 }
         for (i in 0..bytes.size - head.size) {
             if (head.indices.all { bytes[i + it] == head[it] }) {

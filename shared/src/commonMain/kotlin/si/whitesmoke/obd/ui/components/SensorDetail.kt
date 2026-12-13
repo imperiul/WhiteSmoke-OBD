@@ -24,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,7 +39,7 @@ import si.whitesmoke.obd.obd.pid.PidKeys
 import si.whitesmoke.obd.obd.pid.PlainExplain
 import si.whitesmoke.obd.obd.pid.SensorCare
 import si.whitesmoke.obd.obd.pid.TypicalRanges
-import si.whitesmoke.obd.ui.theme.TABULAR
+import si.whitesmoke.obd.ui.theme.Numerals
 
 /** Storitve aplikacije za gumbe »i« globoko v seznamih. */
 val LocalApp = staticCompositionLocalOf<AppServices?> { null }
@@ -69,12 +68,13 @@ fun SensorDetailDialog(app: AppServices, def: PidDef, onDismiss: () -> Unit) {
                 SectionCard {
                     val st = valueState(def, live?.value, (values[PidKeys.RPM]?.value ?: 0.0) > 400)
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(Fmt.value(def, live?.value), fontSize = 46.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = TABULAR),
+                        Text(Fmt.value(def, live?.value), fontSize = 50.sp, style = Numerals,
                             color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
                         Text(" " + def.unit, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
-                        Spacer(Modifier.weight(1f))
-                        st.icon?.let { Icon(it, null, tint = st.color, modifier = Modifier.padding(bottom = 10.dp).size(18.dp)); Spacer(Modifier.width(4.dp)) }
-                        Text(st.label, color = st.color, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 9.dp))
+                        Row(Modifier.weight(1f).padding(start = 8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
+                            st.icon?.let { Icon(it, null, tint = st.color, modifier = Modifier.padding(bottom = 10.dp).size(18.dp)); Spacer(Modifier.width(4.dp)) }
+                            Text(st.label, color = st.color, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 9.dp))
+                        }
                     }
                     when (def.key) {
                         PidKeys.GPS_LAT, PidKeys.GPS_LON, PidKeys.GPS_BEARING -> CompassView(app)

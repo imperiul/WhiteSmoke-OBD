@@ -77,6 +77,8 @@ class ToyotaHybridTest {
         assertEquals(HybridMode.ENGINE_AND_MOTOR, HybridFlow.mode(HybridData(hvVoltage = 200.0, hvCurrent = 50.0), 2500.0, 90.0))
         assertEquals(HybridMode.CHARGING, HybridFlow.mode(HybridData(hvVoltage = 200.0, hvCurrent = -20.0), 1200.0, 0.0))
         assertEquals(HybridMode.STOPPED, HybridFlow.mode(HybridData(), 0.0, 0.0))
+        // speljevanje, ko podatka o hitrosti še ni: motor dobiva moč, torej vozilo ne stoji
+        assertEquals(HybridMode.EV, HybridFlow.mode(HybridData(hvVoltage = 200.0, hvCurrent = 75.0), 0.0, null))
     }
 
     /** naslov se v seji šteje le, ko ga adapter potrdi; standardne poizvedbe na drugem krmilniku niso mogoče */

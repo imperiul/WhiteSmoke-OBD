@@ -2,6 +2,8 @@ package si.whitesmoke.obd.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -14,29 +16,33 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.text.drawText
-import si.whitesmoke.obd.i18n.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import si.whitesmoke.obd.i18n.R
-import si.whitesmoke.obd.obd.Sample
-import si.whitesmoke.obd.obd.pid.PidDef
-import si.whitesmoke.obd.ui.theme.LocalStatus
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.pow
+import si.whitesmoke.obd.i18n.R
+import si.whitesmoke.obd.i18n.stringResource
+import si.whitesmoke.obd.measure.PerfChartType
+import si.whitesmoke.obd.measure.PerfMath
+import si.whitesmoke.obd.measure.TracePoint
+import si.whitesmoke.obd.obd.Sample
+import si.whitesmoke.obd.obd.pid.PidDef
+import si.whitesmoke.obd.ui.theme.LocalStatus
 
 /**
  * Graf vrednosti skozi čas (FS-GRF-01, zahteva lastnika 7. 12. 2026): os x = čas v sekundah, os y = vrednost
@@ -80,7 +86,7 @@ fun TimeChart(
     val mark = MaterialTheme.colorScheme.onSurfaceVariant
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val small = MaterialTheme.typography.labelSmall
-    val bandColor = si.whitesmoke.obd.ui.theme.LocalStatus.current.ok.copy(alpha = 0.16f)
+    val bandColor = LocalStatus.current.ok.copy(alpha = 0.16f)
     val yTicks = niceTicks(yMin, yMax, 4)
     val lo = yTicks.first().coerceAtMost(yMin)
     val hi = yTicks.last().coerceAtLeast(yMax)
@@ -103,13 +109,13 @@ fun TimeChart(
                 fun xOf(t: Double) = ((t - xMin) / span * size.width).toFloat()
                 band?.let {
                     val b1 = it.start.coerceIn(lo, hi); val b2 = it.endInclusive.coerceIn(lo, hi)
-                    if (b2 > b1) drawRect(bandColor, Offset(0f, yOf(b2)), androidx.compose.ui.geometry.Size(size.width, yOf(b1) - yOf(b2)))
+                    if (b2 > b1) drawRect(bandColor, Offset(0f, yOf(b2)), Size(size.width, yOf(b1) - yOf(b2)))
                 }
                 // mreža: vodoravno na oznakah y, navpično na oznakah časa
                 listOf(hi, (hi + lo) / 2, lo).forEach { drawLine(grid, Offset(0f, yOf(it)), Offset(size.width, yOf(it)), 1f) }
                 xTicks.forEach { drawLine(grid, Offset(xOf(it), 0f), Offset(xOf(it), size.height), 1f,
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))) }
-                markY?.takeIf { it in lo..hi }?.let { drawLine(mark, Offset(0f, yOf(it)), Offset(size.width, yOf(it)), 1.5.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx()))) }
+                markY?.takeIf { it in lo..hi }?.let { drawLine(mark, Offset(0f, yOf(it)), Offset(size.width, yOf(it)), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx()))) }
                 fun line(pts: List<Pair<Double, Double>>, c: Color, area: Boolean) {
                     if (pts.size < 2) return
                     val path = Path()
@@ -148,8 +154,8 @@ fun TimeChart(
             }
         }
         // oznake osi x (čas)
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(start = 44.dp).height(16.dp)) {
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().padding(start = 44.dp).height(16.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val w = maxWidth
                 val lw = 40.dp
                 // v ozkih karticah se oznake ne smejo prekrivati: izpusti oznako, ki je preblizu prejšnji
@@ -243,12 +249,12 @@ val CompareColors = listOf(
  */
 @Composable
 fun PerfChart(
-    trace: List<si.whitesmoke.obd.measure.TracePoint>,
-    type: si.whitesmoke.obd.measure.PerfChartType,
+    trace: List<TracePoint>,
+    type: PerfChartType,
     modifier: Modifier = Modifier,
     markKmh: Double? = null,
-    splits: List<si.whitesmoke.obd.measure.PerfMath.Split> = emptyList(),
-    compare: List<Pair<List<si.whitesmoke.obd.measure.TracePoint>, Color>> = emptyList(),
+    splits: List<PerfMath.Split> = emptyList(),
+    compare: List<Pair<List<TracePoint>, Color>> = emptyList(),
     color: Color = CompareColors[0],
     height: Dp = 160.dp,
 ) {
@@ -256,14 +262,14 @@ fun PerfChart(
     val others = compare.map { (t, c) -> type.points(t) to c }
     val all = main + others.flatMap { it.first }
     val xMax = max(if (type.xIsDistance) 10.0 else 1.0, all.maxOfOrNull { it.first } ?: 1.0)
-    val yLo = if (type == si.whitesmoke.obd.measure.PerfChartType.ACCEL_TIME) minOf(0.0, all.minOfOrNull { it.second } ?: 0.0) else 0.0
-    val yHi = max(if (type == si.whitesmoke.obd.measure.PerfChartType.ACCEL_TIME) 0.3 else 10.0, (all.maxOfOrNull { it.second } ?: 10.0) * 1.05)
-    val speedY = type == si.whitesmoke.obd.measure.PerfChartType.SPEED_TIME || type == si.whitesmoke.obd.measure.PerfChartType.SPEED_AREA
+    val yLo = if (type == PerfChartType.ACCEL_TIME) minOf(0.0, all.minOfOrNull { it.second } ?: 0.0) else 0.0
+    val yHi = max(if (type == PerfChartType.ACCEL_TIME) 0.3 else 10.0, (all.maxOfOrNull { it.second } ?: 10.0) * 1.05)
+    val speedY = type == PerfChartType.SPEED_TIME || type == PerfChartType.SPEED_AREA
     val markers = if (speedY) splits.map { Triple(it.timeS, it.kmh, Fmt.num(it.kmh, 0)) } else emptyList()
     TimeChart(
         points = main, xMin = 0.0, xMax = xMax, yMin = yLo, yMax = yHi, unit = type.yUnit, decimals = type.yDecimals,
         modifier = modifier, height = height, markY = if (speedY) markKmh else null, gapS = 5.0, color = color,
-        extra = others, fill = type == si.whitesmoke.obd.measure.PerfChartType.SPEED_AREA, markers = markers,
+        extra = others, fill = type == PerfChartType.SPEED_AREA, markers = markers,
         xAxisLabel = if (type.xIsDistance) stringResource(R.string.chart_distance_axis) else null,
         xLabel = { x -> if (type.xIsDistance) Fmt.num(x, 0) + " m" else Fmt.num(x, if (xMax < 6) 1 else 0) + " s" },
     )

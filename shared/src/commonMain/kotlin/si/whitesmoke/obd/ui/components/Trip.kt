@@ -12,12 +12,15 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import si.whitesmoke.obd.i18n.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.AppServices
+import si.whitesmoke.obd.i18n.R
+import si.whitesmoke.obd.i18n.formatString
+import si.whitesmoke.obd.i18n.stringResource
+import si.whitesmoke.obd.ui.theme.Numerals
 
 /** Potovalni računalnik (FS-POT-01): trenutna in povprečna poraba, pot, čas, povprečna hitrost, porabljeno gorivo. */
 @Composable
@@ -34,9 +37,9 @@ fun TripCard(app: AppServices, compact: Boolean = false) {
     }
     // velika številka: trenutna poraba (L/100 km med vožnjo, L/h pri mirovanju)
     val big = s.instantL100?.let { Fmt.num(it, 1) + " L/100 km" } ?: s.instantLph?.let { Fmt.num(it, 1) + " L/h" } ?: "–"
-    Text(big, fontSize = if (compact) 26.sp else 36.sp, fontWeight = FontWeight.Bold)
+    Text(big, fontSize = if (compact) 26.sp else 36.sp, style = Numerals)
     Text(stringResource(R.string.trip_instant), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Column(verticalArrangement = Arrangement.spacedBy(androidx.compose.ui.unit.Dp(0f))) {
+    Column(verticalArrangement = Arrangement.spacedBy(Dp(0f))) {
         KeyValue(stringResource(R.string.trip_avg), s.avgL100?.let { Fmt.num(it, 1) + " L/100 km" } ?: "–")
         KeyValue(stringResource(R.string.trip_distance), Fmt.num(s.distanceKm, 1) + " km")
         if (!compact) {
@@ -51,8 +54,7 @@ fun TripCard(app: AppServices, compact: Boolean = false) {
     )
 }
 
-
 fun formatDuration(s: Double): String {
     val t = s.toLong()
-    return if (t >= 3600) si.whitesmoke.obd.i18n.formatString("%d h %02d min", t / 3600, t % 3600 / 60) else si.whitesmoke.obd.i18n.formatString("%d min %02d s", t / 60, t % 60)
+    return if (t >= 3600) formatString("%d h %02d min", t / 3600, t % 3600 / 60) else formatString("%d min %02d s", t / 60, t % 60)
 }

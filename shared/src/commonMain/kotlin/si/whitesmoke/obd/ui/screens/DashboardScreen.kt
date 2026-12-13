@@ -3,32 +3,29 @@ package si.whitesmoke.obd.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.ui.draw.clip
-import si.whitesmoke.obd.health.InsightKind
-import si.whitesmoke.obd.health.Severity
-import si.whitesmoke.obd.ui.theme.LocalStatus
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -37,14 +34,12 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import si.whitesmoke.obd.ui.components.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import si.whitesmoke.obd.ui.components.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,34 +53,51 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import si.whitesmoke.obd.i18n.stringResource
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import si.whitesmoke.obd.i18n.R
-import si.whitesmoke.obd.obd.pid.PidKeys
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.data.DashboardItem
 import si.whitesmoke.obd.data.DisplayMode
-import si.whitesmoke.obd.data.resolve
 import si.whitesmoke.obd.data.TileSize
-import si.whitesmoke.obd.data.dashboardRows
 import si.whitesmoke.obd.data.WidgetKind
+import si.whitesmoke.obd.data.dashboardRows
+import si.whitesmoke.obd.data.resolve
+import si.whitesmoke.obd.health.InsightKind
+import si.whitesmoke.obd.health.Severity
+import si.whitesmoke.obd.i18n.Lang
+import si.whitesmoke.obd.i18n.R
+import si.whitesmoke.obd.i18n.stringResource
+import si.whitesmoke.obd.measure.G
 import si.whitesmoke.obd.measure.RunSpec
 import si.whitesmoke.obd.obd.ConnectionState
 import si.whitesmoke.obd.obd.LiveValue
 import si.whitesmoke.obd.obd.pid.PidCatalog
 import si.whitesmoke.obd.obd.pid.PidDef
+import si.whitesmoke.obd.obd.pid.PidKeys
+import si.whitesmoke.obd.ui.components.AppIcons
 import si.whitesmoke.obd.ui.components.BarIndicator
 import si.whitesmoke.obd.ui.components.BigValue
+import si.whitesmoke.obd.ui.components.Button
+import si.whitesmoke.obd.ui.components.CompassView
 import si.whitesmoke.obd.ui.components.EmptyState
+import si.whitesmoke.obd.ui.components.EstimatedRangesNotice
 import si.whitesmoke.obd.ui.components.Fmt
 import si.whitesmoke.obd.ui.components.Gauge
-import si.whitesmoke.obd.ui.components.InfoButton
+import si.whitesmoke.obd.ui.components.GpsPermissionNotice
+import si.whitesmoke.obd.ui.components.HudDialog
+import si.whitesmoke.obd.ui.components.KeyBarsCard
 import si.whitesmoke.obd.ui.components.MinMaxRow
 import si.whitesmoke.obd.ui.components.SectionCard
+import si.whitesmoke.obd.ui.components.SensorGraph
+import si.whitesmoke.obd.ui.components.SensorInfoButton
+import si.whitesmoke.obd.ui.components.StaleNote
+import si.whitesmoke.obd.ui.components.TripCard
+import si.whitesmoke.obd.ui.components.WindowPicker
 import si.whitesmoke.obd.ui.components.ZoneChip
+import si.whitesmoke.obd.ui.theme.LocalStatus
 
 /** Moj pogled – prilagodljiva prva stran (FS-DSH-01 … -05). */
 @Composable
@@ -99,7 +111,7 @@ fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> 
     var adding by remember { mutableStateOf(false) }
     var hud by remember { mutableStateOf(false) }
     var undo by remember { mutableStateOf<List<DashboardItem>?>(null) }
-    androidx.compose.runtime.LaunchedEffect(undo) { if (undo != null) { kotlinx.coroutines.delay(6_000); undo = null } }
+    LaunchedEffect(undo) { if (undo != null) { kotlinx.coroutines.delay(6_000); undo = null } }
     val list = rememberLazyListState()
 
     // bere se samo, kar je trenutno vidno na zaslonu (FS-ELM-05)
@@ -150,7 +162,7 @@ fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> 
         undo?.let { before ->
             item(key = "undo") {
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.inverseSurface).padding(horizontal = 14.dp, vertical = 4.dp),
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.inverseSurface).padding(horizontal = 14.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(stringResource(R.string.card_removed), color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.weight(1f))
@@ -161,9 +173,9 @@ fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> 
         if (state is ConnectionState.Connected && !editing) item(key = "health") { HealthBanner(app, goDiagnosis) }
         // hibrid ali električno vozilo: dinamična slika pretoka energije (FS-TOY-01, FS-EV-05)
         if (state is ConnectionState.Connected && !editing && hv != null) item(key = "hybrid") { HybridMiniCard(app, hv, goHybrid) }
-        if (items.isNotEmpty()) item(key = "estimated") { si.whitesmoke.obd.ui.components.EstimatedRangesNotice() }
+        if (items.isNotEmpty()) item(key = "estimated") { EstimatedRangesNotice() }
         if (items.any { it.pid?.let(PidKeys::isGps) == true }) {
-            item(key = "gps") { si.whitesmoke.obd.ui.components.GpsPermissionNotice(app) }
+            item(key = "gps") { GpsPermissionNotice(app) }
         }
         if (items.isEmpty()) {
             item(key = "none") {
@@ -194,7 +206,7 @@ fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> 
     }
 
     if (adding) AddWidgetDialog(app, items, onDismiss = { adding = false }) { save(items + it); adding = false }
-    if (hud) si.whitesmoke.obd.ui.components.HudDialog(app) { hud = false }
+    if (hud) HudDialog(app) { hud = false }
 }
 
 @Composable
@@ -204,7 +216,7 @@ private fun DashboardCard(
     onChange: (DashboardItem) -> Unit, onMove: (Int) -> Unit, onRemove: () -> Unit, onQuickRemove: () -> Unit,
 ) {
     // hitra odstranitev (FS-DSH-11): majhen gumb × v kotu kartice, brez vstopa v urejanje; »Razveljavi« na vrhu
-    androidx.compose.foundation.layout.Box(modifier) {
+    Box(modifier) {
     SectionCard(Modifier.fillMaxSize()) {
         when (item.kind) {
             WidgetKind.SENSOR -> {
@@ -214,8 +226,8 @@ private fun DashboardCard(
             WidgetKind.BEST_ACCEL -> BestAccelWidget(app, item.specId ?: RunSpec.ZERO_100.id)
             WidgetKind.LAST_BRAKE -> LastBrakeWidget(app)
             WidgetKind.BATTERY -> si.whitesmoke.obd.ui.components.BatteryCard(app, compact = item.size == TileSize.HALF || (dashSettingsCompact(app) && item.size == TileSize.FULL))
-            WidgetKind.TRIP -> si.whitesmoke.obd.ui.components.TripCard(app, compact = item.size == TileSize.HALF || (dashSettingsCompact(app) && item.size == TileSize.FULL))
-            WidgetKind.KEY_BARS -> si.whitesmoke.obd.ui.components.KeyBarsCard(app)
+            WidgetKind.TRIP -> TripCard(app, compact = item.size == TileSize.HALF || (dashSettingsCompact(app) && item.size == TileSize.FULL))
+            WidgetKind.KEY_BARS -> KeyBarsCard(app)
         }
         if (editing) EditPanel {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -240,19 +252,19 @@ private fun DashboardCard(
                     }
                 }
                 if (item.display == DisplayMode.CHART) {
-                    si.whitesmoke.obd.ui.components.WindowPicker(item.windowS) { w -> onChange(item.copy(windowS = w)) }
+                    WindowPicker(item.windowS) { w -> onChange(item.copy(windowS = w)) }
                 }
             }
         }
     }
-    if (!editing) androidx.compose.foundation.layout.Box(
-        Modifier.align(Alignment.TopEnd).padding(2.dp).size(30.dp).clip(androidx.compose.foundation.shape.CircleShape)
+    if (!editing) Box(
+        Modifier.align(Alignment.TopEnd).padding(2.dp).size(30.dp).clip(CircleShape)
             .clickable(onClickLabel = stringResource(R.string.remove_from_view), onClick = onQuickRemove),
         contentAlignment = Alignment.Center,
     ) {
-        androidx.compose.foundation.layout.Box(
-            Modifier.size(20.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
-                .border(1.dp, MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape),
+        Box(
+            Modifier.size(20.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
+                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Filled.Close, stringResource(R.string.remove_from_view), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
@@ -261,11 +273,11 @@ private fun DashboardCard(
 
 /** Urejanje kartice: obrobljena plošča z oznako »Nastavitev kartice« – jasno ločena od meritve nad njo (FS-UI-09). */
 @Composable
-private fun EditPanel(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+private fun EditPanel(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth()
-            .border(1.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
+            .border(1.5.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -291,10 +303,10 @@ private fun HealthBanner(app: AppServices, goDiagnosis: () -> Unit) {
         Severity.OK -> st.ok to st.okSoft
     }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bg).clickable(onClick = goDiagnosis).padding(12.dp),
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(bg).clickable(onClick = goDiagnosis).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (worst >= Severity.WARN) Icons.Filled.Warning else si.whitesmoke.obd.ui.components.AppIcons.Pulse, null,
+        Icon(if (worst >= Severity.WARN) Icons.Filled.Warning else AppIcons.Pulse, null,
             tint = fg, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
@@ -334,7 +346,7 @@ fun SensorHeader(def: PidDef, live: LiveValue?, compact: Boolean = false) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Text(def.name.get(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(top = 12.dp),
                 maxLines = 3, overflow = TextOverflow.Ellipsis)
-            si.whitesmoke.obd.ui.components.SensorInfoButton(def)
+            SensorInfoButton(def)
         }
         ZoneChip(live?.let { def.zoneOf(it.value) })
         return
@@ -344,7 +356,7 @@ fun SensorHeader(def: PidDef, live: LiveValue?, compact: Boolean = false) {
             Text(def.name.get(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
         ZoneChip(live?.let { def.zoneOf(it.value) })
-        si.whitesmoke.obd.ui.components.SensorInfoButton(def)
+        SensorInfoButton(def)
     }
 }
 
@@ -357,7 +369,7 @@ private fun SensorWidget(app: AppServices, def: PidDef, live: LiveValue?, item: 
     // koordinate in smer: kompas z avtom namesto grafa (FS-GPS-03)
     if (def.key == PidKeys.GPS_LAT || def.key == PidKeys.GPS_LON || def.key == PidKeys.GPS_BEARING) {
         Text(stringResource(R.string.compass_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-        si.whitesmoke.obd.ui.components.CompassView(app, compact)
+        CompassView(app, compact)
         return
     }
     SensorHeader(def, live, compact)
@@ -372,12 +384,12 @@ private fun SensorWidget(app: AppServices, def: PidDef, live: LiveValue?, item: 
         }
         DisplayMode.CHART -> {
             Row(verticalAlignment = Alignment.CenterVertically) { BigValue(def, live, if (compact) 24 else if (large) 48 else 28) }
-            si.whitesmoke.obd.ui.components.SensorGraph(app, def, live, item.windowS, onWindow.takeIf { !compact })
+            SensorGraph(app, def, live, item.windowS, onWindow.takeIf { !compact })
         }
         DisplayMode.GAUGE -> { Gauge(def, live, scale = if (compact) 0.75f else if (large) 1.4f else 1f); MinMaxRow(def, live) }
         DisplayMode.BAR -> { BarIndicator(def, live); MinMaxRow(def, live) }
     }
-    si.whitesmoke.obd.ui.components.StaleNote(live)
+    StaleNote(live)
     if (live == null) {
         Text(stringResource(R.string.no_value_yet), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -405,7 +417,7 @@ private fun LastBrakeWidget(app: AppServices) {
     if (e == null) Text(stringResource(R.string.no_results_yet), style = MaterialTheme.typography.bodySmall)
     else {
         Text("${Fmt.num(e.distanceM, 1)} m", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-        Text(stringResource(R.string.brake_summary, Fmt.num(e.startKmh, 0), Fmt.num(e.endKmh, 0), Fmt.num(e.avgDecel, 1), Fmt.num(e.avgDecel / si.whitesmoke.obd.measure.G, 2)),
+        Text(stringResource(R.string.brake_summary, Fmt.num(e.startKmh, 0), Fmt.num(e.endKmh, 0), Fmt.num(e.avgDecel, 1), Fmt.num(e.avgDecel / G, 2)),
             style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -460,7 +472,7 @@ fun runLabel(id: String) = when {
     else -> id.replace("-", "–") + " km/h"
 }
 
-fun formatDate(ms: Long): String = si.whitesmoke.obd.platform.formatDateTimeShort(ms, si.whitesmoke.obd.i18n.Lang.current.code)
+fun formatDate(ms: Long): String = si.whitesmoke.obd.platform.formatDateTimeShort(ms, Lang.current.code)
 
 @Composable
 private fun dashSettingsCompact(app: AppServices): Boolean = app.settings.settings.collectAsStateWithLifecycle().value.compact

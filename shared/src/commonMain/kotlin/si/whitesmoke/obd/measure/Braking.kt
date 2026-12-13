@@ -1,8 +1,7 @@
 package si.whitesmoke.obd.measure
 
-import si.whitesmoke.obd.platform.currentTimeMillis
-
 import kotlin.math.max
+import si.whitesmoke.obd.platform.currentTimeMillis
 
 const val G = 9.80665
 
@@ -13,7 +12,6 @@ const val G = 9.80665
 object StoppingDistance {
     fun reactionM(kmh: Double, reactionS: Double) = kmh / 3.6 * reactionS
     fun brakingM(kmh: Double, decel: Double): Double = if (decel <= 0) Double.POSITIVE_INFINITY else (kmh / 3.6).let { it * it / (2 * decel) }
-    fun totalM(kmh: Double, reactionS: Double, decel: Double) = reactionM(kmh, reactionS) + brakingM(kmh, decel)
 
     /** Privzeti pojemki (m/s²). */
     const val NORMAL = 5.0
@@ -36,10 +34,7 @@ data class BrakeEvent(
     val trace: List<TracePoint>,
     /** ciljno zaviranje (npr. 50 → 0 km/h); null = samodejno zaznano zaviranje */
     val spec: BrakeSpec? = null,
-) {
-    /** ciljno zaviranje se je začelo malo pod izbrano hitrostjo – pot in čas sta preračunana nanjo */
-    val normalized: Boolean get() = spec != null && startKmh < spec.fromKmh - 0.5
-}
+)
 
 /**
  * Pasivno spremljanje zaviranja iz hitrosti OBD (FS-ZAV-02). Aplikacija ne posega v ABS/ESP ali zavore –

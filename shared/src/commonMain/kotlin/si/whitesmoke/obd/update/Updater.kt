@@ -114,7 +114,6 @@ sealed interface UpdateState {
 class Updater(
     private val prefs: Prefs,
     private val version: String,
-    private val debug: Boolean,
     private val installer: UpdateInstaller,
     private val scope: CoroutineScope = MainScope(),
     private val now: () -> Long = ::currentTimeMillis,
@@ -126,6 +125,8 @@ class Updater(
     private val _prompt = MutableStateFlow(false)
     val prompt: StateFlow<Boolean> = _prompt.asStateFlow()
     private var job: Job? = null
+    /** razvojna in redna gradnja imata različen podpis – vsaka se posodobi s svojo datoteko */
+    private val debug = version.endsWith("-debug")
 
     /** Ob zagonu: brez sporočil, če interneta ni ali je različica najnovejša. */
     fun autoCheck(enabled: Boolean) {

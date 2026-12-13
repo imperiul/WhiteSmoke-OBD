@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.health
 
+import si.whitesmoke.obd.data.FuelType
 import si.whitesmoke.obd.data.Vehicle
 import si.whitesmoke.obd.i18n.L
 import si.whitesmoke.obd.obd.DtcKind
@@ -26,7 +27,7 @@ object VehicleReport {
         appendLine("WhiteSmoke OBD · $whenText")
         val sp = vehicle?.spec
         listOfNotNull(
-            vehicle?.make, sp?.model, vehicle?.year?.toString(), sp?.fuel?.takeIf { it != si.whitesmoke.obd.data.FuelType.UNKNOWN }?.label?.get(),
+            vehicle?.make, sp?.model, vehicle?.year?.toString(), sp?.fuel?.takeIf { it != FuelType.UNKNOWN }?.label?.get(),
             sp?.displacementL?.let { it.fixed(1) + " l" }, sp?.powerKw?.let { it.fixed(0) + " kW" },
         ).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { appendLine(it) }
 

@@ -1,12 +1,12 @@
 package si.whitesmoke.obd.net
 
-import si.whitesmoke.obd.json.JSONArray
-import si.whitesmoke.obd.json.JSONObject
+import kotlin.math.floor
 import si.whitesmoke.obd.data.FuelType
 import si.whitesmoke.obd.data.VehicleSpec
+import si.whitesmoke.obd.json.JSONArray
+import si.whitesmoke.obd.json.JSONObject
 import si.whitesmoke.obd.platform.httpGet
 import si.whitesmoke.obd.platform.urlEncode
-import si.whitesmoke.obd.platform.stripAccents
 
 /** Rezultat spletnega iskanja: proizvajalec, letnik in tehnični podatki (kar storitev pozna). */
 data class LookupResult(val make: String?, val year: Int?, val spec: VehicleSpec)
@@ -115,7 +115,7 @@ object VehicleLookup {
             turbo = turbo,
             displacementL = s("DisplacementL")?.toDoubleOrNull()?.takeIf { it in 0.5..10.0 },
             cylinders = s("EngineCylinders")?.toIntOrNull()?.takeIf { it in 1..16 },
-            powerKw = kw?.takeIf { it in 20.0..1500.0 }?.let { kotlin.math.floor(it + 0.5) },
+            powerKw = kw?.takeIf { it in 20.0..1500.0 }?.let { floor(it + 0.5) },
             source = "vpic",
         )
         if (make == null && year == null && spec.model == null && spec.isEmpty) return null

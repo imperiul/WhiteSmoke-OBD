@@ -5,12 +5,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import si.whitesmoke.obd.data.FuelType
-import si.whitesmoke.obd.obd.ConnectionState
 import si.whitesmoke.obd.obd.ObdManager
 import si.whitesmoke.obd.obd.elm.CommandPolicy
 import si.whitesmoke.obd.obd.ev.CurrentSign

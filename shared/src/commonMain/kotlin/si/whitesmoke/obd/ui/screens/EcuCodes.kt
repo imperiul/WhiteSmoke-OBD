@@ -42,6 +42,7 @@ import si.whitesmoke.obd.obd.EcuDtc
 import si.whitesmoke.obd.obd.ObdManager.ClearResult
 import si.whitesmoke.obd.obd.dtc.DtcLibrary
 import si.whitesmoke.obd.obd.toyota.ToyotaEcu
+import si.whitesmoke.obd.ui.ProtectFromOverlays
 import si.whitesmoke.obd.ui.components.Button
 import si.whitesmoke.obd.ui.components.Notice
 import si.whitesmoke.obd.ui.components.NoticeKind
@@ -142,7 +143,7 @@ fun EcuClearSection(app: AppServices, moving: Boolean) {
         onDismissRequest = { step = 0 },
         title = { Text(stringResource(R.string.clr_confirm1_title)) },
         text = {
-            si.whitesmoke.obd.ui.ProtectFromOverlays()
+            ProtectFromOverlays()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(ecu.label.get(), fontWeight = FontWeight.Bold)
                 Text(stringResource(R.string.clr_ecu_effects), style = MaterialTheme.typography.bodySmall)
@@ -162,7 +163,7 @@ fun EcuClearSection(app: AppServices, moving: Boolean) {
         onDismissRequest = { step = 0 },
         title = { Text(stringResource(R.string.clr_confirm2_title)) },
         text = {
-            si.whitesmoke.obd.ui.ProtectFromOverlays()
+            ProtectFromOverlays()
             Text(stringResource(R.string.clr_ecu_confirm2, ecu.label.get()) + if (moving) "\n\n" + stringResource(R.string.clr_driving) else "")
         },
         confirmButton = {

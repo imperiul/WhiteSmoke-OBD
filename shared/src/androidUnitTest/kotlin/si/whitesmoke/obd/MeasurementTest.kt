@@ -1,5 +1,7 @@
 package si.whitesmoke.obd
 
+import kotlin.math.floor
+import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -9,8 +11,6 @@ import si.whitesmoke.obd.measure.BrakingMonitor
 import si.whitesmoke.obd.measure.RunSpec
 import si.whitesmoke.obd.measure.StoppingDistance
 import si.whitesmoke.obd.measure.TimerState
-import kotlin.math.floor
-import kotlin.math.sqrt
 
 /**
  * FS-MER-01 … -04, FS-ZAV-01, -02: znani rezultati pri enakomernem pospešku, vzorčenje kot pri poceni klonu
@@ -86,9 +86,39 @@ class MeasurementTest {
     }
 
     @Test fun singleGlitchIsIgnored() {
-        val st = speeds(AccelerationTimer(RunSpec.ZERO_100), listOf(0, 0) + (5..50 step 5) + listOf(0) + (60..110 step 5))
-        assertTrue("$st", st is TimerState.Finished)
-        assertEquals(0.0, si.whitesmoke.obd.measure.PerfMath.maxDip((st as TimerState.Finished).result.trace), 0.01)
+        val f = si.whitesmoke.obd.measure.SpeedFilter()
+        val raw = listOf(0, 0) + (5..50 step 5) + listOf(0) + (60..110 step 5)
+        assertEquals(listOf(0), raw.filterIndexed { i, v -> !f.accept(i * 200.0, v.toDouble()) })
+    }
+
+    /** skok, ki ga naslednji vzorec potrdi, je resničen */
+    @Test fun confirmedJumpIsAccepted() {
+        val f = si.whitesmoke.obd.measure.SpeedFilter()
+        assertEquals(listOf(true, false, true, true), listOf(60, 0, 0, 0).mapIndexed { i, v -> f.accept(i * 200.0, v.toDouble()) })
+    }
+
+    /** interval: zapeljal je čez 60, spet upočasnil in šele nato zares pospešil – šteje zadnji prehod 60 km/h */
+    @Test fun intervalCountsFromLastCrossing() {
+        val st = speeds(AccelerationTimer(RunSpec.R60_120), listOf(50, 55, 59, 62, 62, 61, 59, 58, 58) + (62..126 step 4))
+        val r = (st as TimerState.Finished).result
+        // 4 km/h na vzorec (0,2 s) → 60 km/h v 3,0 s
+        assertEquals(3.0, r.timeS, 0.05)
+        assertEquals(60.0, r.trace.first().kmh, 0.01)
+    }
+
+    @Test fun intervalDoesNotStartBelowOrAboveStartSpeed() {
+        val timer = AccelerationTimer(RunSpec.R60_120)
+        assertEquals(TimerState.NeedsSetup, timer.feed(0.0, 70.0))
+        assertEquals(TimerState.NeedsSetup, timer.feed(200.0, 75.0))
+        assertEquals(TimerState.Armed, timer.feed(400.0, 55.0))
+        assertEquals(TimerState.Armed, timer.feed(600.0, 59.0))
+    }
+
+    /** enakomerna vožnja tik nad začetno hitrostjo ni poskus: voznik naj znova začne pod njo */
+    @Test fun cruisingIsNotARun() {
+        assertEquals(TimerState.NeedsSetup, speeds(AccelerationTimer(RunSpec.R60_120), listOf(55, 59) + List(40) { 62 }))
+        // plazenje po parkirišču ni speljevanje
+        assertEquals(TimerState.NeedsSetup, speeds(AccelerationTimer(RunSpec.ZERO_100), listOf(0, 0, 2, 4) + List(40) { 5 }))
     }
 
     @Test fun abandonedRunEnds() {
@@ -106,7 +136,6 @@ class MeasurementTest {
     @Test fun stoppingDistanceFormula() {
         assertEquals(27.78, StoppingDistance.reactionM(100.0, 1.0), 0.01)
         assertEquals(48.23, StoppingDistance.brakingM(100.0, 8.0), 0.01)
-        assertEquals(76.0, StoppingDistance.totalM(100.0, 1.0, 8.0), 0.05)
         assertEquals(19.29, StoppingDistance.brakingM(50.0, 5.0), 0.01)
     }
 
