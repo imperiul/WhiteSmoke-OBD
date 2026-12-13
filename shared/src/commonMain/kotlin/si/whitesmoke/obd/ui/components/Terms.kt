@@ -41,13 +41,17 @@ object Terms {
     const val VERSION = 5
 
     /** Jeziki, v katerih so pogoji vedno prikazani – slovensko besedilo prevlada. */
-    val LANGUAGES = listOf("sl", "en")
+    val LANGUAGES = listOf("en", "sl")
+
+    /** angleščina je primarna (odločitev 13. 12. 2026); v slovenski aplikaciji je slovensko besedilo prvo */
+    fun ordered(lang: si.whitesmoke.obd.i18n.AppLanguage) =
+        if (lang == si.whitesmoke.obd.i18n.AppLanguage.SL) LANGUAGES.reversed() else LANGUAGES
 }
 
 /**
  * Pogoji uporabe in omejitev odgovornosti (zahteva lastnika 7. 12. 2026). [onAccept] != null → obvezen sprejem ob
  * prvem zagonu (okna ni mogoče zapreti mimo gumbov; »Ne sprejemam« zapre aplikacijo). [onAccept] == null → samo ogled.
- * Pogoji so vedno prikazani v obeh jezikih (slovensko, nato angleško), ne glede na jezik aplikacije.
+ * Pogoji so vedno prikazani v obeh jezikih (angleško, nato slovensko; v slovenski aplikaciji obratno).
  */
 @Composable
 fun TermsDialog(onAccept: (() -> Unit)?, onDecline: () -> Unit) {
@@ -55,7 +59,7 @@ fun TermsDialog(onAccept: (() -> Unit)?, onDecline: () -> Unit) {
     val mandatory = onAccept != null
     // besedilo pogojev v vsakem jeziku posebej (privzeti values = slovenščina, values-en = angleščina)
     val texts = remember {
-        Terms.LANGUAGES.map { tag ->
+        Terms.ordered(si.whitesmoke.obd.i18n.Lang.current).map { tag ->
             val l = si.whitesmoke.obd.i18n.AppLanguage.of(tag.uppercase())
             si.whitesmoke.obd.i18n.stringFor(l, R.string.terms_lang) to si.whitesmoke.obd.i18n.stringFor(l, R.string.terms_text)
         }
