@@ -35,3 +35,59 @@ class CommandPolicyTest {
         }
     }
 }
+
+/** odločitev lastnika 8. 12. 2026 (FS-TOY): Toyota hibrid – izbira krmilnika in Mode 22 samo z zaprtega seznama */
+class ToyotaPolicyTest {
+    private val permit = si.whitesmoke.obd.obd.elm.ClearPermit()
+
+    @Test fun headersOnlyFromClosedList() {
+        listOf("ATSH7D2", "ATSH747", "ATSH7B0", "ATSH780", "ATSH7C0", "ATSH7C4", "ATSH7DF", "ATCRA7DA", "ATCRA74F", "ATCRA7B8", "ATAR").forEach {
+            assertTrue("mora biti dovoljen: $it", CommandPolicy.isAllowed(it))
+        }
+        listOf("ATSH7E0", "ATSH7E1", "ATSH750", "ATSH18DA10F1", "ATSH", "ATCRA", "ATCRA7E8", "ATCEA2A", "ATFCSH7D2", "ATWS").forEach {
+            assertFalse("mora biti zavrnjen: $it", CommandPolicy.isAllowed(it))
+        }
+    }
+
+    @Test fun mode22OnlyFromCatalogueOfSelectedEcu() {
+        assertTrue(CommandPolicy.isAllowed("221F5B", null, "7D2"))
+        assertTrue(CommandPolicy.isAllowed("22 18 2E", null, "747"))
+        assertTrue(CommandPolicy.isAllowed("221830", null, "747")) // območje zajema
+        // na privzetem naslovu Mode 22 ni dovoljen
+        assertFalse(CommandPolicy.isAllowed("221F5B"))
+        assertFalse(CommandPolicy.isAllowed("221F5B", null, "7DF"))
+        // identifikator drugega krmilnika ali zunaj kataloga
+        assertFalse(CommandPolicy.isAllowed("221F5B", null, "747"))
+        assertFalse(CommandPolicy.isAllowed("22F190", null, "7D2"))
+        assertFalse(CommandPolicy.isAllowed("221F5B", null, "7B0"))
+        // neznan ali nepotrjen naslov: nič proti vozilu, nastavitve vmesnika pa da
+        assertFalse(CommandPolicy.isAllowed("0100", null, "?"))
+        assertTrue(CommandPolicy.isAllowed("ATSH7DF", null, "?"))
+        assertTrue(CommandPolicy.isAllowed("ATZ", null, "?"))
+    }
+
+    @Test fun writingStaysBlockedOnEveryEcu() {
+        for (ecu in si.whitesmoke.obd.obd.toyota.ToyotaEcu.entries) {
+            listOf("2E1F5B00", "31010203", "2701", "1003", "1101", "3E00", "2F100003", "85 02", "28 00", "14FFFF", "1902FF", "0100").forEach {
+                assertFalse("mora biti zavrnjen na ${ecu.tx}: $it", CommandPolicy.isAllowed(it, permit, ecu.tx))
+            }
+            assertTrue(CommandPolicy.isAllowed("19020D", null, ecu.tx))
+            assertTrue(CommandPolicy.isAllowed("13", null, ecu.tx))
+            assertTrue(CommandPolicy.isAllowed("03", null, ecu.tx))
+        }
+    }
+
+    @Test fun clearingOnlyAllowedEcusAndOnlyWithPermit() {
+        for (ecu in si.whitesmoke.obd.obd.toyota.ToyotaEcu.entries) {
+            listOf("14FFFFFF", "14FF00", "04").forEach {
+                assertFalse("brez dovoljenja: $it", CommandPolicy.isAllowed(it, null, ecu.tx))
+                assertTrue("${ecu.name} $it", CommandPolicy.isAllowed(it, permit, ecu.tx) == ecu.clearAllowed)
+            }
+        }
+        // hibrid, baterija in zračne blazine se nikoli ne brišejo
+        listOf("7D2", "747", "780").forEach { assertFalse(CommandPolicy.isAllowed("14FFFFFF", permit, it)) }
+        // UDS brisanje na privzetem (funkcionalnem) naslovu bi izbrisalo vse krmilnike – prepovedano
+        assertFalse(CommandPolicy.isAllowed("14FFFFFF", permit))
+        assertFalse(CommandPolicy.isAllowed("14FFFFFF", permit, "7DF"))
+    }
+}

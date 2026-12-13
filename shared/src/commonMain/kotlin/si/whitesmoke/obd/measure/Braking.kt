@@ -36,7 +36,10 @@ data class BrakeEvent(
     val trace: List<TracePoint>,
     /** ciljno zaviranje (npr. 50 → 0 km/h); null = samodejno zaznano zaviranje */
     val spec: BrakeSpec? = null,
-)
+) {
+    /** ciljno zaviranje se je začelo malo pod izbrano hitrostjo – pot in čas sta preračunana nanjo */
+    val normalized: Boolean get() = spec != null && startKmh < spec.fromKmh - 0.5
+}
 
 /**
  * Pasivno spremljanje zaviranja iz hitrosti OBD (FS-ZAV-02). Aplikacija ne posega v ABS/ESP ali zavore –

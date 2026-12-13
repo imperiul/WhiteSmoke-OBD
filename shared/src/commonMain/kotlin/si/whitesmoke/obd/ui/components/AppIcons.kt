@@ -103,4 +103,55 @@ object AppIcons {
             moveTo(15f, 7f); lineTo(21f, 7f); lineTo(21f, 13f)
         }
     }
+
+    /** Snežinka: motor ali olje še ni ogreto. */
+    val Snowflake: ImageVector by lazy {
+        ImageVector.Builder("Snowflake", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round) {
+                moveTo(12f, 2.5f); lineTo(12f, 21.5f)
+                moveTo(3.8f, 7.25f); lineTo(20.2f, 16.75f)
+                moveTo(20.2f, 7.25f); lineTo(3.8f, 16.75f)
+                moveTo(9.5f, 3.8f); lineTo(12f, 6.2f); lineTo(14.5f, 3.8f)
+                moveTo(9.5f, 20.2f); lineTo(12f, 17.8f); lineTo(14.5f, 20.2f)
+            }
+        }.build()
+    }
+
+    /** hiša – prva stran */
+    val Home: ImageVector by lazy {
+        icon("Home") {
+            moveTo(3.5f, 11f); lineTo(12f, 4f); lineTo(20.5f, 11f)
+            moveTo(6f, 9.5f); lineTo(6f, 20f); lineTo(18f, 20f); lineTo(18f, 9.5f)
+            moveTo(10f, 20f); lineTo(10f, 14f); lineTo(14f, 14f); lineTo(14f, 20f)
+        }
+    }
+
+    /** krivulja nad osjo – senzorji */
+    val Chart: ImageVector by lazy {
+        icon("Chart") {
+            moveTo(4f, 20f); lineTo(20f, 20f)
+            moveTo(4f, 15f); lineTo(9f, 10f); lineTo(13f, 13f); lineTo(20f, 5f)
+        }
+    }
+
+    /** štoparica – meritve */
+    val Stopwatch: ImageVector by lazy {
+        icon("Stopwatch") {
+            moveTo(5f, 13.5f)
+            arcTo(7f, 7f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 19f, y1 = 13.5f)
+            arcTo(7f, 7f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 5f, y1 = 13.5f)
+            moveTo(12f, 13.5f); lineTo(15f, 10.5f)
+            moveTo(10f, 3f); lineTo(14f, 3f)
+            moveTo(12f, 3f); lineTo(12f, 6.5f)
+        }
+    }
+
+    /** avto od strani – vozilo */
+    val Car: ImageVector by lazy {
+        icon("Car") {
+            moveTo(3f, 16f); lineTo(3f, 12f); lineTo(5f, 11f); lineTo(7.5f, 6.5f); lineTo(16f, 6.5f); lineTo(19f, 11f); lineTo(21f, 12f); lineTo(21f, 16f); close()
+            moveTo(5f, 11f); lineTo(19f, 11f)
+            moveTo(6f, 16f); lineTo(6f, 18.5f); moveTo(18f, 16f); lineTo(18f, 18.5f)
+        }
+    }
 }

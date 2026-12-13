@@ -63,12 +63,16 @@ enum class AbortReason { SPEED_DROPPED, TIMEOUT, STOPPED, NO_DATA }
  *  - trenutek speljevanja se oceni z ekstrapolacijo prvih dveh vzorcev v gibanju nazaj do 0 km/h,
  *  - razdalja je integral hitrosti po času (trapezno pravilo), prehod razdalje se reši znotraj odseka
  *    ob predpostavki enakomernega pospeška.
+ *
+ * Strpnost (zahteva lastnika 12. 12. 2026): menjava prestave, zdrs koles, poseg ESP ali zatišje ne prekinejo meritve –
+ * čas teče naprej. Konča jo šele ustavitev ali padec za več kot [MAX_DIP_KMH], ki traja [DIP_HOLD_MS]. Posamezen
+ * nemogoč vzorec (poceni kloni občasno vrnejo 0 ali tujo vrednost) se zavrže, če ga naslednji ne potrdi.
  */
 class AccelerationTimer(
     private val spec: RunSpec,
     private val demo: Boolean = false,
     private val now: () -> Long = ::currentTimeMillis,
-    private val maxDurationS: Double = 90.0,
+    private val maxDurationS: Double = 120.0,
 ) {
     var state: TimerState = TimerState.NeedsSetup
         private set
@@ -82,6 +86,11 @@ class AccelerationTimer(
     private var maxKmh = 0.0
     private var split100: Double? = null
     private var sampleCount = 0
+
+    /** od kdaj je hitrost precej pod doseženim vrhom; null = ni */
+    private var dipSince: Double? = null
+    /** sumljiv skok, ki čaka na potrditev z naslednjim vzorcem */
+    private var suspect: TracePointMs? = null
 
     private data class TracePointMs(val tMs: Double, val kmh: Double)
 
@@ -132,10 +141,22 @@ class AccelerationTimer(
         }
     }
 
+    /** Ali je sprememba fizikalno nemogoča (več kot ~2 g, pri celih km/h in kratkem razmiku z rezervo). */
+    private fun implausible(a: TracePointMs, p: TracePointMs): Boolean {
+        val dv = kotlin.math.abs(p.kmh - a.kmh) - 2
+        return dv > 0 && dv / 3.6 / ((p.tMs - a.tMs) / 1000) > 20.0
+    }
+
     private fun run(p: TracePointMs) {
         val start = t0 ?: return
         val a = samples.last()
         if (p.tMs <= a.tMs) return
+        if (implausible(a, p)) {
+            val s = suspect
+            // prvi nemogoč vzorec počaka; če naslednji kaže isto, je res (npr. izguba oprijema ali vrzel v podatkih)
+            if (s == null || kotlin.math.abs(s.kmh - p.kmh) > 10) { suspect = p; return }
+        }
+        suspect = null
         sampleCount++
         val segD = segmentDistance(a, p)
 
@@ -175,11 +196,13 @@ class AccelerationTimer(
         samples += p
         maxKmh = max(maxKmh, p.kmh)
         val elapsed = (p.tMs - start) / 1000
+        val low = p.kmh < maxKmh - MAX_DIP_KMH || (!spec.standingStart && p.kmh < spec.fromKmh - MAX_DIP_KMH)
+        val since = if (low) dipSince ?: p.tMs else null
+        dipSince = since
         state = when {
             elapsed > maxDurationS -> TimerState.Aborted(AbortReason.TIMEOUT)
-            spec.standingStart && p.kmh <= 0.5 -> TimerState.Aborted(AbortReason.STOPPED)
-            p.kmh < maxKmh - 8 -> TimerState.Aborted(AbortReason.SPEED_DROPPED)
-            !spec.standingStart && p.kmh < spec.fromKmh - 3 -> TimerState.Aborted(AbortReason.SPEED_DROPPED)
+            p.kmh <= 0.5 -> TimerState.Aborted(AbortReason.STOPPED)
+            since != null && p.tMs - since >= DIP_HOLD_MS -> TimerState.Aborted(AbortReason.SPEED_DROPPED)
             else -> TimerState.Running(elapsed, p.kmh, distance)
         }
     }
@@ -205,6 +228,10 @@ class AccelerationTimer(
     }
 
     companion object {
+        /** večji in dalj časa trajajoč padec pomeni, da je voznik poskus opustil */
+        const val MAX_DIP_KMH = 20.0
+        const val DIP_HOLD_MS = 3_000.0
+
         /** Čas, ko linearno med a in b dosežemo hitrost v. */
         private fun interpTime(a: TracePointMs, b: TracePointMs, v: Double): Double =
             if (b.kmh == a.kmh) b.tMs else a.tMs + (v - a.kmh) / (b.kmh - a.kmh) * (b.tMs - a.tMs)

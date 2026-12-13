@@ -107,8 +107,32 @@ fun DtcScreen(app: AppServices) {
             r.codes.forEach { code -> DtcCard(DtcLibrary.explain(code), r.kindsOf(code), vehicle?.make) }
         }
 
+        if ((dtc as? DtcResult.Codes)?.byKind?.get(DtcKind.STORED)?.isNotEmpty() == true) FreezeFrameCard(app)
+
         if ((dtc as? DtcResult.Codes)?.codes?.isNotEmpty() == true) Text(stringResource(R.string.dtc_search_hint),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        // Toyota / Lexus: napake drugih krmilnikov (FS-TOY-05)
+        if (rememberToyotaEnabled(app)) EcuCodesSection(app)
+    }
+}
+
+/** Zamrznjena slika (FS-DTC-10): razmere v trenutku, ko je krmilnik zaznal napako. */
+@Composable
+private fun FreezeFrameCard(app: AppServices) {
+    val frame by app.obd.freezeFrame.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    SectionCard(title = stringResource(R.string.freeze_title)) {
+        Text(stringResource(R.string.freeze_text), style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(enabled = !busy, onClick = { busy = true; scope.launch { app.obd.readFreezeFrame(); busy = false } }) { Text(stringResource(R.string.freeze_read)) }
+        frame?.let { f ->
+            if (f.isEmpty) Text(stringResource(R.string.freeze_none), style = MaterialTheme.typography.bodyMedium)
+            else {
+                f.code?.let { Text(stringResource(R.string.freeze_code, it), fontWeight = FontWeight.Bold) }
+                f.values.forEach { (d, v) -> si.whitesmoke.obd.ui.components.KeyValue(d.name.get(), "${si.whitesmoke.obd.ui.components.Fmt.value(d, v)} ${d.unit}") }
+            }
+        }
     }
 }
 

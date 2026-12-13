@@ -34,6 +34,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.data.FuelType
+import si.whitesmoke.obd.health.WarmUp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.clip
 import si.whitesmoke.obd.obd.pid.PidCatalog
 import si.whitesmoke.obd.obd.pid.PidDef
 import si.whitesmoke.obd.obd.pid.PidKeys
@@ -49,7 +53,7 @@ import si.whitesmoke.obd.obd.pid.Zone
  */
 object KeyBars {
     /** vrstni red pomembnosti; prikaže se prvih [MAX] razpoložljivih */
-    fun candidates(hybrid: Boolean): List<Int> = buildList {
+    fun candidates(hybrid: Boolean, electric: Boolean = false): List<Int> = if (electric) listOf(0x5B, PidKeys.ADAPTER_VOLTAGE, 0x46, 0x0F) else buildList {
         if (hybrid) add(0x5B)
         addAll(listOf(0x5C, PidKeys.COOLANT, PidKeys.ADAPTER_VOLTAGE, PidKeys.sub(0x70, 1), 0x0B, 0x0F, 0x2F, PidKeys.ENGINE_LOAD))
         if (!hybrid) add(0x5B)
@@ -58,9 +62,9 @@ object KeyBars {
     const val MAX = 6
 
     /** Izbor vrednosti: [supported] = PID-i, ki jih vozilo podpira (prazno = še ni znano → privzeti nabor). */
-    fun pick(hybrid: Boolean, supported: Set<Int>, max: Int = MAX): List<Int> {
-        val all = candidates(hybrid)
-        if (supported.isEmpty()) return all.filter { it != 0x0B && (hybrid || it != 0x5B) }.take(max)
+    fun pick(hybrid: Boolean, supported: Set<Int>, max: Int = MAX, electric: Boolean = false): List<Int> {
+        val all = candidates(hybrid, electric)
+        if (supported.isEmpty()) return all.filter { it != 0x0B && (hybrid || electric || it != 0x5B) }.take(max)
         val ok = all.filter { k -> k == PidKeys.ADAPTER_VOLTAGE || PidCatalog[k]?.pid in supported }
         // tlak polnjenja: raje pravi turbo (0x70), sicer tlak v kolektorju
         val noDup = if (PidKeys.sub(0x70, 1) in ok) ok - 0x0B else ok
@@ -74,18 +78,92 @@ fun KeyBarsCard(app: AppServices) {
     val values by app.obd.values.collectAsStateWithLifecycle()
     val vehicle = LocalVehicle.current
     val hybrid = vehicle?.spec?.fuel == FuelType.HYBRID || (0x5B in supported && (vehicle?.spec?.fuel ?: FuelType.UNKNOWN) == FuelType.UNKNOWN)
-    val keys = remember(supported, hybrid) { KeyBars.pick(hybrid, supported) }
+    val electric = vehicle?.spec?.fuel == FuelType.ELECTRIC
+    val keys = remember(supported, hybrid, electric) { KeyBars.pick(hybrid, supported, electric = electric) }
     val token = remember { Any() }
     DisposableEffect(keys) {
         val id = "keybars-" + keys.toString().hashCode() + "-" + token.hashCode()
-        app.obd.setDemand(id, keys.toSet())
+        app.obd.setDemand(id, keys.toSet() + if (electric) emptySet() else setOf(PidKeys.RPM))
         onDispose { app.obd.setDemand(id, emptySet()) }
     }
     Text(stringResource(R.string.bars_title).uppercase(), style = si.whitesmoke.obd.ui.theme.Overline, color = MaterialTheme.colorScheme.primary)
+    if (electric) Text(stringResource(R.string.ev_notice), style = MaterialTheme.typography.bodySmall)
+    WarmUp.of(values[0x5C]?.value, values[PidKeys.COOLANT]?.value, vehicle?.spec?.fuel)?.let { WarmUpBanner(it, values[PidKeys.RPM]?.value) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         keys.mapNotNull { PidCatalog[it] }.forEach { def -> KeyBar(def, values[def.key]?.value, vehicle) }
     }
     Text(stringResource(R.string.bars_legend), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/**
+ * Ali motor že prenese višje vrtljaje (FS-DSH-12): vrednost je lahko »v mejah«, olje pa še hladno. Barva + ikona +
+ * besedilo + priporočena meja vrtljajev.
+ */
+@Composable
+private fun WarmUpBanner(s: WarmUp.State, rpm: Double?) {
+    val st = si.whitesmoke.obd.ui.theme.LocalStatus.current
+    // previsoki vrtljaji pri hladnem olju: najpomembnejše opozorilo za voznika
+    val over = s.maxRpm != null && rpm != null && rpm > s.maxRpm
+    val (fg, bg) = if (over) st.danger to st.dangerSoft else when (s.phase) {
+        WarmUp.Phase.COLD -> st.info to st.infoSoft
+        WarmUp.Phase.WARMING -> st.warn to st.warnSoft
+        WarmUp.Phase.READY -> st.ok to st.okSoft
+    }
+    val source = stringResource(if (s.fromOil) R.string.warm_oil else R.string.warm_coolant, Fmt.num(s.tempC, 0))
+    Row(
+        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(bg).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(if (over) Icons.Filled.Warning else if (s.phase == WarmUp.Phase.READY) Icons.Filled.CheckCircle else AppIcons.Snowflake, null, tint = fg, modifier = Modifier.size(24.dp))
+        Column {
+            Text(stringResource(if (over) R.string.warm_overrev else when (s.phase) {
+                WarmUp.Phase.COLD -> R.string.warm_cold
+                WarmUp.Phase.WARMING -> R.string.warm_warming
+                WarmUp.Phase.READY -> R.string.warm_ready
+            }), color = fg, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(source + (s.maxRpm?.let { " " + stringResource(R.string.warm_limit, Fmt.num(it.toDouble(), 0)) } ?: ""), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** Stanje vrednosti z barvo, besedo in ikono – enako na stolpcih, ploščicah in merilnikih. */
+class ValueState(val color: Color, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector?)
+
+/** vrednosti, ki se med vožnjo stalno spreminjajo: meja »pod/nad« bi voznika le begala */
+private val LIVE_KEYS = setOf(PidKeys.RPM, PidKeys.SPEED, PidKeys.ENGINE_LOAD, 0x0B, 0x10, 0x11, 0x0E, 0x5E, 0x46, PidKeys.sub(0x70, 1), PidKeys.GPS_SPEED)
+
+@Composable
+fun valueState(def: PidDef, value: Double?, engineOn: Boolean): ValueState {
+    val st = si.whitesmoke.obd.ui.theme.LocalStatus.current
+    val vehicle = LocalVehicle.current
+    if (value == null) return ValueState(st.muted, stringResource(R.string.no_value_yet), null)
+    keyHint(def, value, st)?.let { return ValueState(it.first, it.second, it.third) }
+    val zone = def.zoneOf(value)
+    if (def.key == PidKeys.RPM && value < 400) return ValueState(st.muted, stringResource(R.string.state_engine_off), null)
+    if (zone == Zone.HIGH) return ValueState(st.danger, stringResource(R.string.range_above), Icons.Filled.Warning)
+    if (def.key in LIVE_KEYS) return ValueState(MaterialTheme.colorScheme.primary, stringResource(R.string.state_live), null)
+    if (def.key == PidKeys.ADAPTER_VOLTAGE && engineOn && value in 13.2..14.9) return ValueState(st.ok, stringResource(R.string.state_charging), Icons.Filled.CheckCircle)
+    val range = TypicalRanges.of(def, vehicle?.spec, vehicle?.year)
+    return when (range?.let { TypicalRanges.status(value, it) }) {
+        RangeStatus.IN -> ValueState(st.ok, stringResource(R.string.range_in), Icons.Filled.CheckCircle)
+        RangeStatus.BELOW -> ValueState(st.warn, stringResource(R.string.range_below), Icons.Filled.Info)
+        RangeStatus.ABOVE -> ValueState(st.warn, stringResource(R.string.range_above), Icons.Filled.Warning)
+        null -> if (zone == Zone.NORMAL) ValueState(st.ok, stringResource(R.string.range_in), Icons.Filled.CheckCircle)
+            else ValueState(MaterialTheme.colorScheme.primary, stringResource(R.string.state_live), null)
+    }
+}
+
+/** Posebno stanje vrednosti, ki je sicer lahko »v mejah«: hladno / ogrevanje (olje, hladilna tekočina), rezerva goriva. */
+@Composable
+private fun keyHint(def: PidDef, value: Double?, st: si.whitesmoke.obd.ui.theme.StatusColors): Triple<Color, String, androidx.compose.ui.graphics.vector.ImageVector>? {
+    if (value == null) return null
+    val phase = when (def.key) { 0x5C -> WarmUp.oilPhase(value); PidKeys.COOLANT -> WarmUp.coolantPhase(value); else -> null }
+    return when {
+        phase == WarmUp.Phase.COLD -> Triple(st.info, stringResource(R.string.state_cold), AppIcons.Snowflake)
+        phase == WarmUp.Phase.WARMING -> Triple(st.warn, stringResource(R.string.state_warming), AppIcons.Snowflake)
+        def.key == 0x2F && value < 12 -> Triple(st.warn, stringResource(R.string.state_reserve), Icons.Filled.Warning)
+        else -> null
+    }
 }
 
 @Composable
@@ -95,7 +173,7 @@ private fun KeyBar(def: PidDef, value: Double?, vehicle: si.whitesmoke.obd.data.
     val zone = value?.let { def.zoneOf(it) }
     val status = if (value != null && range != null) TypicalRanges.status(value, range) else null
     val danger = zone == Zone.HIGH
-    val (fg, label, icon) = when {
+    val (fg, label, icon) = keyHint(def, value, st) ?: when {
         value == null -> Triple(st.muted, stringResource(R.string.no_value_yet), Icons.Filled.Info)
         danger -> Triple(st.danger, stringResource(R.string.range_above), Icons.Filled.Warning)
         status == RangeStatus.IN || (status == null && zone == Zone.NORMAL) -> Triple(st.ok, stringResource(R.string.range_in), Icons.Filled.CheckCircle)
@@ -117,6 +195,8 @@ private fun KeyBar(def: PidDef, value: Double?, vehicle: si.whitesmoke.obd.data.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(def.name.get(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            // stanje tudi z besedo, ne le z barvo in ikono
+            if (value != null && label.isNotEmpty()) Text("$label ", style = MaterialTheme.typography.labelMedium, color = fg, maxLines = 1)
             Icon(icon, null, tint = fg, modifier = Modifier.size(14.dp))
             Text(" " + Fmt.value(def, value), style = MaterialTheme.typography.titleMedium, color = fg)
             Text(" " + def.unit, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

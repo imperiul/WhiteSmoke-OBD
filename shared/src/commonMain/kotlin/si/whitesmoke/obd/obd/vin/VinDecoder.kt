@@ -43,6 +43,9 @@ object VinDecoder {
         "YV1" to "Volvo", "LYV" to "Volvo", "YS3" to "Saab",
         "SAL" to "Land Rover", "SAJ" to "Jaguar", "SCC" to "Lotus",
         "1G1" to "Chevrolet", "KL1" to "Chevrolet", "5YJ" to "Tesla", "LRW" to "Tesla", "XP7" to "Tesla",
+        // električna vozila in športni terenci (FS-EV-04)
+        "WVG" to "Volkswagen", "WA1" to "Audi", "W1N" to "Mercedes-Benz", "VXK" to "Opel", "3FM" to "Ford",
+        "YSM" to "Polestar", "LPS" to "Polestar", "KM8" to "Hyundai", "LC0" to "BYD",
         "LSJ" to "MG", "SAR" to "MG", "LGX" to "BYD",
     )
 

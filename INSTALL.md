@@ -31,7 +31,10 @@ and switch the ignition on.
   **0000**), then in the app: **Vehicle → Choose Bluetooth device**.
 - Bluetooth LE adapter: no pairing needed – in the app: **Vehicle → Scan for BLE adapters**.
 
-**Update:** install the new APK over the old one – your vehicles, layout and results are kept.
+**Update:** from version 2.1.0 on, the app checks GitHub for a new version (at most once a day, can be turned off), and after
+you press **Download and install** it downloads, verifies and offers to install it. The first time, the phone asks you to allow
+installing from this app. **From 2.0.0 you have to install the new APK by hand once** – over the old one; your vehicles, layout
+and results are kept.
 **Uninstall:** hold the app icon → **Uninstall**. All data is removed with it.
 
 ---
@@ -92,7 +95,7 @@ A free Apple ID can have at most **3** self-signed apps installed at the same ti
 
 ### Update and uninstall
 
-**Update:** install the new `.ipa` with Sideloadly the same way – data is kept. **Uninstall:** hold the app icon →
+**Update:** the app tells you when a new version is out and opens the release page. Install the new `.ipa` with Sideloadly the same way – data is kept. **Uninstall:** hold the app icon →
 **Remove App** → **Delete App**.
 
 ---

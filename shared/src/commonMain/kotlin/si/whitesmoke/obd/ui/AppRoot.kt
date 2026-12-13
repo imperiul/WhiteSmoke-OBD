@@ -9,12 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.AlertDialog
@@ -43,14 +38,17 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.AppServices
+import si.whitesmoke.obd.data.HomeStyle
 import si.whitesmoke.obd.obd.ConnectionState
 import si.whitesmoke.obd.ui.components.Notice
 import si.whitesmoke.obd.ui.components.NoticeKind
+import si.whitesmoke.obd.ui.components.AppIcons
 import si.whitesmoke.obd.ui.components.CoffeeButton
 import si.whitesmoke.obd.ui.components.CoffeePrompt
 import si.whitesmoke.obd.ui.screens.ConnectionScreen
 import si.whitesmoke.obd.ui.screens.DashboardScreen
 import si.whitesmoke.obd.ui.screens.DiagnosisScreen
+import si.whitesmoke.obd.ui.screens.HomeScreen
 import si.whitesmoke.obd.ui.screens.PerformanceScreen
 import si.whitesmoke.obd.ui.screens.SensorsScreen
 import si.whitesmoke.obd.ui.screens.SettingsScreen
@@ -58,13 +56,15 @@ import si.whitesmoke.obd.ui.theme.LocalStatus
 import si.whitesmoke.obd.ui.theme.WhiteSmokeTheme
 
 enum class Tab(val label: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector, val inBar: Boolean = true) {
-    DASHBOARD(R.string.tab_dashboard, Icons.Filled.Home),
-    SENSORS(R.string.tab_sensors, Icons.Filled.List),
-    PERFORMANCE(R.string.tab_performance, Icons.Filled.PlayArrow),
-    DIAGNOSIS(R.string.tab_diagnosis, Icons.Filled.Warning),
-    CONNECTION(R.string.tab_connection, Icons.Filled.Build),
+    DASHBOARD(R.string.tab_dashboard, AppIcons.Home),
+    SENSORS(R.string.tab_sensors, AppIcons.Chart),
+    PERFORMANCE(R.string.tab_performance, AppIcons.Stopwatch),
+    DIAGNOSIS(R.string.tab_diagnosis, AppIcons.Pulse),
+    CONNECTION(R.string.tab_connection, AppIcons.Car),
     // nastavitve so za ikono zobnika v zgornji vrstici (5 zavihkov je največ za telefon)
     SETTINGS(R.string.tab_settings, Icons.Filled.Settings, inBar = false),
+    // hibridni sistem ali električni pogon (FS-TOY-01, FS-EV-05): odpre se s kartice na Moji strani
+    HYBRID(R.string.hyb_title, AppIcons.Car, inBar = false),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,11 +81,12 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
         val state by app.obd.state.collectAsStateWithLifecycle()
         val insights by app.health.insights.collectAsStateWithLifecycle()
         val warnings = insights.count { it.severity >= si.whitesmoke.obd.health.Severity.WARN }
-        PlatformBackHandler(tab == Tab.SETTINGS) { tab = beforeSettings }
+        PlatformBackHandler(tab == Tab.SETTINGS || tab == Tab.HYBRID) { tab = beforeSettings }
         val vehicles by app.settings.vehicles.collectAsStateWithLifecycle()
         val activeId by app.settings.activeId.collectAsStateWithLifecycle()
         val activeVehicle = vehicles.firstOrNull { it.id == activeId }
-        androidx.compose.runtime.CompositionLocalProvider(si.whitesmoke.obd.ui.components.LocalVehicle provides activeVehicle) {
+        val hv = si.whitesmoke.obd.ui.screens.rememberHvChoice(app, activeVehicle)
+        androidx.compose.runtime.CompositionLocalProvider(si.whitesmoke.obd.ui.components.LocalVehicle provides activeVehicle, si.whitesmoke.obd.ui.components.LocalApp provides app) {
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -94,13 +95,13 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
                         titleContentColor = MaterialTheme.colorScheme.onBackground,
                     ),
                     navigationIcon = {
-                        if (tab == Tab.SETTINGS) IconButton(onClick = { tab = beforeSettings }) {
+                        if (tab == Tab.SETTINGS || tab == Tab.HYBRID) IconButton(onClick = { tab = beforeSettings }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                         }
                     },
                     title = {
                         Column {
-                            Text(stringResource(tab.label), style = MaterialTheme.typography.titleLarge)
+                            Text(stringResource(if (tab == Tab.HYBRID && hv?.electric == true) R.string.ev_title else tab.label), style = MaterialTheme.typography.titleLarge)
                             ConnectionLine(state)
                         }
                     },
@@ -149,12 +150,18 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
         ) { pad ->
             Column(Modifier.padding(pad)) {
                 when (tab) {
-                    Tab.DASHBOARD -> DashboardScreen(app, goConnect = { tab = Tab.CONNECTION }, goDiagnosis = { tab = Tab.DIAGNOSIS })
+                    Tab.DASHBOARD -> {
+                        val goHybrid = { beforeSettings = Tab.DASHBOARD; tab = Tab.HYBRID }
+                        // videz prve strani izbere uporabnik v Nastavitvah (FS-DSH-13)
+                        if (settings.homeStyle == HomeStyle.CARDS) DashboardScreen(app, { tab = Tab.CONNECTION }, { tab = Tab.DIAGNOSIS }, goHybrid)
+                        else HomeScreen(app, settings.homeStyle == HomeStyle.COCKPIT, { tab = Tab.CONNECTION }, { tab = Tab.DIAGNOSIS }, goHybrid)
+                    }
                     Tab.SENSORS -> SensorsScreen(app)
                     Tab.PERFORMANCE -> PerformanceScreen(app)
                     Tab.DIAGNOSIS -> DiagnosisScreen(app)
                     Tab.CONNECTION -> ConnectionScreen(app)
                     Tab.SETTINGS -> SettingsScreen(app)
+                    Tab.HYBRID -> si.whitesmoke.obd.ui.screens.HybridScreen(app)
                 }
             }
         }
@@ -180,7 +187,10 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
                 title = { Text(stringResource(R.string.whats_new_title, app.platform.versionName)) },
                 text = { Text(stringResource(R.string.whats_new_text)) },
             )
-        } else CoffeePrompt(app)
+        } else {
+            CoffeePrompt(app)
+            si.whitesmoke.obd.ui.components.UpdatePrompt(app, manual = tab == Tab.SETTINGS)
+        }
     }
     }
     }

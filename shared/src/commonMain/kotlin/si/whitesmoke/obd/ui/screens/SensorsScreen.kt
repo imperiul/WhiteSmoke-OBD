@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.IconButton
 import si.whitesmoke.obd.obd.LiveValue
 import si.whitesmoke.obd.obd.pid.PidDef
-import si.whitesmoke.obd.ui.components.LiveChart
 import si.whitesmoke.obd.ui.components.SensorInfoButton
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -106,6 +105,9 @@ fun SensorsScreen(app: AppServices) {
                     }
                 }
                 if (connected) RecordRow(app)
+                // obdobje velja za vse grafe na tem zaslonu
+                if (connected) Text(stringResource(R.string.chart_range), style = MaterialTheme.typography.labelMedium)
+                if (connected) si.whitesmoke.obd.ui.components.WindowPicker(s.chartWindowS) { w -> app.settings.update { it.copy(chartWindowS = w) } }
                 Text(
                     if (connected) stringResource(R.string.sensors_supported_count, available.count { !PidKeys.isGps(it.key) }) else stringResource(R.string.sensors_not_connected),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -142,11 +144,12 @@ fun SensorsScreen(app: AppServices) {
                         ZoneChip(live?.let { def.zoneOf(it.value) })
                         si.whitesmoke.obd.ui.components.StaleNote(live)
                     }
-                    SensorInfoButton(def, live)
+                    SensorInfoButton(def)
                 }
                 si.whitesmoke.obd.ui.components.TypicalRow(def, live?.value)
                 // graf zadnje minute pri vsakem senzorju: os x čas, os y vrednost (FS-GRF-01, FS-SEN-05)
-                SensorChart(app, def, live, 90.dp)
+                if (def.key == PidKeys.GPS_LAT) si.whitesmoke.obd.ui.components.CompassView(app)
+                else if (!isPosition(def.key)) SensorChart(app, def, live, 90.dp)
                 if (expanded == def.key) {
                     Text(def.description.get(), style = MaterialTheme.typography.bodyMedium)
                     Text(stringResource(R.string.sensor_code, def.command), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -173,12 +176,12 @@ private fun SensorTile(modifier: Modifier, app: AppServices, def: PidDef, live: 
         Row(verticalAlignment = Alignment.Top) {
             Text(def.name.get(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 3,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(top = 12.dp))
-            SensorInfoButton(def, live)
+            SensorInfoButton(def)
         }
         Text("${Fmt.value(def, live?.value)} ${def.unit}".trim(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         ZoneChip(live?.let { def.zoneOf(it.value) })
         si.whitesmoke.obd.ui.components.StaleNote(live)
-        SensorChart(app, def, live, 64.dp)
+        if (!isPosition(def.key)) SensorChart(app, def, live, 64.dp)
         Spacer(Modifier.weight(1f))
         IconButton(onClick = onAdd, enabled = !onDash) {
             Icon(if (onDash) Icons.Filled.Check else Icons.Filled.Add,
@@ -190,11 +193,12 @@ private fun SensorTile(modifier: Modifier, app: AppServices, def: PidDef, live: 
 /** Graf zadnje minute za senzor; dokler ni vsaj dveh vzorcev, kratko obvestilo. */
 @Composable
 private fun SensorChart(app: AppServices, def: PidDef, live: LiveValue?, height: androidx.compose.ui.unit.Dp) {
-    // live sproži ponovni izris ob vsakem novem vzorcu
-    val samples = remember(live) { app.obd.history(def.key, 60_000.0) }
-    if (samples.size >= 2) LiveChart(def, samples, 60_000.0, height = height)
-    else Text(stringResource(R.string.chart_collecting), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val s by app.settings.settings.collectAsStateWithLifecycle()
+    si.whitesmoke.obd.ui.components.SensorGraph(app, def, live, s.chartWindowS, null, height)
 }
+
+/** Koordinate, smer in natančnost nimajo smiselnega grafa – prikaže jih kompas (FS-GPS-03). */
+private fun isPosition(key: Int) = key == PidKeys.GPS_LAT || key == PidKeys.GPS_LON || key == PidKeys.GPS_BEARING || key == PidKeys.GPS_ACC
 
 /** Snemanje v CSV (FS-SNE-01): zapišejo se vrednosti senzorjev, ki so na zaslonu; ob ustavitvi okno za deljenje. */
 @Composable

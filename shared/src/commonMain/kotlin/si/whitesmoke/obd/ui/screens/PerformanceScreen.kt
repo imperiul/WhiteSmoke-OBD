@@ -12,7 +12,7 @@ import androidx.compose.material.icons.filled.Warning
 import si.whitesmoke.obd.measure.BrakeSpec
 import si.whitesmoke.obd.measure.customDistance
 import si.whitesmoke.obd.measure.BrakeTestState
-import si.whitesmoke.obd.measure.BrakeAbort
+import si.whitesmoke.obd.measure.BrakeRetry
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -94,6 +94,13 @@ fun PerformanceScreen(app: AppServices) {
         app.obd.setDemand("performance", setOf(PidKeys.SPEED))
         onDispose { app.obd.setDemand("performance", emptySet()) }
     }
+    // ob začetku in koncu meritve pokaži vrh – velika plošča stanja je vedno vidna brez pomikanja
+    val scroll = rememberScrollState()
+    val timer by app.measurements.timerState.collectAsStateWithLifecycle()
+    val brake by app.measurements.brakeTestState.collectAsStateWithLifecycle()
+    val phase = if (sub == 0) (if (timer is TimerState.Finished) 2 else if (timer is TimerState.Idle || timer is TimerState.Aborted) 0 else 1)
+        else if (sub == 1) (if (brake is BrakeTestState.Finished) 2 else if (brake is BrakeTestState.Idle) 0 else 1) else 0
+    androidx.compose.runtime.LaunchedEffect(sub, phase) { if (phase > 0) scroll.scrollTo(0) }
     Column(Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = sub, containerColor = MaterialTheme.colorScheme.background) {
             Tab(sub == 0, { sub = 0 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.perf_accel)) })
@@ -101,7 +108,7 @@ fun PerformanceScreen(app: AppServices) {
             Tab(sub == 2, { sub = 2 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.perf_records)) })
         }
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+            Modifier.fillMaxSize().verticalScroll(scroll).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Notice(stringResource(R.string.perf_disclaimer), NoticeKind.WARN, stringResource(R.string.safety_title))
@@ -126,7 +133,8 @@ private fun AccelSection(app: AppServices) {
     var customTo by rememberSaveable { mutableStateOf("100") }
     var customDist by rememberSaveable { mutableStateOf("201") }
 
-    SettingsCard(stringResource(R.string.accel_choose), si.whitesmoke.obd.ui.components.AppIcons.Tune) {
+    // med meritvijo ostane na zaslonu le velika plošča stanja (pregled iz voznikovega sedeža)
+    if (!busy && st !is TimerState.Finished) SettingsCard(stringResource(R.string.accel_choose), si.whitesmoke.obd.ui.components.AppIcons.Tune) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             RunSpec.PRESETS.forEach { p ->
                 FilterChip(selected = spec.id == p.id, enabled = !busy, onClick = { app.measurements.select(p) }, label = { Text(runLabel(p.id)) },
@@ -156,6 +164,7 @@ private fun AccelSection(app: AppServices) {
     }
 
     SectionCard {
+        if (busy) Text(runLabel(spec.id), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         val status = LocalStatus.current
         val speed = values[PidKeys.SPEED]?.value
         val speedText = speed?.let { "${Fmt.num(it, 0)} km/h" } ?: "–"
@@ -174,18 +183,23 @@ private fun AccelSection(app: AppServices) {
             is TimerState.Finished -> ResultView(app, s.result, highlight = true)
             is TimerState.Aborted -> StatusPanel(status.danger, status.dangerSoft, Icons.Filled.Warning, stringResource(abortText(s.reason)), null)
         }
+        val lastAbort by app.measurements.lastAbort.collectAsStateWithLifecycle()
+        lastAbort?.takeIf { busy }?.let { Notice(stringResource(abortText(it)) + " " + stringResource(R.string.timer_rearmed), NoticeKind.INFO) }
+        if (busy) Text(stringResource(R.string.timer_dips_ok), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (st is TimerState.Idle || st is TimerState.Finished || st is TimerState.Aborted) KeyValue(stringResource(R.string.current_speed), speedText)
         KeyValue(stringResource(R.string.sample_rate), if (diag.speedHz > 0) "${Fmt.num(diag.speedHz, 1)} Hz" else "–")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (busy) OutlinedButton(onClick = { app.measurements.cancel() }) { Text(stringResource(R.string.cancel)) }
             else Button(enabled = connected, onClick = { app.measurements.arm() }) { Text(stringResource(R.string.arm)) }
+            // nazaj na izbiro meritve
+            if (st is TimerState.Finished) OutlinedButton(onClick = { app.measurements.cancel() }) { Text(stringResource(R.string.close)) }
             if (demo && busy) Button(onClick = { app.measurements.demoLaunch() }) { Text(stringResource(R.string.demo_launch)) }
         }
         if (!connected) Text(stringResource(R.string.need_connection), style = MaterialTheme.typography.bodySmall)
         if (demo && !spec.standingStart) Text(stringResource(R.string.demo_range_hint), style = MaterialTheme.typography.bodySmall)
     }
 
-    Notice(stringResource(R.string.accel_precision), NoticeKind.INFO, stringResource(R.string.accel_precision_title))
+    if (!busy) Notice(stringResource(R.string.accel_precision), NoticeKind.INFO, stringResource(R.string.accel_precision_title))
 
     SectionCard(title = stringResource(R.string.history)) {
         val mine = results.filter { it.spec.id == spec.id }
@@ -312,6 +326,8 @@ private fun ResultView(app: AppServices, r: AccelResult, highlight: Boolean) {
     r.spec.distanceM?.let { d -> KeyValue(stringResource(R.string.speed_at_402, Fmt.num(d, 0)), "${Fmt.num(r.endKmh, 1)} km/h") }
     r.split100S?.let { KeyValue(stringResource(R.string.split_100), "${Fmt.num(it, 2)} s") }
     KeyValue(stringResource(R.string.max_speed), "${Fmt.num(r.maxKmh, 0)} km/h")
+    val dip = PerfMath.maxDip(r.trace)
+    if (dip >= 3) Text(stringResource(R.string.accel_dip, Fmt.num(dip, 0)), style = MaterialTheme.typography.bodySmall)
     KeyValue(stringResource(R.string.distance), "${Fmt.num(r.distanceM, 0)} m")
     KeyValue(stringResource(R.string.sample_rate), "${Fmt.num(r.sampleHz, 1)} Hz")
     val sp = PerfMath.splits(r.trace, r.spec.fromKmh, r.spec.toKmh)
@@ -435,7 +451,7 @@ private fun BrakeTestCard(app: AppServices, current: Double?) {
     var to by rememberSaveable { mutableStateOf("0") }
     val speedText = current?.let { "${Fmt.num(it, 0)} km/h" } ?: "–"
 
-    SettingsCard(stringResource(R.string.brake_test_title), si.whitesmoke.obd.ui.components.AppIcons.Tune,
+    if (!busy && st !is BrakeTestState.Finished) SettingsCard(stringResource(R.string.brake_test_title), si.whitesmoke.obd.ui.components.AppIcons.Tune,
         subtitle = stringResource(R.string.brake_test_text)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             BrakeSpec.PRESETS.forEach { p ->
@@ -456,13 +472,17 @@ private fun BrakeTestCard(app: AppServices, current: Double?) {
     }
 
     SectionCard {
+        if (busy) Text(brakeLabel(spec), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         when (val s = st) {
             BrakeTestState.Idle -> Text(stringResource(R.string.brake_test_idle, brakeLabel(spec)))
-            is BrakeTestState.Approach -> if (s.near)
+            is BrakeTestState.Approach -> {
+                s.retry?.let { Notice(stringResource(if (it == BrakeRetry.RELEASED) R.string.brake_retry_released else R.string.brake_retry_slow), NoticeKind.INFO) }
+                if (s.near)
                 StatusPanel(status.warn, status.warnSoft, Icons.Filled.Warning, stringResource(R.string.brake_test_near, Fmt.num(spec.fromKmh, 0)), speedText)
             else
                 StatusPanel(MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceVariant, si.whitesmoke.obd.ui.components.AppIcons.Gauge,
                     stringResource(R.string.brake_test_approach, Fmt.num(spec.fromKmh, 0)), speedText)
+            }
             is BrakeTestState.Ready -> StatusPanel(status.ok, status.okSoft, Icons.Filled.Check,
                 stringResource(R.string.brake_test_ready), "${Fmt.num(s.kmh, 0)} km/h", big = true) {
                 Text(stringResource(R.string.brake_test_ready_text, Fmt.num(spec.fromKmh, 0)), style = MaterialTheme.typography.bodyMedium)
@@ -480,16 +500,16 @@ private fun BrakeTestCard(app: AppServices, current: Double?) {
                     KeyValue(stringResource(R.string.time), "${Fmt.num(e.durationS, 2)} s")
                     KeyValue(stringResource(R.string.avg_decel), "${Fmt.num(e.avgDecel, 1)} m/s² (${Fmt.num(e.avgDecel / G, 2)} g)")
                     KeyValue(stringResource(R.string.peak_decel), "${Fmt.num(e.peakDecel, 1)} m/s²")
+                    if (e.normalized) Text(stringResource(R.string.brake_normalized, Fmt.num(e.startKmh, 0), Fmt.num(spec.fromKmh, 0)), style = MaterialTheme.typography.bodySmall)
                     if (best != null && best.timestampMs == e.timestampMs) Text(stringResource(R.string.new_record), fontWeight = FontWeight.Bold, color = status.ok)
                 }
                 if (e.trace.size > 1) TraceChart(e.trace.map { it.tS to it.kmh }, markY = spec.toKmh.takeIf { it > 0 })
             }
-            is BrakeTestState.Aborted -> StatusPanel(status.danger, status.dangerSoft, Icons.Filled.Warning,
-                stringResource(if (s.reason == BrakeAbort.SPEED_ROSE) R.string.brake_abort_rose else R.string.brake_abort_timeout), null)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (busy) OutlinedButton(onClick = { app.measurements.cancelBrake() }) { Text(stringResource(R.string.cancel)) }
             else Button(enabled = connected, onClick = { app.measurements.armBrake() }) { Text(stringResource(R.string.arm)) }
+            if (st is BrakeTestState.Finished) OutlinedButton(onClick = { app.measurements.cancelBrake() }) { Text(stringResource(R.string.close)) }
             if (demo && busy && st !is BrakeTestState.Running) Button(onClick = { app.measurements.demoBrake(spec.fromKmh + 5) }) {
                 Text(stringResource(R.string.demo_brake, spec.fromKmh.toInt()))
             }

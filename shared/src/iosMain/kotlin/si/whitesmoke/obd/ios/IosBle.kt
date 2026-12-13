@@ -2,6 +2,7 @@
 
 package si.whitesmoke.obd.ios
 
+import si.whitesmoke.obd.i18n.tr
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
@@ -85,7 +86,7 @@ class BleCentral : NSObject(), CBCentralManagerDelegateProtocol {
         try {
             withTimeout(8_000) { poweredOn.await() }
         } catch (e: Exception) {
-            throw ObdIoException("Bluetooth ni vklopljen ali ni dovoljen.", e)
+            throw ObdIoException(tr("Bluetooth ni vklopljen ali ni dovoljen.", "Bluetooth is off or not allowed."), e)
         }
     }
 
@@ -131,7 +132,7 @@ class BleCentral : NSObject(), CBCentralManagerDelegateProtocol {
             withTimeout(15_000) { waiter.await() }
         } catch (e: Exception) {
             manager.cancelPeripheralConnection(p)
-            throw if (e is ObdIoException) e else ObdIoException("Adapter BLE se ni odzval.", e)
+            throw if (e is ObdIoException) e else ObdIoException(tr("Adapter BLE se ni odzval.", "The BLE adapter did not respond."), e)
         } finally {
             connectWaiters.remove(id)
         }
@@ -149,7 +150,7 @@ class BleCentral : NSObject(), CBCentralManagerDelegateProtocol {
     @ObjCSignatureOverride
     override fun centralManager(central: CBCentralManager, didFailToConnectPeripheral: CBPeripheral, error: NSError?) {
         connectWaiters[didFailToConnectPeripheral.identifier.UUIDString]
-            ?.completeExceptionally(ObdIoException("Povezava BLE ni uspela: " + (error?.localizedDescription ?: "")))
+            ?.completeExceptionally(ObdIoException(tr("Povezava BLE ni uspela: ", "BLE connection failed: ") + (error?.localizedDescription ?: "")))
     }
 
     @ObjCSignatureOverride
@@ -183,12 +184,12 @@ class IosBleTransport(private val peripheral: CBPeripheral, override val label: 
             withTimeout(15_000) { ready.await() }
         } catch (e: Exception) {
             close()
-            throw if (e is ObdIoException) e else ObdIoException("Adapter BLE se ni odzval.", e)
+            throw if (e is ObdIoException) e else ObdIoException(tr("Adapter BLE se ni odzval.", "The BLE adapter did not respond."), e)
         }
     }
 
     override suspend fun write(bytes: ByteArray) {
-        val c = writeChar ?: throw ObdIoException("Ni BLE značilnosti za pisanje.")
+        val c = writeChar ?: throw ObdIoException(tr("Ni BLE značilnosti za pisanje.", "No writable BLE characteristic."))
         val withResponse = (c.properties and CBCharacteristicPropertyWriteWithoutResponse) == 0uL
         val type = if (withResponse) CBCharacteristicWriteWithResponse else CBCharacteristicWriteWithoutResponse
         for (part in bytes.toList().chunked(20)) {
@@ -214,7 +215,7 @@ class IosBleTransport(private val peripheral: CBPeripheral, override val label: 
     private fun servicesDiscovered(error: NSError?) {
         val services = peripheral.services?.filterIsInstance<CBService>().orEmpty()
         if (error != null || services.isEmpty()) {
-            ready.completeExceptionally(ObdIoException("Naprava nima znane BLE storitve za ELM327."))
+            ready.completeExceptionally(ObdIoException(tr("Naprava nima znane BLE storitve za ELM327.", "The device has no known BLE service for ELM327.")))
             return
         }
         pendingServices = services.size
@@ -234,7 +235,7 @@ class IosBleTransport(private val peripheral: CBPeripheral, override val label: 
             peripheral.setNotifyValue(true, forCharacteristic = notify)
             return
         }
-        ready.completeExceptionally(ObdIoException("Naprava nima znane BLE storitve za ELM327."))
+        ready.completeExceptionally(ObdIoException(tr("Naprava nima znane BLE storitve za ELM327.", "The device has no known BLE service for ELM327.")))
     }
 
     private class Delegate(private val t: IosBleTransport) : NSObject(), CBPeripheralDelegateProtocol {

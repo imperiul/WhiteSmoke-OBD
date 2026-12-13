@@ -76,7 +76,7 @@ fun DiagnosisScreen(app: AppServices) {
             Tab(sub == 3, { sub = 3 }, text = { Text(stringResource(R.string.clr_tab), maxLines = 1) })
         }
         when (sub) {
-            0 -> InsightsPane(app, insights)
+            0 -> InsightsPane(app, insights) { sub = 1 }
             1 -> DtcScreen(app)
             2 -> MonitorPane(app)
             else -> ClearCodesPane(app)
@@ -85,7 +85,7 @@ fun DiagnosisScreen(app: AppServices) {
 }
 
 @Composable
-private fun InsightsPane(app: AppServices, insights: List<Insight>) {
+private fun InsightsPane(app: AppServices, insights: List<Insight>, openCodes: () -> Unit) {
     val state by app.obd.state.collectAsStateWithLifecycle()
     val s by app.settings.settings.collectAsStateWithLifecycle()
     val drives by app.settings.drives.collectAsStateWithLifecycle()
@@ -93,18 +93,55 @@ private fun InsightsPane(app: AppServices, insights: List<Insight>) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Notice(stringResource(R.string.health_disclaimer), NoticeKind.INFO, stringResource(R.string.health_disclaimer_title))
         if (state !is ConnectionState.Connected) {
             Text(stringResource(R.string.health_connect_first), style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
+        SystemsCard(app, insights, openCodes)
         if (insights.isEmpty()) Text(stringResource(R.string.health_collecting), style = MaterialTheme.typography.bodyMedium)
         // najprej nevarno, nato opozorila, informacije in na koncu »vse v redu«
         insights.sortedWith(compareByDescending<Insight> { it.severity }.thenBy { it.kind.ordinal }).forEach { InsightCard(it) }
+        ReportCard(app, insights)
+        Notice(stringResource(R.string.health_disclaimer), NoticeKind.INFO, stringResource(R.string.health_disclaimer_title))
         Text(
             stringResource(R.string.health_basis, drives.size) + " " +
                 stringResource(if (s.healthBackground) R.string.health_bg_on else R.string.health_bg_off),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Poročilo za mehanika (FS-HLT-05): manjkajoče podatke najprej prebere, nato pokaže besedilo za kopiranje. */
+@Composable
+private fun ReportCard(app: AppServices, insights: List<Insight>) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var text by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    si.whitesmoke.obd.ui.components.SectionCard(title = stringResource(R.string.report_title)) {
+        Text(stringResource(R.string.report_text), style = MaterialTheme.typography.bodySmall)
+        si.whitesmoke.obd.ui.components.Button(enabled = !busy, onClick = {
+            busy = true
+            scope.launch {
+                try {
+                    if (app.obd.dtc.value !is si.whitesmoke.obd.obd.DtcResult.Codes) app.obd.readCodes()
+                    if (app.obd.readiness.value == null) app.obd.readReadiness()
+                    if (app.obd.freezeFrame.value == null) app.obd.readFreezeFrame()
+                    val ecus = app.obd.ecuCodes.value.mapNotNull { (e, r) -> (r as? si.whitesmoke.obd.obd.EcuDtc.Codes)?.let { e.label.get() to it.codes } }.toMap()
+                    text = si.whitesmoke.obd.health.VehicleReport.build(app.settings.activeVehicle, app.obd.dtc.value, app.obd.freezeFrame.value,
+                        app.obd.readiness.value, insights, app.obd.values.value, ecus,
+                        si.whitesmoke.obd.platform.formatDateTimeShort(si.whitesmoke.obd.platform.currentTimeMillis(), si.whitesmoke.obd.i18n.Lang.current.name.lowercase()))
+                } finally { busy = false }
+            }
+        }) { Text(stringResource(R.string.report_make)) }
+    }
+    text?.let { t ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { text = null },
+            title = { Text(stringResource(R.string.report_title)) },
+            text = { androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(t, style = MaterialTheme.typography.bodySmall, modifier = Modifier.verticalScroll(rememberScrollState())) } },
+            confirmButton = { si.whitesmoke.obd.ui.components.Button(onClick = { app.platform.copyText(t) }) { Text(stringResource(R.string.hyb_copy)) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { text = null }) { Text(stringResource(R.string.close)) } },
         )
     }
 }

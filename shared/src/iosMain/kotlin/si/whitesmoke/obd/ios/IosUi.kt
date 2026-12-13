@@ -90,7 +90,7 @@ class IosUi(private val location: IosLocation) : PlatformUi {
             val t = transportFor(d) ?: return
             // adapter si zapomni izbrano vozilo (vsako vozilo ima svojega)
             app.settings.updateVehicle(active.id) { it.copy(device = d) }
-            app.obd.connect(t)
+            app.obd.connect(t, reopen = { transportFor(d) })
         }
 
         Notice(stringResource(R.string.ios_adapter_note), NoticeKind.INFO)

@@ -81,9 +81,9 @@ object AndroidUi : PlatformUi {
             val a = adapter ?: return
             // adapter si zapomni izbrano vozilo (vsako vozilo ima svojega)
             app.settings.updateVehicle(active.id) { it.copy(device = d) }
-            val t = if (d.ble) BleTransport(ctx.applicationContext, a.getRemoteDevice(d.address), d.name)
+            fun open() = if (d.ble) BleTransport(ctx.applicationContext, a.getRemoteDevice(d.address), d.name)
             else BluetoothClassicTransport(a, d.address, d.name)
-            app.obd.connect(t)
+            app.obd.connect(open(), reopen = ::open)
         }
 
         when {

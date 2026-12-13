@@ -13,35 +13,46 @@ plain language. No ads, no tracking, no account. Licensed under Apache 2.0 – u
 ## Screenshots
 
 <p align="center">
-<img src="docs/promo/01-dashboard.png" width="250" alt="My view: key values, gauges and charts">
-<img src="docs/promo/02-diagnosis.png" width="250" alt="Trouble codes with causes and fixes">
-<img src="docs/promo/03-performance.png" width="250" alt="0–100 km/h measurement with split times and chart">
+<img src="docs/promo/01-dashboard.png" width="200" alt="Clear status: the verdict in one sentence and tiles with trends">
+<img src="docs/promo/07-electric.png" width="200" alt="Electric drive: live energy flow and battery">
+<img src="docs/promo/08-hybrid.png" width="200" alt="Hybrid system: engine, motor and battery">
+<img src="docs/promo/06-dark.png" width="200" alt="Cockpit look in the dark theme">
 </p>
 <p align="center">
-<img src="docs/promo/04-sensors.png" width="250" alt="Sensors with plain-language explanations">
-<img src="docs/promo/05-hud.png" width="250" alt="Mirrored head-up display for the windscreen">
-<img src="docs/promo/06-dark.png" width="250" alt="Dark theme">
+<img src="docs/promo/02-diagnosis.png" width="200" alt="Trouble codes with causes and fixes">
+<img src="docs/promo/03-performance.png" width="200" alt="0–100 km/h measurement with split times and chart">
+<img src="docs/promo/04-sensors.png" width="200" alt="Sensors with plain-language explanations">
+<img src="docs/promo/05-hud.png" width="200" alt="Mirrored head-up display for the windscreen">
 </p>
 
 Screenshots show the built-in demo vehicle (simulated data).
 
 ## Features
 
-- **Reads, does not tamper:** a closed list of allowed commands (AT setup, Mode 01, 03, 07, 0A, 06, 09). Coding,
-  actuator tests and similar are rejected before they reach the adapter. **The only exception is clearing trouble
-  codes (Mode 04)** – only after a double confirmation by the user and at their own risk.
+- **Reads, does not tamper:** every command passes a closed allow-list (adapter setup, OBD2 read modes, and read-only
+  requests to a fixed list of hybrid/battery control units). Coding, actuator tests and similar are rejected before they reach
+  the adapter. **The only exception is clearing trouble codes** – only after a double confirmation by the user and at their
+  own risk.
 - **Works with cheap clones:** strictly sequential command queue, tolerant parsing, unsupported optional commands
-  are skipped, three speed profiles.
-- **My view:** key values as horizontal bars (oil, coolant, battery, boost; on hybrids the main battery), your own
-  choice and order of sensors, digital / analog / both, charts.
-- **Sensors:** ~200 parameters (the whole SAE J1979 standard) with normal ranges, an "i" button with a plain-language
-  explanation, charts, live phone GPS, CSV recording and HUD (mirrored) mode.
-- **Diagnosis:** warnings and predictions, trouble codes with explanations, causes and fixes, controller self-tests
-  (misfires per cylinder), readiness for the roadworthiness test, clearing codes in a separate tab.
+  are skipped, three speed profiles. Capable adapters (e.g. OBDLink MX+) are recognised and read faster; a dropped
+  connection is restored automatically.
+- **My view in three looks:** *Clear status* (the verdict in one sentence and tiles with trends), *Cockpit* (large rev counter
+  and gauges) or your own cards. Cold-engine marking with a suggested rev limit.
+- **Electric and hybrid cars (experimental):** live energy-flow picture, charge, power, battery health, cells and
+  temperatures for Hyundai/Kia, the Volkswagen group, Nissan, Renault/Dacia, MG, Peugeot/Citroën/Opel/Fiat, Ford, Chevrolet,
+  BYD, Volvo/Polestar, Mercedes-Benz, Honda, Mitsubishi and Toyota/Lexus hybrids. Read only; what is shown depends on the
+  model ([list](docs/NAVODILA_EN.md#72-which-cars)).
+- **Sensors:** ~200 parameters (the whole SAE J1979 standard) with normal ranges and a page that explains what, how much, why,
+  when and how; charts from 60 s to 1 h, compass with the path driven, CSV recording and HUD (mirrored) mode.
+- **Diagnosis:** overview by vehicle system, warnings and predictions, trouble codes with explanations, causes and fixes,
+  conditions at the fault (freeze frame), self-tests (misfires per cylinder), readiness for the roadworthiness test, a report
+  for a mechanic. On Toyota/Lexus also the codes of ABS/VSC, airbags, hybrid system and more.
 - **Performance:** 0–100 km/h, 0–402 m, custom ranges and distances, split times, five chart types, compare up to six
   runs (also from different vehicles), braking distance and target braking. Results are for information only.
 - **Vehicles:** recognition from VIN, several vehicle profiles; engine data from free public sources (RDW, EPA, NHTSA)
   only when you press the button.
+- **Updates:** the app checks GitHub for a new version at most once a day (can be turned off), then downloads, verifies
+  and offers to install it. On iPhone it opens the release page.
 - **Languages:** English (default), German, French, Spanish, Italian, Portuguese, Polish, Slovenian.
 - **iPhone:** the same functions with a Bluetooth LE or Wi-Fi ELM327 adapter (classic-Bluetooth adapters do not work on
   iPhone). Not in the App Store – installed from the release page with Sideloadly or SideStore and a free Apple ID.

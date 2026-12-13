@@ -3,7 +3,7 @@ package si.whitesmoke.obd
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import si.whitesmoke.obd.measure.BrakeAbort
+import si.whitesmoke.obd.measure.BrakeRetry
 import si.whitesmoke.obd.measure.BrakeSpec
 import si.whitesmoke.obd.measure.BrakeTest
 import si.whitesmoke.obd.measure.BrakeTestState
@@ -18,7 +18,7 @@ class BrakeTestTest {
         while (v < top) { st = test.feed(t * 1000, v.roundToInt().toDouble()); onState(st); v += 2.0; t += 0.2 }
         repeat(10) { st = test.feed(t * 1000, top); onState(st); t += 0.2 }
         var vb = top
-        while (st !is BrakeTestState.Finished && st !is BrakeTestState.Aborted && t < 120) {
+        while (st !is BrakeTestState.Finished && t < 120) {
             vb = maxOf(0.0, vb - a * 3.6 * 0.2)
             st = test.feed(t * 1000, vb.roundToInt().toDouble()); onState(st); t += 0.2
         }
@@ -45,11 +45,42 @@ class BrakeTestTest {
         assertEquals(50.0, e.endKmh, 0.01)
     }
 
-    @Test fun speedRisingAborts() {
+    /** spust plina in rahlo prilagajanje hitrosti ne sprožita meritve (prej se je začela že pri 49 km/h) */
+    @Test fun coastingDoesNotStart() {
         val b = BrakeTest(BrakeSpec(50.0, 0.0), now = { 0L })
-        b.feed(0.0, 52.0); b.feed(200.0, 49.0); b.feed(400.0, 47.0)
-        assertTrue(b.state is BrakeTestState.Running)
-        assertEquals(BrakeTestState.Aborted(BrakeAbort.SPEED_ROSE), b.feed(600.0, 60.0))
+        var t = 0.0
+        for (v in listOf(45, 50, 52, 52, 51, 51, 50, 50, 49, 49, 48, 48, 49, 50, 51)) { b.feed(t, v.toDouble()); t += 200
+            assertTrue("pri $v: ${b.state}", b.state !is BrakeTestState.Running) }
+        assertTrue(b.state is BrakeTestState.Ready)
+    }
+
+    /** zaviranje se začne malo pod izbrano hitrostjo: šteje in se preračuna na 50 km/h */
+    @Test fun slightlyTooSlowIsNormalized() {
+        val st = drive(BrakeTest(BrakeSpec(50.0, 0.0), now = { 0L }), 47.0, 8.0)
+        val e = (st as BrakeTestState.Finished).event
+        assertTrue(e.normalized)
+        assertEquals(12.1, e.distanceM, 1.5)
+        assertEquals(47.0, e.startKmh, 0.01)
+    }
+
+    /** popuščena zavora: brez napake, plošča čaka na nov poskus, ki nato uspe */
+    @Test fun releaseKeepsArmed() {
+        val b = BrakeTest(BrakeSpec(50.0, 0.0), now = { 0L })
+        var t = 0.0
+        for (v in listOf(52, 52, 52, 46, 40, 36, 36, 36, 37, 37, 38, 38, 39, 40)) { b.feed(t, v.toDouble()); t += 200 }
+        assertEquals(BrakeRetry.RELEASED, (b.state as BrakeTestState.Approach).retry)
+        var st = b.state
+        for (v in listOf(45, 50, 53, 53, 53, 47, 41, 35, 29, 23, 17, 11, 5, 0)) { st = b.feed(t, v.toDouble()); t += 200 }
+        assertTrue("$st", st is BrakeTestState.Finished)
+    }
+
+    /** počasen klon (2 vzorca na sekundo) še vedno zazna zaviranje */
+    @Test fun worksAtTwoHertz() {
+        val b = BrakeTest(BrakeSpec(80.0, 0.0), now = { 0L })
+        var t = 0.0; var st = b.state
+        for (v in listOf(60, 70, 80, 84, 84, 84, 73, 60, 48, 35, 22, 10, 0)) { st = b.feed(t, v.toDouble()); t += 500 }
+        val e = (st as BrakeTestState.Finished).event
+        assertEquals((80 / 3.6) * (80 / 3.6) / (2 * 7.0), e.distanceM, 6.0)
     }
 
     @Test fun specIdRoundTrip() {

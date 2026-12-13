@@ -1,5 +1,10 @@
 package si.whitesmoke.obd.obd.elm
 
+import si.whitesmoke.obd.i18n.tr
+import si.whitesmoke.obd.obd.ev.HvCatalog
+import si.whitesmoke.obd.obd.toyota.ToyotaEcu
+import si.whitesmoke.obd.obd.toyota.ToyotaHybridCatalog
+
 /**
  * Varovalo SAMO ZA BRANJE (URS-VAR-01, FS-ELM-01).
  *
@@ -7,56 +12,114 @@ package si.whitesmoke.obd.obd.elm
  *  - nastavitve samega vmesnika ELM327 (ne vozila): ATZ, ATE0, ATL0, ATS0, ATH0, ATSP0, ATI, ATRV, ATDPN,
  *    neobvezno ATAT0/1/2, AT@1 in ATSTxx (poceni kloni nanje vrnejo "?", kar se elegantno preskoči),
  *  - Mode 01 (žive vrednosti), tudi z neobvezno števko števila odgovorov (npr. "010C1"),
+ *  - Mode 01 z več PID-i hkrati (npr. "010C0D05", 2–6; zahteva lastnika 12. 12. 2026 – zmogljivi adapterji),
+ *  - "STI" in "STDI": ime čipa in adapterja OBDLink (podatek o adapterju, ne gre na vodilo vozila),
+ *  - Mode 02, okvir 00 (zamrznjena slika ob napaki, npr. "020C00") – samo branje,
  *  - Mode 03 (pasivno branje shranjenih napak) – točno "03",
  *  - Mode 07 (čakajoče napake) – točno "07" in Mode 0A (trajne napake) – točno "0A" (odločitev lastnika 7. 12. 2026),
  *  - Mode 09 PID 02 (branje VIN, identifikacijske številke vozila) – točno "0902" (odločitev lastnika 6. 12. 2026),
  *  - Mode 09 informacije o krmilniku: 0900 (podprte), 0904 (kalibracija), 0906 (CVN), 0908/090B (števci
  *    delovanja nadzornikov), 090A (ime krmilnika) – odločitev lastnika 7. 12. 2026,
  *  - Mode 06 (rezultati samopreverjanj krmilnika: izpadi vžiga, katalizator, lambda sonde) – "06" + številka
- *    nadzornika (MID), npr. "0600", "06A2" (odločitev lastnika 7. 12. 2026).
+ *    nadzornika (MID), npr. "0600", "06A2" (odločitev lastnika 7. 12. 2026),
+ *  - Toyota / Lexus (odločitev lastnika 8. 12. 2026, FS-TOY): izbira krmilnika z ATSH samo na naslove iz [ToyotaEcu]
+ *    (in nazaj na 7DF), filter odgovora ATCRA samo na pripadajoče naslove in ATAR (samodejno); Mode 22 (branje po
+ *    identifikatorju) samo z identifikatorji iz [ToyotaHybridCatalog] za TRENUTNO izbrani krmilnik; branje napak
+ *    drugih krmilnikov "19020D" (UDS), "13" (KWP) in "03",
+ *  - električna in hibridna vozila drugih znamk (zahteva lastnika 12. 12. 2026, FS-EV): naslovi in ukazi Mode 21 / 22
+ *    samo iz [HvCatalog] in samo za TRENUTNO izbrani krmilnik; zanje še nastavitve vmesnika ATSP6–9 (11- ali 29-bitni
+ *    naslovi), ATCP (prednost naslova) in ATFCSH / ATFCSD300000 / ATFCSM (potrditev večokvirnega odgovora). Na teh
+ *    krmilnikih ni dovoljeno nič drugega – niti branje niti brisanje napak.
  *
- * Edina izjema od branja je **brisanje napak OBD – točno "04"** (odločitev lastnika 7. 12. 2026, FS-DTC-09). Ta ukaz
- * redna pot ([isAllowed]) še vedno zavrne; dovoljen je le z izrecnim dovoljenjem [ClearPermit], ki ga ustvari samo
- * [si.whitesmoke.obd.obd.ObdManager.clearCodes] po dvojni potrditvi uporabnika.
+ * Brisanje napak (edina izjema od branja) je dovoljeno le z izrecnim dovoljenjem [ClearPermit], ki ga ustvari samo
+ * [si.whitesmoke.obd.obd.ObdManager] po dvojni potrditvi uporabnika:
+ *  - "04" na privzetem naslovu (krmilnik motorja – odločitev 7. 12. 2026, FS-DTC-09),
+ *  - "14FFFFFF" (UDS), "14FF00" (KWP) ali "04" na krmilniku, ki ima [ToyotaEcu.clearAllowed] (ABS/VSC, instrumentna
+ *    plošča, klima – odločitev 8. 12. 2026). Krmilnika hibrida in baterije ter zračnih blazin se ne briše.
  *
- * Vse ostalo (npr. 0400, 08, 14, 2E, 31, ATSH, ATWS, ATPP …) sproži [ReadOnlyViolation].
+ * Vse ostalo (npr. 0400, 08, 2E, 31, 27, 10, ATSH na drug naslov, ATWS, ATPP …) sproži [ReadOnlyViolation].
  * Seznam je namenoma "dovoli samo znano" in ne "prepovej znano slabo".
  */
 object CommandPolicy {
 
     private val allowedAt = setOf(
         "ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0", "ATI", "ATRV", "ATDPN",
-        "ATAT0", "ATAT1", "ATAT2", "AT@1",
+        "ATAT0", "ATAT1", "ATAT2", "AT@1", "ATAR",
+        "STI", "STDI",
+        "ATSP6", "ATSP7", "ATSP8", "ATSP9", "ATFCSD300000", "ATFCSM0", "ATFCSM1",
     )
     private val atTimeout = Regex("^ATST[0-9A-F]{2}$")
     private val mode01 = Regex("^01[0-9A-F]{2}[1-9]?$")
+    private val mode01Batch = Regex("^01([0-9A-F]{2}){2,6}$")
+    private val freezeFrame = Regex("^02[0-9A-F]{2}00$")
     /** pasivno branje: 03 shranjene, 07 čakajoče, 0A trajne napake; Mode 09: VIN in podatki o krmilniku */
     private val readCodes = setOf("03", "07", "0A", "0900", "0902", "0904", "0906", "0908", "090A", "090B")
     /** Mode 06: rezultati samopreverjanj (samo branje) */
     private val mode06 = Regex("^06[0-9A-F]{2}$")
+    private val mode22 = Regex("^22([0-9A-F]{4})$")
+
+    /** privzeti (funkcionalni) naslov OBD za 11-bitni CAN */
+    const val DEFAULT_HEADER = "7DF"
+
+    /** privzeti (funkcionalni) naslov OBD za 29-bitni CAN */
+    const val DEFAULT_HEADER_29 = "DB33F1"
+
+    private val headers = ToyotaEcu.entries.map { it.tx }.toSet() + HvCatalog.allowed.keys + DEFAULT_HEADER + DEFAULT_HEADER_29
+    private val receive = ToyotaEcu.entries.map { it.rx }.toSet() + HvCatalog.receive
+
+    /** branje napak na drugih krmilnikih (le, ko je izbran krmilnik iz [ToyotaEcu]) */
+    private val ecuReadCodes = setOf("19020D", "13")
 
     fun normalize(command: String): String = command.uppercase().replace(" ", "").trim()
 
-    fun isAllowed(command: String): Boolean {
-        val c = normalize(command)
-        if (c.isEmpty()) return false
-        return c in allowedAt || atTimeout.matches(c) || mode01.matches(c) || mode06.matches(c) || c in readCodes
-    }
+    /** Ali je ukaz dovoljen na privzetem naslovu (brez izbranega krmilnika). */
+    fun isAllowed(command: String): Boolean = isAllowed(command, null, null)
 
-    /** edini ukaz, ki ni branje: brisanje napak OBD (Mode 04) */
+    /** edini ukaz, ki ni branje, na privzetem naslovu: brisanje napak OBD (Mode 04) */
     const val CLEAR_CODES = "04"
 
-    /** Ali je ukaz dovoljen; "04" samo z [permit]. */
-    fun isAllowed(command: String, permit: ClearPermit?): Boolean =
-        isAllowed(command) || (permit != null && normalize(command) == CLEAR_CODES)
+    /** Brisanje napak na drugem krmilniku (UDS / KWP). */
+    const val CLEAR_UDS = "14FFFFFF"
+    const val CLEAR_KWP = "14FF00"
 
-    fun requireAllowed(command: String, permit: ClearPermit? = null) {
-        if (!isAllowed(command, permit)) throw ReadOnlyViolation(command)
+    /** Ali je ukaz dovoljen; [header] = trenutno izbrani krmilnik (null ali 7DF = privzeto), brisanje samo s [permit]. */
+    fun isAllowed(command: String, permit: ClearPermit?, header: String? = null): Boolean {
+        val c = normalize(command)
+        if (c.isEmpty()) return false
+        // nastavitve vmesnika veljajo ne glede na izbrani krmilnik
+        if (c in allowedAt || atTimeout.matches(c)) return true
+        if (c.startsWith("ATSH")) return c.removePrefix("ATSH") in headers
+        if (c.startsWith("ATCRA")) return c.removePrefix("ATCRA") in receive
+
+        if (c.startsWith("ATFCSH")) return c.removePrefix("ATFCSH") in HvCatalog.flowHeaders
+        if (c.startsWith("ATCP")) return c.removePrefix("ATCP") in HvCatalog.priorities
+
+        HvCatalog.allowed[header]?.let { return c in it } // električna in hibridna vozila: le naštete poizvedbe
+        val default = header == null || header == DEFAULT_HEADER || header == DEFAULT_HEADER_29
+        val ecu = if (default) null else ToyotaEcu.byTx(header)
+        if (!default && ecu == null) return false // neznan naslov – nič proti vozilu
+
+        if (ecu == null) {
+            if (mode01.matches(c) || mode01Batch.matches(c) || freezeFrame.matches(c) || mode06.matches(c) || c in readCodes) return true
+            return permit != null && c == CLEAR_CODES
+        }
+        // izbran je drug krmilnik: samo branje iz kataloga, napake in (z dovoljenjem) brisanje napak
+        mode22.matchEntire(c)?.let { m ->
+            val did = m.groupValues[1].toInt(16)
+            return did in ToyotaHybridCatalog.allowed[ecu].orEmpty()
+        }
+        if (c in ecuReadCodes || c == "03") return true
+        if (permit != null && ecu.clearAllowed && (c == CLEAR_UDS || c == CLEAR_KWP || c == CLEAR_CODES)) return true
+        return false
+    }
+
+    fun requireAllowed(command: String, permit: ClearPermit? = null, header: String? = null) {
+        if (!isAllowed(command, permit, header)) throw ReadOnlyViolation(command)
     }
 }
 
-/** Izrecno dovoljenje za brisanje napak (Mode 04) – ustvari se šele po dvojni potrditvi uporabnika. */
+/** Izrecno dovoljenje za brisanje napak – ustvari se šele po dvojni potrditvi uporabnika. */
 class ClearPermit internal constructor()
 
 class ReadOnlyViolation(command: String) :
-    IllegalArgumentException("Ukaz \"$command\" ni dovoljen – aplikacija deluje samo v načinu branja.")
+    IllegalArgumentException(tr("Ukaz \"$command\" ni dovoljen – aplikacija deluje samo v načinu branja.", "Command \"$command\" is not allowed – the app only reads."))

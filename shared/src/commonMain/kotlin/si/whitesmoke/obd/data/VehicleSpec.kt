@@ -9,6 +9,7 @@ enum class FuelType(val label: L) {
     DIESEL(L("dizel", "diesel")),
     HYBRID(L("hibrid", "hybrid")),
     GAS(L("plin (LPG/CNG)", "gas (LPG/CNG)")),
+    ELECTRIC(L("elektrika", "electric")),
 }
 
 /**

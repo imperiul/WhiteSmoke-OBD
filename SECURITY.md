@@ -6,7 +6,7 @@ Only the latest release receives security fixes.
 
 | Version | Supported |
 |---|---|
-| 2.0.x (latest) | yes |
+| 2.1.x (latest) | yes |
 | older | no |
 
 ## Reporting a vulnerability
@@ -23,14 +23,23 @@ person, so there is no bug bounty. Fixed issues are mentioned in the release not
 ## Security design in short
 
 - **Read-only towards the vehicle.** Every command sent to the ELM327 adapter passes a closed
-  allow-list (`CommandPolicy`); commands that could change the vehicle (Mode 08, 2E, 31, ATSH …)
-  are never sent. The only exception is clearing trouble codes (Mode 04), which needs two
-  explicit confirmations by the user.
+  allow-list (`CommandPolicy`); commands that could change the vehicle (Mode 08, 2E, 2F, 31 …)
+  are never sent. Another control unit can be addressed (`ATSH`) only at predefined addresses and
+  only with the read identifiers listed for that unit.
+- **Clearing trouble codes is the only exception.** It needs two explicit confirmations by the
+  user and is limited to the engine (Mode 04) and, on Toyota/Lexus, the ABS/VSC, instrument
+  cluster and air-conditioning units. Airbag, hybrid and high-voltage battery units are never
+  cleared.
 - **No accounts, no server, no analytics, no ads.** Settings and drive summaries stay on the
   phone and are excluded from cloud backup and device transfer. Location is never stored.
-- **Internet only on request.** The vehicle data lookup (RDW, NHTSA vPIC, EPA fueleconomy.gov)
-  runs only when the user presses the button, over HTTPS to those three hosts only, and sends
-  only make, model, year or VIN.
+- **Internet for two purposes only**, over HTTPS to a fixed list of hosts: the vehicle data lookup
+  (RDW, NHTSA vPIC, EPA fueleconomy.gov), which runs only when the user presses the button and
+  sends only make, model, year or VIN; and the update check (GitHub, at most once a day, can be
+  turned off), which sends no data about the user or the car.
+- **Verified updates (Android).** A downloaded update is offered for installation only if its size
+  and SHA-256 match the release, the package name is the same, the version is higher and it is
+  signed with the same key as the installed app. Android asks the user to confirm. The iPhone
+  version only opens the release page.
 - **Untrusted adapter input.** Replies from the adapter are size-limited and parsed defensively.
 
 The app follows OWASP MASVS 2.1 where it applies to an offline app without accounts.

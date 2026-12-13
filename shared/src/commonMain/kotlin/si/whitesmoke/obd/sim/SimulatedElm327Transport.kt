@@ -28,6 +28,8 @@ class SimulatedElm327Transport(
     private val latencyMs: LongRange = 35L..70L,
     private val stubbornFormatting: Boolean = true,
     override val label: String = "Demo ELM327",
+    /** obnašaj se kot OBDLink MX+ (čip STN): STI/STDI, ATAT2 in več PID-ov v eni poizvedbi */
+    private val stn: Boolean = false,
 ) : ChannelTransport() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -36,6 +38,13 @@ class SimulatedElm327Transport(
     private var spaces = true
     private var headers = false
     private var searched = false
+
+    /** izmišljen hibridni sklop Toyota (odgovori na Mode 22 in napake drugih krmilnikov) */
+    val toyota = SimToyota(vehicle)
+    /** izmišljeno električno vozilo (zapis Hyundai / Kia) */
+    val ev = SimEv(vehicle)
+    /** izbrani krmilnik (ATSH); null = privzeto 7DF */
+    private var header: String? = null
 
     override suspend fun open() {}
 
@@ -74,12 +83,20 @@ class SimulatedElm327Transport(
     }
 
     private fun answer(cmd: String): List<String> {
+        when {
+            cmd.startsWith("ATSH") -> { header = cmd.removePrefix("ATSH").takeIf { it != "7DF" && it != "DB33F1" }; return listOf("OK") }
+            cmd.startsWith("ATCRA") || cmd == "ATAR" || cmd.startsWith("ATFCS") || cmd.startsWith("ATCP") || cmd in listOf("ATSP6", "ATSP7") -> return listOf("OK")
+        }
+        header?.let { h -> return answerEcu(h, cmd) }
         // Mode 09 (podatki o krmilniku) in Mode 06 (samopreverjanja) – SimDiagnostics
         if (cmd.startsWith("06") || (cmd.startsWith("09") && cmd != "0902")) {
             return SimDiagnostics.answer(cmd)?.let { multi(it) } ?: listOf("NO DATA")
         }
         when {
-            cmd == "ATZ" -> { echo = true; spaces = true; headers = false; searched = false; return listOf("", "ELM327 v2.1") }
+            cmd == "ATZ" -> { header = null; echo = true; spaces = true; headers = false; searched = false; return listOf("", "ELM327 v2.1") }
+            stn && cmd == "STI" -> return listOf("STN2255 v5.6.19")
+            stn && cmd == "STDI" -> return listOf("OBDLink MX+ r3.1.1")
+            stn && cmd.startsWith("ATAT") -> return listOf("OK")
             cmd == "ATI" -> return listOf("ELM327 v2.1")
             cmd == "ATE0" -> { if (!stubbornFormatting) echo = false; return listOf("OK") }
             cmd == "ATS0" -> { if (!stubbornFormatting) spaces = false; return listOf("OK") }
@@ -100,23 +117,61 @@ class SimulatedElm327Transport(
             cmd == "0902" -> {
                 // izmišljen VIN, večokvirni odgovor CAN kot pri pravem vozilu
                 val b = listOf(0x49, 0x02, 0x01) + VehicleSimulator.DEMO_VIN.map { it.code }
-                return listOf(b.size.hex(3)) + b.chunked(7).mapIndexed { i, c -> "$i:" + (if (spaces) " " else "") + fmtRaw(c) }
+                return listOf(b.size.hex(3)) + b.chunked(7).mapIndexed { i, c -> (i % 16).hex(1) + ":" + (if (spaces) " " else "") + fmtRaw(c) }
+            }
+            cmd.length == 6 && cmd.startsWith("02") && cmd.endsWith("00") -> return freeze(cmd.substring(2, 4).toInt(16))
+            cmd.length in 6..14 && cmd.length % 2 == 0 && cmd.startsWith("01") -> {
+                if (!stn) return listOf("?")
+                vehicle.advanceToNow()
+                val b = cmd.substring(2).chunked(2).map { it.toInt(16) }.flatMap { p -> encode(p)?.let { listOf(p) + it }.orEmpty() }
+                return if (b.isEmpty()) listOf("NO DATA") else multi(listOf(0x41) + b)
             }
             cmd.length >= 4 && cmd.startsWith("01") -> {
                 vehicle.advanceToNow()
                 val pid = cmd.substring(2, 4).toIntOrNull(16) ?: return listOf("?")
                 val prefix = if (!searched) { searched = true; listOf("SEARCHING...") } else emptyList()
-                val data = encode(pid) ?: return prefix + "NO DATA"
+                if (pid == 0x0C && ev.active()) return prefix + fmt(listOf(0x41, pid, 0, 0))
+                val data = (if (pid == 0x0C && toyota.active()) toyota.engineRpmOverride()?.let { listOf(0, 0) } else null)
+                    ?: encode(pid) ?: return prefix + "NO DATA"
                 return prefix + fmt(listOf(0x41, pid) + data)
             }
             else -> return listOf("?")
         }
     }
 
+    /** Izmišljena zamrznjena slika prve shranjene napake: hladen motor v mestni vožnji. */
+    private fun freeze(pid: Int): List<String> {
+        val code = vehicle.storedCodes.firstOrNull() ?: return listOf("NO DATA")
+        val d = when (pid) {
+            0x00 -> listOf(0x58, 0x18, 0x00, 0x00) // 02, 04, 05, 0C, 0D
+            0x02 -> listOf(code.first, code.second)
+            0x04 -> listOf(107); 0x05 -> listOf(81); 0x0C -> listOf(0x1C, 0x20); 0x0D -> listOf(43)
+            else -> return listOf("NO DATA")
+        }
+        return multi(listOf(0x42, pid, 0) + d)
+    }
+
+    private val TOYOTA_HEADERS = si.whitesmoke.obd.obd.toyota.ToyotaEcu.entries.map { it.tx }
+
+    /** Odgovori izbranega krmilnika (Toyota): Mode 22, napake, brisanje. */
+    private fun answerEcu(h: String, cmd: String): List<String> {
+        if (h !in TOYOTA_HEADERS) return (ev.answer(h, cmd) ?: return listOf("NO DATA")).let(::multi)
+        val bytes: List<Int>? = when {
+            cmd.length == 6 && cmd.startsWith("22") -> {
+                val did = cmd.substring(2).toIntOrNull(16) ?: return listOf("?")
+                toyota.answer22(h, did)?.let { listOf(0x62, did shr 8, did and 0xFF) + it } ?: listOf(0x7F, 0x22, 0x31)
+            }
+            cmd == "14FFFFFF" || cmd == "14FF00" -> toyota.clear(h)
+            cmd == "19020D" || cmd == "13" -> toyota.answerCodes(h, cmd)
+            else -> null
+        }
+        return bytes?.let { multi(it) } ?: listOf("NO DATA")
+    }
+
     /** večokvirni odgovor CAN (dolžina, nato »0:«, »1:« … po 7 bajtov) ali en okvir, če je kratek */
     private fun multi(b: List<Int>): List<String> =
         if (b.size <= 7) listOf(fmt(b))
-        else listOf(b.size.hex(3)) + b.chunked(7).mapIndexed { i, c -> "$i:" + (if (spaces) " " else "") + fmtRaw(c) }
+        else listOf(b.size.hex(3)) + b.chunked(7).mapIndexed { i, c -> (i % 16).hex(1) + ":" + (if (spaces) " " else "") + fmtRaw(c) }
 
     private fun fmtRaw(bytes: List<Int>) = bytes.joinToString(if (spaces) " " else "") { it.hex() }
 

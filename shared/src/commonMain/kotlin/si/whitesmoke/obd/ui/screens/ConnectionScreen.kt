@@ -90,7 +90,8 @@ fun ConnectionScreen(app: AppServices) {
             KeyValue(stringResource(R.string.diag_failed), Fmt.num(diag.failed.toDouble(), 0))
             KeyValue(stringResource(R.string.diag_supported), Fmt.num(diag.supportedCount.toDouble(), 0))
             KeyValue(stringResource(R.string.diag_speed_rate), if (diag.speedHz > 0) "${Fmt.num(diag.speedHz, 1)} Hz" else "–")
-            KeyValue(stringResource(R.string.diag_profile), settings.profile.title.get())
+            KeyValue(stringResource(R.string.diag_profile), (if (diag.capable) si.whitesmoke.obd.obd.PollingProfile.FAST else settings.profile).title.get())
+            if (diag.capable) Notice(stringResource(R.string.adapter_capable), NoticeKind.OK)
             if (diag.skippedCommands.isNotEmpty()) KeyValue(stringResource(R.string.diag_skipped), diag.skippedCommands.joinToString(", "))
             diag.lastProblem?.let { Notice(it, NoticeKind.WARN) }
         }

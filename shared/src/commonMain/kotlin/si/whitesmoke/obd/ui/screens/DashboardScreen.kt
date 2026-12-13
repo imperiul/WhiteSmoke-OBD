@@ -83,14 +83,14 @@ import si.whitesmoke.obd.ui.components.EmptyState
 import si.whitesmoke.obd.ui.components.Fmt
 import si.whitesmoke.obd.ui.components.Gauge
 import si.whitesmoke.obd.ui.components.InfoButton
-import si.whitesmoke.obd.ui.components.LiveChart
 import si.whitesmoke.obd.ui.components.MinMaxRow
 import si.whitesmoke.obd.ui.components.SectionCard
 import si.whitesmoke.obd.ui.components.ZoneChip
 
 /** Moj pogled – prilagodljiva prva stran (FS-DSH-01 … -05). */
 @Composable
-fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> Unit = {}) {
+fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> Unit = {}, goHybrid: () -> Unit = {}) {
+    val hv = rememberHvChoice(app)
     val items by app.settings.dashboard.collectAsStateWithLifecycle()
     val values by app.obd.values.collectAsStateWithLifecycle()
     val state by app.obd.state.collectAsStateWithLifecycle()
@@ -110,6 +110,8 @@ fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> 
         }
     }
     DisposableEffect(Unit) { onDispose { app.obd.setDemand("dashboard", emptySet()) } }
+    // grafi kartic tečejo naprej tudi, ko kartica ni na zaslonu (FS-GRF-03)
+    LaunchedEffect(items) { app.obd.setCharted(items.filter { it.kind == WidgetKind.SENSOR }.mapNotNull { it.pid }.filterNot(PidKeys::isGps).toSet()) }
 
     fun save(newList: List<DashboardItem>) = app.settings.setDashboard(newList)
 
@@ -157,6 +159,8 @@ fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> 
             }
         }
         if (state is ConnectionState.Connected && !editing) item(key = "health") { HealthBanner(app, goDiagnosis) }
+        // hibrid ali električno vozilo: dinamična slika pretoka energije (FS-TOY-01, FS-EV-05)
+        if (state is ConnectionState.Connected && !editing && hv != null) item(key = "hybrid") { HybridMiniCard(app, hv, goHybrid) }
         if (items.isNotEmpty()) item(key = "estimated") { si.whitesmoke.obd.ui.components.EstimatedRangesNotice() }
         if (items.any { it.pid?.let(PidKeys::isGps) == true }) {
             item(key = "gps") { si.whitesmoke.obd.ui.components.GpsPermissionNotice(app) }
@@ -205,7 +209,7 @@ private fun DashboardCard(
         when (item.kind) {
             WidgetKind.SENSOR -> {
                 val def = item.pid?.let { PidCatalog[it] } ?: return@SectionCard
-                SensorWidget(app, def, values[def.key], item)
+                SensorWidget(app, def, values[def.key], item) { w -> onChange(item.copy(windowS = w)) }
             }
             WidgetKind.BEST_ACCEL -> BestAccelWidget(app, item.specId ?: RunSpec.ZERO_100.id)
             WidgetKind.LAST_BRAKE -> LastBrakeWidget(app)
@@ -236,12 +240,7 @@ private fun DashboardCard(
                     }
                 }
                 if (item.display == DisplayMode.CHART) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(60, 300).forEach { w ->
-                            FilterChip(selected = item.windowS == w, onClick = { onChange(item.copy(windowS = w)) },
-                                label = { Text(stringResource(if (w == 60) R.string.window_60 else R.string.window_300)) })
-                        }
-                    }
+                    si.whitesmoke.obd.ui.components.WindowPicker(item.windowS) { w -> onChange(item.copy(windowS = w)) }
                 }
             }
         }
@@ -335,7 +334,7 @@ fun SensorHeader(def: PidDef, live: LiveValue?, compact: Boolean = false) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Text(def.name.get(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(top = 12.dp),
                 maxLines = 3, overflow = TextOverflow.Ellipsis)
-            si.whitesmoke.obd.ui.components.SensorInfoButton(def, live)
+            si.whitesmoke.obd.ui.components.SensorInfoButton(def)
         }
         ZoneChip(live?.let { def.zoneOf(it.value) })
         return
@@ -345,16 +344,22 @@ fun SensorHeader(def: PidDef, live: LiveValue?, compact: Boolean = false) {
             Text(def.name.get(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
         ZoneChip(live?.let { def.zoneOf(it.value) })
-        si.whitesmoke.obd.ui.components.SensorInfoButton(def, live)
+        si.whitesmoke.obd.ui.components.SensorInfoButton(def)
     }
 }
 
 @Composable
-private fun SensorWidget(app: AppServices, def: PidDef, live: LiveValue?, item: DashboardItem) {
+private fun SensorWidget(app: AppServices, def: PidDef, live: LiveValue?, item: DashboardItem, onWindow: (Int) -> Unit) {
     val s by app.settings.settings.collectAsStateWithLifecycle()
     // v kompaktnem prikazu (FS-UI-10) je kartica cele širine pol širine
     val compact = item.size == TileSize.HALF || (s.compact && item.size == TileSize.FULL)
     val large = item.size == TileSize.LARGE
+    // koordinate in smer: kompas z avtom namesto grafa (FS-GPS-03)
+    if (def.key == PidKeys.GPS_LAT || def.key == PidKeys.GPS_LON || def.key == PidKeys.GPS_BEARING) {
+        Text(stringResource(R.string.compass_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        si.whitesmoke.obd.ui.components.CompassView(app, compact)
+        return
+    }
     SensorHeader(def, live, compact)
     val gaugeScale = if (compact) 0.75f else if (large) 1.4f else 1f
     when (item.display.resolve(s.gaugeStyle)) {
@@ -366,11 +371,8 @@ private fun SensorWidget(app: AppServices, def: PidDef, live: LiveValue?, item: 
             if (!compact) Text(def.description.get(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         DisplayMode.CHART -> {
-            val window = item.windowS * 1000.0
-            // live sproži ponovni izris ob vsakem novem vzorcu
-            val samples = remember(live) { app.obd.history(def.key, window) }
             Row(verticalAlignment = Alignment.CenterVertically) { BigValue(def, live, if (compact) 24 else if (large) 48 else 28) }
-            LiveChart(def, samples, window)
+            si.whitesmoke.obd.ui.components.SensorGraph(app, def, live, item.windowS, onWindow.takeIf { !compact })
         }
         DisplayMode.GAUGE -> { Gauge(def, live, scale = if (compact) 0.75f else if (large) 1.4f else 1f); MinMaxRow(def, live) }
         DisplayMode.BAR -> { BarIndicator(def, live); MinMaxRow(def, live) }

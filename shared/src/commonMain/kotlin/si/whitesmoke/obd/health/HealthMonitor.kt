@@ -47,6 +47,8 @@ class HealthMonitor(private val obd: ObdManager, private val settings: AppStore)
                 val now = nanoTime() / 1e6
                 val connected = obd.state.value is ConnectionState.Connected
                 val demo = obd.demoVehicle != null
+                // kratka prekinitev s samodejno ponovno povezavo ni konec vožnje
+                if (!connected && wasConnected && obd.state.value is ConnectionState.Connecting) continue
                 if (!connected) {
                     if (wasConnected) tracker.finish(now)?.let { if (!demo) settings.addDrive(it) }
                     wasConnected = false

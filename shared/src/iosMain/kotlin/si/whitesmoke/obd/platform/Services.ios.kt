@@ -2,6 +2,7 @@
 
 package si.whitesmoke.obd.platform
 
+import si.whitesmoke.obd.i18n.tr
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.Foundation.NSURLRequest
@@ -37,7 +38,7 @@ actual suspend fun platformHttpGet(url: String, connectTimeoutMs: Int, readTimeo
     suspendCancellableCoroutine { cont ->
         val nsUrl = NSURL.URLWithString(url)
         if (nsUrl == null) {
-            cont.resumeWithException(IllegalArgumentException("Napačen spletni naslov."))
+            cont.resumeWithException(IllegalArgumentException(tr("Napačen spletni naslov.", "Invalid web address.")))
             return@suspendCancellableCoroutine
         }
         val req = NSMutableURLRequest.requestWithURL(nsUrl, NSURLRequestReloadIgnoringLocalCacheData, (connectTimeoutMs + readTimeoutMs) / 1000.0)
@@ -54,7 +55,7 @@ actual suspend fun platformHttpGet(url: String, connectTimeoutMs: Int, readTimeo
             if (error != null) {
                 cont.resumeWithException(Exception(error.localizedDescription))
             } else if ((data?.length ?: 0uL) > maxBytes.toULong()) {
-                cont.resumeWithException(Exception("Odgovor spletnega vira je prevelik."))
+                cont.resumeWithException(Exception(tr("Odgovor spletnega vira je prevelik.", "The reply of the web source is too large.")))
             } else {
                 val code = (response as? NSHTTPURLResponse)?.statusCode?.toInt() ?: 0
                 val body = data?.let { NSString.create(data = it, encoding = NSUTF8StringEncoding)?.toString() } ?: ""

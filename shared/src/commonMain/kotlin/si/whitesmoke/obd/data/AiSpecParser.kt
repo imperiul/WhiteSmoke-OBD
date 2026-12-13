@@ -89,6 +89,7 @@ object AiSpecParser {
             Regex("dizel|diesel|tdi|cdi|hdi|dci|crdi").containsMatchIn(v) -> FuelType.DIESEL
             Regex("lpg|cng|plin|\\bgas\\b|autogas").containsMatchIn(v) -> FuelType.GAS
             Regex("bencin|petrol|gasoline|benzin|tsi|tfsi").containsMatchIn(v) -> FuelType.PETROL
+            Regex("elektri|electric|\\bbev\\b").containsMatchIn(v) -> FuelType.ELECTRIC
             else -> FuelType.UNKNOWN
         }
     }

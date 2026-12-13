@@ -99,6 +99,7 @@ object VehicleLookup {
             "diesel" in fuelText -> FuelType.DIESEL
             "lpg" in fuelText || "cng" in fuelText || "natural gas" in fuelText || "propane" in fuelText -> FuelType.GAS
             "gasoline" in fuelText || "petrol" in fuelText || "flex" in fuelText || "ethanol" in fuelText -> FuelType.PETROL
+            "electric" in fuelText || "bev" in fuelText -> FuelType.ELECTRIC
             else -> FuelType.UNKNOWN
         }
         val engineText = listOfNotNull(s("Turbo"), s("OtherEngineInfo"), s("EngineConfiguration")).joinToString(" ").lowercase()
@@ -143,6 +144,7 @@ object VehicleLookup {
             "diesel" in atv || "diesel" in fuelText -> FuelType.DIESEL
             "cng" in atv || "natural gas" in fuelText || "propane" in fuelText -> FuelType.GAS
             "gasoline" in fuelText || "e85" in fuelText -> FuelType.PETROL
+            "electric" in fuelText || atv == "ev" -> FuelType.ELECTRIC
             else -> FuelType.UNKNOWN
         }
         val turbo = if (s("tCharger") != null || s("sCharger") != null) true else if (s("displ") != null) false else null

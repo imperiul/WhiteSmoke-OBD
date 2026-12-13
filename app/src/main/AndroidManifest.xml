@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- WhiteSmoke OBD: internet SAMO za izrecno iskanje podatkov vozila pri RDW, EPA in NHTSA (FS-VOZ-05, odločitev
-     lastnika 7. 12. 2026). Pošlje se le VIN ali znamka, model in letnik, samo na pritisk gumba; ostali podatki ne
-     zapustijo telefona. -->
+<!-- WhiteSmoke OBD: internet SAMO za (1) izrecno iskanje podatkov vozila pri RDW, EPA in NHTSA (FS-VOZ-05, odločitev
+     lastnika 7. 12. 2026) – pošlje se le VIN ali znamka, model in letnik, samo na pritisk gumba; (2) preverjanje in prenos
+     nove različice z GitHuba (FS-POS, odločitev lastnika 12. 12. 2026) – izklopljivo, brez podatkov o vozilu ali uporabniku. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- spletno iskanje podatkov vozila (samo HTTPS, samo na pritisk gumba) -->
+    <!-- spletno iskanje podatkov vozila in nova različica (samo HTTPS) -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- namestitev prenesene nove različice (FS-POS-02); vsako namestitev potrdi uporabnik v Androidovem oknu -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Android 11 in starejši -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />

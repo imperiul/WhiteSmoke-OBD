@@ -1,6 +1,7 @@
 package si.whitesmoke.obd.obd.elm
 
 
+import si.whitesmoke.obd.i18n.tr
 import kotlin.concurrent.Volatile
 import si.whitesmoke.obd.platform.hex
 import si.whitesmoke.obd.platform.latin1
@@ -31,12 +32,19 @@ class Elm327Session(
     /** koliko poslanih ukazov še ni dobilo '>' (iztekel čas) */
     private var missingPrompts = 0
 
+    /**
+     * Trenutno izbrani krmilnik (ATSH): null = privzeto (7DF). Če adapter ukaza ATSH ne potrdi z OK, je naslov
+     * neznan ([UNKNOWN_HEADER]) in CommandPolicy dovoli le še nastavitve vmesnika, dokler se ne vrne na 7DF ali ATZ.
+     */
+    @Volatile var header: String? = null
+        private set
+
     /** število zavrženih zaostalih odgovorov (diagnostika) */
     @Volatile var resyncCount = 0L
         private set
 
     suspend fun execute(command: String, timeoutMs: Long, permit: ClearPermit? = null): ElmReply = mutex.withLock {
-        CommandPolicy.requireAllowed(command, permit)
+        CommandPolicy.requireAllowed(command, permit, header)
         if (missingPrompts > 0) absorbLatePrompts()
         // zavrzi zaostale bajte prejšnjega odgovora
         // (omejeno, da adapter, ki neprestano pošilja, ne zaklene vrste)
@@ -57,7 +65,7 @@ class Elm327Session(
             sb.append(chunk.latin1())
             if (sb.length > MAX_REPLY_CHARS) {
                 // nesmiselno dolg odgovor (pokvarjen ali tuj adapter) – zavrzi, ne kopiči v pomnilniku
-                log("$command: odgovor daljši od $MAX_REPLY_CHARS znakov – zavržen")
+                log(tr("$command: odgovor daljši od $MAX_REPLY_CHARS znakov – zavržen", "$command: reply longer than $MAX_REPLY_CHARS characters – discarded"))
                 sb.clear()
                 timedOut = true
                 break
@@ -69,7 +77,7 @@ class Elm327Session(
                 sb.deleteRange(0, p + 1)
                 if (expected != null && !belongsTo(seg, expected)) {
                     resyncCount++
-                    log("$command: zavržen zaostal odgovor »${seg.trim().replace(Regex("\\s+"), " ").take(40)}«")
+                    log("$command: " + tr("zavržen zaostal odgovor", "late reply discarded") + " »${seg.trim().replace(Regex("\\s+"), " ").take(40)}«")
                     continue
                 }
                 segment = seg
@@ -81,9 +89,24 @@ class Elm327Session(
         val reply = ElmResponseParser.parse(
             command, segment ?: sb.toString(), (end - start) / 1_000_000, start + (end - start) / 2, timedOut,
         )
+        trackHeader(command, reply)
         stats.record(reply)
         log("$command → ${reply.lines.joinToString(" | ").ifEmpty { reply.status.name }} (${reply.elapsedMs} ms)")
         reply
+    }
+
+    private fun trackHeader(command: String, reply: ElmReply) {
+        val c = CommandPolicy.normalize(command)
+        when {
+            c == "ATZ" -> header = null // ponastavitev vrne privzeti naslov
+            c.startsWith("ATSH") -> {
+                val h = c.removePrefix("ATSH")
+                val ok = reply.status == ElmStatus.OK && reply.lines.any { it.trim().equals("OK", true) }
+                header = if (!ok) UNKNOWN_HEADER else if (h == CommandPolicy.DEFAULT_HEADER || h == CommandPolicy.DEFAULT_HEADER_29) null else h
+            }
+            // nepotrjena prednost 29-bitnega naslova: naslov bi bil drug, kot mislimo
+            c.startsWith("ATCP") -> if (reply.status != ElmStatus.OK || reply.lines.none { it.trim().equals("OK", true) }) header = UNKNOWN_HEADER
+        }
     }
 
     /** Po izteku časa: počakaj na zapoznele '>' (največ [LATE_PROMPT_WAIT_MS]) in jih zavrzi. */
@@ -101,6 +124,9 @@ class Elm327Session(
     companion object {
         const val LATE_PROMPT_WAIT_MS = 1_500L
 
+        /** naslov ni znan (ATSH ni bil potrjen) – dovoljene so le nastavitve vmesnika */
+        const val UNKNOWN_HEADER = "?"
+
         /** Največja dolžina enega odgovora adapterja (najdaljši pravi odgovori so nekaj sto znakov). */
         const val MAX_REPLY_CHARS = 16_384
 
@@ -112,11 +138,12 @@ class Elm327Session(
          */
         fun expectedHeader(command: String): String? {
             val c = CommandPolicy.normalize(command)
-            if (c.startsWith("AT") || c.length < 2) return null
+            if (c.startsWith("AT") || c.startsWith("ST") || c.length < 2) return null
             val mode = c.substring(0, 2).toIntOrNull(16) ?: return null
             val head = (mode + 0x40).hex()
             return when (mode) {
-                0x01, 0x02, 0x09 -> if (c.length >= 4) head + c.substring(2, 4) else head
+                0x01, 0x02, 0x09, 0x19, 0x21 -> if (c.length >= 4) head + c.substring(2, 4) else head
+                0x22 -> if (c.length >= 6) head + c.substring(2, 6) else head
                 else -> head
             }
         }

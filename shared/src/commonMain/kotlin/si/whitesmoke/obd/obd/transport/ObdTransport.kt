@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.obd.transport
 
+import si.whitesmoke.obd.i18n.tr
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
@@ -23,13 +24,13 @@ abstract class ChannelTransport : ObdTransport {
     override suspend fun readChunk(timeoutMs: Long): ByteArray? {
         if (timeoutMs <= 0) {
             val r = inbound.tryReceive()
-            if (r.isClosed) throw ObdIoException("Povezava z adapterjem je prekinjena.", r.exceptionOrNull())
+            if (r.isClosed) throw ObdIoException(tr("Povezava z adapterjem je prekinjena.", "The connection to the adapter was lost."), r.exceptionOrNull())
             return r.getOrNull()
         }
         return try {
             withTimeoutOrNull(timeoutMs) { inbound.receive() }
         } catch (e: ClosedReceiveChannelException) {
-            throw ObdIoException("Povezava z adapterjem je prekinjena.", e)
+            throw ObdIoException(tr("Povezava z adapterjem je prekinjena.", "The connection to the adapter was lost."), e)
         }
     }
 

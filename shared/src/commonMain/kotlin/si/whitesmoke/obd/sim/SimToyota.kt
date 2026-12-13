@@ -1,0 +1,128 @@
+package si.whitesmoke.obd.sim
+
+import si.whitesmoke.obd.obd.toyota.ToyotaHybridCatalog as C
+import si.whitesmoke.obd.platform.Lock
+import si.whitesmoke.obd.platform.nanoTime
+import si.whitesmoke.obd.platform.withLock
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.random.Random
+
+/**
+ * Izmišljen hibridni sklop za Demo način in preizkuse (FS-TOY-06): iz simuliranega vozila (hitrost, plin) izračuna,
+ * kdaj teče motor, kdaj vozi elektrika in kdaj se baterija polni, ter odgovarja na poizvedbe Mode 22 kot krmilnika
+ * hibrida (7D2) in baterije (747). Napake: ABS/VSC (C1241 – UDS) in klima (B1421 – starejši zapis KWP).
+ */
+class SimToyota(private val vehicle: VehicleSimulator, private val clock: () -> Long = ::nanoTime) {
+
+    private val lock = Lock()
+    private val rnd = Random(11)
+    private var last = clock()
+    private var lastQuery = 0L
+
+    var soc = 58.0; private set
+    var engineOn = false; private set
+    private var powerKw = 0.0
+    private var batteryT = 27.0
+    private var inverterT = 34.0
+
+    var absCodes = listOf(listOf(0x52, 0x41, 0x00, 0x09)); private set
+    var climateCodes = listOf(0x94 to 0x21); private set
+
+    /** ali je bil v zadnjih 3 s poizvedovan (takrat demo motor ob vožnji na elektriko kaže 0 obratov) */
+    fun active(): Boolean = lock.withLock { clock() - lastQuery < 3_000_000_000L }
+
+    private fun update() {
+        val now = clock()
+        val dt = min(5.0, (now - last) / 1e9)
+        last = now
+        val kmh = vehicle.kmh()
+        val throttle = vehicle.value(0x11) ?: 0.0
+        val demand = if (kmh > 0.5 || throttle > 2) throttle * 1.1 else 0.0
+        engineOn = when {
+            soc < 45 -> true
+            demand > 45 || kmh > 80 -> true
+            engineOn && (demand > 25 || kmh > 65) -> true
+            else -> false
+        }
+        val target = when {
+            kmh < 1 && throttle < 2 -> if (engineOn) -5.0 else 0.4
+            throttle < 2 && kmh > 3 -> -min(22.0, kmh * 0.35) // rekuperacija
+            engineOn -> if (demand > 60) 14.0 else if (soc < 60) -6.0 else 1.5
+            else -> min(28.0, demand)
+        }
+        powerKw += (target - powerKw) * min(1.0, dt * 3)
+        soc = (soc - powerKw * dt / (1.3 * 3600) * 100).coerceIn(40.0, 80.0)
+        batteryT += ((25 + abs(powerKw) * 0.35) - batteryT) * min(1.0, dt / 60)
+        inverterT += ((33 + abs(powerKw) * 0.8) - inverterT) * min(1.0, dt / 25)
+    }
+
+    fun engineRpmOverride(): Double? = lock.withLock { if (engineOn) null else 0.0 }
+
+    private fun packVoltage() = 56 * (3.55 + soc * 0.0035)
+    private fun current(): Double = powerKw * 1000 / packVoltage()
+
+    /** Odgovor na Mode 22 za krmilnik [header] ali null (ni podatka). */
+    fun answer22(header: String, did: Int): List<Int>? = lock.withLock {
+        lastQuery = clock()
+        update()
+        val v = packVoltage() - current() * 0.05
+        val i = current()
+        val kmh = vehicle.kmh()
+        fun w(x: Int) = listOf((x shr 8) and 0xFF, x and 0xFF)
+        when (header) {
+            "7D2" -> when (did) {
+                C.SOC -> listOf((soc * 255 / 100).roundToInt())
+                C.HV_POWER -> listOf(0, 0) + w((v * 64).roundToInt()) + w((i * 10).roundToInt() and 0xFFFF)
+                C.MOTOR -> {
+                    val rpm = kmh * 60
+                    val torque = if (rpm > 50) (powerKw * 9549 / rpm).coerceIn(-180.0, 210.0) else 0.0
+                    w((rpm + 32_768).roundToInt()) + listOf(0, 0, 0, 0) + w(((torque + 4_096) * 8).roundToInt())
+                }
+                C.REGEN -> {
+                    val regen = max(0.0, -powerKw).takeIf { !engineOn } ?: 0.0
+                    w(((regen + 4_096) * 8).roundToInt()) + w(((regen * 0.95 + 4_096) * 8).roundToInt())
+                }
+                C.GEN_INVERTER_T -> listOf((inverterT - 3 + 40).roundToInt())
+                C.MOTOR_INVERTER_T -> listOf((inverterT + 40).roundToInt(), (inverterT + 39).roundToInt(), (inverterT + 44).roundToInt())
+                C.INVERTER_COOLANT_T -> listOf((inverterT - 6 + 40).roundToInt())
+                C.BOOST_V -> w((v * 2).roundToInt()) + w(((if (kmh > 2) 600.0 else v) * 2).roundToInt())
+                C.SOC_WINDOW -> listOf(0, 160, 80)
+                C.BATTERY_FAN -> listOf(0, 0, if (batteryT > 30) 40 else 0)
+                else -> null
+            }
+            "747" -> when (did) {
+                C.CELL_VOLTAGES -> (1..56).flatMap { n ->
+                    var cell = v / 56 + (rnd.nextDouble() - 0.5) * 0.008
+                    if (n == 23) cell -= 0.018 + abs(i) * 0.0009 // demo: rahlo šibkejša celica
+                    w((cell * 65_535 / 5).roundToInt())
+                } + listOf(0xFF, 0xFF, 0xFF, 0xFF)
+                C.BATTERY_TEMPS -> listOf(batteryT, batteryT + 1.2, batteryT + 2.4, batteryT - 1.5).flatMap { w(((it + 50) * 256).roundToInt()) }
+                else -> null
+            }
+            else -> null
+        }
+    }
+
+    /** Odgovor na branje napak (19020D / 13 / 03) za krmilnik [header]; null = ne pozna ukaza. */
+    fun answerCodes(header: String, cmd: String): List<Int>? = lock.withLock {
+        when {
+            cmd == "19020D" && header == "7C4" -> listOf(0x7F, 0x19, 0x11)
+            cmd == "19020D" && header == "7B0" -> listOf(0x59, 0x02, 0xFF) + absCodes.flatten()
+            cmd == "19020D" -> listOf(0x59, 0x02, 0xFF)
+            cmd == "13" && header == "7C4" -> listOf(0x53, climateCodes.size) + climateCodes.flatMap { listOf(it.first, it.second) }
+            else -> null
+        }
+    }
+
+    /** Brisanje napak (14FFFFFF / 14FF00) na dovoljenem krmilniku. */
+    fun clear(header: String): List<Int> = lock.withLock {
+        when (header) {
+            "7B0" -> { absCodes = emptyList(); listOf(0x54) }
+            "7C4" -> { climateCodes = emptyList(); listOf(0x54) }
+            else -> listOf(0x7F, 0x14, 0x22)
+        }
+    }
+}

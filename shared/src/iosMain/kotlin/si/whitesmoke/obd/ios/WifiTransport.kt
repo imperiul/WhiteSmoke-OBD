@@ -2,6 +2,7 @@
 
 package si.whitesmoke.obd.ios
 
+import si.whitesmoke.obd.i18n.tr
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.convert
@@ -63,7 +64,7 @@ class WifiTransport(private val host: String, private val port: Int) : ChannelTr
 
     override suspend fun open() = withContext(Dispatchers.IO) {
         val s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)
-        if (s < 0) throw ObdIoException("Povezave Wi-Fi ni mogoče odpreti.")
+        if (s < 0) throw ObdIoException(tr("Povezave Wi-Fi ni mogoče odpreti.", "Cannot open the Wi-Fi connection."))
         memScoped {
             val one = alloc<IntVar>().apply { value = 1 }
             setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, one.ptr, sizeOf<IntVar>().convert())
@@ -75,7 +76,7 @@ class WifiTransport(private val host: String, private val port: Int) : ChannelTr
             addr.sin_port = (((port and 0xFF) shl 8) or ((port shr 8) and 0xFF)).convert() // htons
             val ip = parseIpv4(host) ?: run {
                 platform.posix.close(s)
-                throw ObdIoException("Napačen naslov IP: $host")
+                throw ObdIoException(tr("Napačen naslov IP: $host", "Invalid IP address: $host"))
             }
             addr.sin_addr.s_addr = ip
             // povezava s časovno omejitvijo (neblokirni način)
@@ -83,7 +84,7 @@ class WifiTransport(private val host: String, private val port: Int) : ChannelTr
             val r = connect(s, addr.ptr.reinterpret(), sizeOf<sockaddr_in>().convert())
             if (r != 0 && errno != EINPROGRESS) {
                 platform.posix.close(s)
-                throw ObdIoException("Adapter Wi-Fi ni dosegljiv ($host:$port).")
+                throw ObdIoException(tr("Adapter Wi-Fi ni dosegljiv ($host:$port).", "The Wi-Fi adapter cannot be reached ($host:$port)."))
             }
             if (r != 0) {
                 val p = alloc<pollfd>().apply { this.fd = s; events = POLLOUT.convert() }
@@ -93,7 +94,7 @@ class WifiTransport(private val host: String, private val port: Int) : ChannelTr
                 getsockopt(s, SOL_SOCKET, SO_ERROR, err.ptr, len.ptr)
                 if (ready <= 0 || err.value != 0) {
                     platform.posix.close(s)
-                    throw ObdIoException("Adapter Wi-Fi ni dosegljiv ($host:$port). Ali je iPhone povezan z omrežjem Wi-Fi adapterja?")
+                    throw ObdIoException(tr("Adapter Wi-Fi ni dosegljiv ($host:$port). Ali je iPhone povezan z omrežjem Wi-Fi adapterja?", "The Wi-Fi adapter cannot be reached ($host:$port). Is the iPhone connected to the adapter’s Wi-Fi network?"))
                 }
             }
         }
@@ -108,21 +109,21 @@ class WifiTransport(private val host: String, private val port: Int) : ChannelTr
                 val p = alloc<pollfd>().apply { this.fd = s; events = POLLIN.convert() }
                 poll(p.ptr, 1u, 200)
             }
-            if (ready < 0) { closeInbound(ObdIoException("Povezava Wi-Fi je prekinjena.")); return }
+            if (ready < 0) { closeInbound(ObdIoException(tr("Povezava Wi-Fi je prekinjena.", "The Wi-Fi connection was lost."))); return }
             if (ready == 0) continue
             val n = buf.usePinned { recv(s, it.addressOf(0), buf.size.convert(), 0) }
             when {
                 n > 0 -> inbound.trySend(buf.copyOf(n.toInt()))
-                n == 0L -> { closeInbound(ObdIoException("Adapter Wi-Fi je prekinil povezavo.")); return }
+                n == 0L -> { closeInbound(ObdIoException(tr("Adapter Wi-Fi je prekinil povezavo.", "The Wi-Fi adapter closed the connection."))); return }
                 errno == platform.posix.EAGAIN -> continue
-                else -> { closeInbound(ObdIoException("Povezava Wi-Fi je prekinjena.")); return }
+                else -> { closeInbound(ObdIoException(tr("Povezava Wi-Fi je prekinjena.", "The Wi-Fi connection was lost."))); return }
             }
         }
     }
 
     override suspend fun write(bytes: ByteArray) = withContext(Dispatchers.IO) {
         val s = fd
-        if (s < 0) throw ObdIoException("Ni povezave Wi-Fi.")
+        if (s < 0) throw ObdIoException(tr("Ni povezave Wi-Fi.", "No Wi-Fi connection."))
         var off = 0
         while (off < bytes.size) {
             val n = bytes.usePinned { send(s, it.addressOf(off), (bytes.size - off).convert(), 0) }
@@ -134,7 +135,7 @@ class WifiTransport(private val host: String, private val port: Int) : ChannelTr
                     }
                     continue
                 }
-                throw ObdIoException("Pošiljanje prek Wi-Fi ni uspelo.")
+                throw ObdIoException(tr("Pošiljanje prek Wi-Fi ni uspelo.", "Sending over Wi-Fi failed."))
             }
             off += n.toInt()
         }

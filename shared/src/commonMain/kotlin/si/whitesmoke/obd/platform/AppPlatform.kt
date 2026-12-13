@@ -1,7 +1,9 @@
 package si.whitesmoke.obd.platform
 
+import si.whitesmoke.obd.i18n.tr
 import androidx.compose.runtime.Composable
 import si.whitesmoke.obd.data.Vehicle
+import si.whitesmoke.obd.update.UpdateInstaller
 
 /**
  * Storitve telefona, ki jih skupna koda potrebuje (Android: app/…/AndroidPlatform, iPhone: iosMain/IosPlatform).
@@ -15,6 +17,8 @@ interface AppPlatform {
     val isDebug: Boolean
     val location: LocationProvider
     val records: RecordStorage
+    /** prenos in namestitev nove različice (samo Android) */
+    val updates: UpdateInstaller get() = UpdateInstaller.None
 
     /** Odpre spletni naslov v brskalniku telefona; false, če ni brskalnika. */
     fun openUrl(url: String): Boolean
@@ -104,29 +108,37 @@ interface PlatformUi {
 class HttpResponse(val code: Int, val body: String)
 
 /**
- * Edini spletni strežniki, s katerimi se aplikacija sme povezati (iskanje podatkov vozila, FS-VOZ-05; OWASP MASVS-NETWORK).
+ * Edini spletni strežniki, s katerimi se aplikacija sme povezati: iskanje podatkov vozila (FS-VOZ-05) in preverjanje nove
+ * različice (api.github.com, FS-POS-01); OWASP MASVS-NETWORK.
  * Drug naslov ali naslov brez HTTPS se zavrne, še preden se karkoli pošlje.
  */
-val ALLOWED_HOSTS = setOf("opendata.rdw.nl", "vpic.nhtsa.dot.gov", "www.fueleconomy.gov")
+val ALLOWED_HOSTS = setOf("opendata.rdw.nl", "vpic.nhtsa.dot.gov", "www.fueleconomy.gov", "api.github.com")
+
+/** Strežniki za prenos nove različice: GitHub in njegova shramba datotek, kamor preusmeri (FS-POS-02). */
+val DOWNLOAD_HOSTS = setOf("github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com")
 
 /** Največja velikost odgovora spletnega vira (zaščita pred prevelikimi ali zlonamernimi odgovori). */
 const val MAX_RESPONSE_BYTES = 500_000
 
 /** Ali je naslov dovoljen: samo https:// do strežnika na [ALLOWED_HOSTS], brez uporabnika, gesla in drugih vrat. */
-fun isAllowedUrl(url: String): Boolean {
+fun isAllowedUrl(url: String): Boolean = isHttpsTo(url, ALLOWED_HOSTS)
+
+fun isAllowedDownloadUrl(url: String): Boolean = isHttpsTo(url, DOWNLOAD_HOSTS)
+
+private fun isHttpsTo(url: String, hosts: Set<String>): Boolean {
     if (!url.startsWith("https://")) return false
     val rest = url.removePrefix("https://")
     val authority = rest.substringBefore('/').substringBefore('?').substringBefore('#')
     if ('@' in authority || ':' in authority || '\\' in authority) return false
-    return authority.lowercase() in ALLOWED_HOSTS
+    return authority.lowercase() in hosts
 }
 
 /**
- * GET do dovoljenega vira (pošlje se le naslov; brez piškotkov, brez preusmeritev). Klic le na pritisk gumba
- * (VehicleLookup, EuVehicleData).
+ * GET do dovoljenega vira (pošlje se le naslov; brez piškotkov, brez preusmeritev). Iskanje podatkov vozila
+ * (VehicleLookup, EuVehicleData) le na pritisk gumba; preverjanje različice (Updater) samodejno, izklopljivo.
  */
 suspend fun httpGet(url: String, connectTimeoutMs: Int, readTimeoutMs: Int): HttpResponse {
-    if (!isAllowedUrl(url)) throw IllegalArgumentException("Spletni naslov ni dovoljen.")
+    if (!isAllowedUrl(url)) throw IllegalArgumentException(tr("Spletni naslov ni dovoljen.", "This web address is not allowed."))
     return platformHttpGet(url, connectTimeoutMs, readTimeoutMs, MAX_RESPONSE_BYTES)
 }
 

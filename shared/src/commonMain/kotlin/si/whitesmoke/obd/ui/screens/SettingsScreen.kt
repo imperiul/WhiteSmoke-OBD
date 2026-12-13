@@ -71,6 +71,10 @@ fun SettingsScreen(app: AppServices) {
     ) {
         GroupHeader(stringResource(R.string.settings_group_app), AppIcons.Tune)
 
+        SettingsCard(stringResource(R.string.home_style_title), AppIcons.Home, subtitle = stringResource(R.string.home_style_text)) {
+            HomeStylePicker(s.homeStyle) { h -> app.settings.update { it.copy(homeStyle = h) } }
+        }
+
         SettingsCard(stringResource(R.string.settings_display), AppIcons.Gauge, subtitle = stringResource(R.string.settings_display_text)) {
             listOf(
                 GaugeStyle.DIGITAL to (R.string.gauge_digital to R.string.gauge_digital_text),
@@ -88,6 +92,12 @@ fun SettingsScreen(app: AppServices) {
             Toggle(s.healthBackground, stringResource(R.string.health_background), stringResource(R.string.health_background_text)) { on ->
                 app.settings.update { it.copy(healthBackground = on) }
             }
+            // Toyota / Lexus hibrid – napredni podatki in napake drugih krmilnikov (FS-TOY-02, preizkusno)
+            Toggle(s.toyotaHybrid, stringResource(R.string.hyb_setting), stringResource(R.string.hyb_setting_text)) { on ->
+                app.settings.update { it.copy(toyotaHybrid = on) }
+            }
+            // električna in hibridna vozila drugih znamk (FS-EV-04)
+            HvSourceRow(app)
             KeyValue(stringResource(R.string.health_drives_saved), drives.size.toString())
             OutlinedButton(onClick = { confirmClear = true }, enabled = drives.isNotEmpty()) { Text(stringResource(R.string.health_clear)) }
         }
@@ -116,6 +126,8 @@ fun SettingsScreen(app: AppServices) {
                 }
             }
         }
+
+        si.whitesmoke.obd.ui.components.UpdateSettings(app)
 
         SettingsCard(stringResource(R.string.coffee_title), AppIcons.Coffee) {
             Text(stringResource(R.string.coffee_menu_text), style = MaterialTheme.typography.bodySmall)

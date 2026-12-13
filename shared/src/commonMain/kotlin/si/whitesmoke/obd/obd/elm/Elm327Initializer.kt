@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.obd.elm
 
+import si.whitesmoke.obd.i18n.tr
 import si.whitesmoke.obd.platform.hex
 
 import kotlinx.coroutines.delay
@@ -13,7 +14,14 @@ data class ElmInfo(
     val isCan: Boolean,
     val supported: Set<Int>,
     val skippedCommands: List<String>,
-)
+    /** čip STN (npr. OBDLink MX+, »STN2255 v5.6.19«); null = navaden ELM327 ali klon */
+    val stnChip: String? = null,
+    /** ime adapterja, kot ga pove sam (»OBDLink MX+ r3.1.1«) */
+    val device: String? = null,
+) {
+    /** zmogljiv adapter: hitri način in več vrednosti v eni poizvedbi */
+    val capable: Boolean get() = stnChip != null
+}
 
 /**
  * Inicializacija vmesnika in odkrivanje podprtih PID-jev (FS-ELM-04, FS-PID-04).
@@ -39,7 +47,11 @@ class Elm327Initializer(private val session: Elm327Session, private val progress
             val r = session.execute(cmd, 1_500)
             if (!r.isOk) skipped += cmd // tudi osnovni ukaz lahko na klonu "ne prime" – razčlenjevalnik to prenese
         }
-        for (cmd in optional) {
+        // zmogljivi adapterji (OBDLink …) se predstavijo na STI; kloni vrnejo »?« in ostanejo v varčnem načinu
+        val stn = runCatching { session.execute("STI", 1_000) }.getOrNull()?.lines
+            ?.firstOrNull { it.contains("STN", true) }?.trim()
+        val device = if (stn == null) null else session.execute("STDI", 1_000).takeIf { it.isOk }?.lines?.firstOrNull()?.trim()
+        for (cmd in if (stn != null) (optional + "ATAT2").distinct() else optional) {
             val r = session.execute(cmd, 1_000)
             if (!r.isOk) skipped += cmd
         }
@@ -69,6 +81,8 @@ class Elm327Initializer(private val session: Elm327Session, private val progress
             isCan = code != null && code.firstOrNull() in listOf('6', '7', '8', '9'),
             supported = supported.filter { it % 0x20 != 0 }.toSet(),
             skippedCommands = skipped,
+            stnChip = stn,
+            device = device,
         )
     }
 
@@ -91,4 +105,4 @@ class Elm327Initializer(private val session: Elm327Session, private val progress
 }
 
 class VehicleNotRespondingException :
-    Exception("Vozilo se ne odziva. Je kontakt vključen (ali motor prižgan)?")
+    Exception(tr("Vozilo se ne odziva. Je kontakt vključen (ali motor prižgan)?", "The vehicle does not respond. Is the ignition on (or the engine running)?"))

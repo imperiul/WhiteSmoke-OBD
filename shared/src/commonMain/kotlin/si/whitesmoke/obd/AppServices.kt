@@ -15,6 +15,7 @@ import si.whitesmoke.obd.obd.ObdManager
 import si.whitesmoke.obd.obd.vin.VinInfo
 import si.whitesmoke.obd.platform.AppPlatform
 import si.whitesmoke.obd.platform.PlatformUi
+import si.whitesmoke.obd.update.Updater
 
 /**
  * Vsebnik storitev za celotno aplikacijo (en primerek, živi toliko kot proces) – enak na Androidu in iPhonu.
@@ -30,6 +31,7 @@ class AppServices(val platform: AppPlatform, val ui: PlatformUi) {
     val battery: BatteryWatch
     val trip: TripWatch
     val recorder: Recorder
+    val updates = Updater(platform.prefs, platform.versionName, platform.isDebug, platform.updates)
 
     init {
         Lang.current = settings.settings.value.language

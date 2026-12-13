@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.obd.transport
 
+import si.whitesmoke.obd.i18n.tr
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
@@ -36,7 +37,7 @@ class BleTransport(
             if (newState == BluetoothProfile.STATE_CONNECTED) {
                 g.requestMtu(185)
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                val e = IOException("BLE povezava prekinjena (stanje $status).")
+                val e = IOException(tr("BLE povezava prekinjena (stanje $status).", "BLE connection lost (status $status)."))
                 if (!ready.isCompleted) ready.completeExceptionally(e)
                 closeInbound(e)
             }
@@ -47,7 +48,7 @@ class BleTransport(
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
             val pair = findCharacteristics(g)
             if (pair == null) {
-                ready.completeExceptionally(IOException("Naprava nima znane BLE storitve za ELM327."))
+                ready.completeExceptionally(IOException(tr("Naprava nima znane BLE storitve za ELM327.", "The device has no known BLE service for ELM327.")))
                 return
             }
             val (notify, write) = pair
@@ -90,8 +91,8 @@ class BleTransport(
     }
 
     override suspend fun write(bytes: ByteArray) {
-        val g = gatt ?: throw IOException("Ni BLE povezave.")
-        val c = writeChar ?: throw IOException("Ni BLE značilnosti za pisanje.")
+        val g = gatt ?: throw IOException(tr("Ni BLE povezave.", "No BLE connection."))
+        val c = writeChar ?: throw IOException(tr("Ni BLE značilnosti za pisanje.", "No writable BLE characteristic."))
         val noResponse = c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0
         val type = if (noResponse) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
         else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT

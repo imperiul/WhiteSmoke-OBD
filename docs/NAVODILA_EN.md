@@ -1,6 +1,7 @@
 # WhiteSmoke OBD – user guide
 
-> This guide covers version 2.0.0 (first official release).
+> This guide covers version 2.1.0. New in this version: home screen looks (3.1), sensor page and longer charts (4), cold
+> engine marking (3.3), electric and hybrid cars (7), codes of other control units (6.2) and automatic updates (8.1).
 
 ## 1. What is WhiteSmoke OBD
 
@@ -21,12 +22,15 @@ Every value has a short explanation of what it means and which values are normal
 This section describes Android. For the **iPhone**, see chapter 11. Step-by-step instructions for both, with
 screens to expect and troubleshooting, are also in `INSTALL.md` on the project's GitHub page.
 
-1. Download `WhiteSmokeOBD-2.0.0-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
+1. Download `WhiteSmokeOBD-2.1.0-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
    cloud …).
 2. Open it. The phone asks you to allow "Install unknown apps" for the app you opened the file with (e.g. Files) –
    allow it.
 3. Tap **Install**. If Play Protect shows a warning, choose "Install anyway" (the app is not from the Google Play
    store).
+
+> **Updating from 2.0.0:** install the new file over the old one – settings and results are kept. From 2.1.0 on, the app
+> finds new versions by itself (8.1).
 
 ### 2.2 ELM327 adapter
 
@@ -47,13 +51,13 @@ the terms, I understand the language in which they are written, and I accept the
 cannot be used without accepting them. In short: the app is free and comes without any warranty; you use it at your
 own risk and are solely responsible for its use; the author is not liable for any damage. The terms are written in
 Slovenian and English (shown together); by accepting, you confirm that you understand the language in which you read
-them. The terms are always available in **Settings → About → Terms of use**.
+them. When the terms change (as in 2.1.0), they have to be accepted again. The terms are always available in **Settings → About → Terms of use**.
 
 ### 2.5 Connecting to the vehicle
 
 **Vehicle** screen → **Choose Bluetooth device** → on the first tap allow "Nearby devices" → choose the adapter. The
 header shows the progress (ATZ, ATE0 … 0100). When it says "Connected", the values appear on My view. Next time the
-**Reconnect** button is enough. When connecting, the app reads the VIN and shows the manufacturer, model year and
+**Reconnect** button is enough. If the connection drops while driving, the app tries to reconnect by itself. When connecting, the app reads the VIN and shows the manufacturer, model year and
 country of manufacture (if the car sends it – many cars built before 2005 do not).
 
 ### 2.6 Several vehicles
@@ -95,11 +99,30 @@ speeds and a cooler exhaust than a petrol engine.
 The question contains only the make, model, year and fuel (no VIN). The app itself sends nothing – you do everything
 in the browser. The AI can be wrong, so check the values.
 
+**Better adapters:** with a capable adapter (for example OBDLink MX+) the app switches to fast mode by itself and reads
+several values at once. Nothing has to be set.
+
 > **Tip:** if a cheap adapter fails to connect, choose the **Economy / compatible** profile in Settings.
 
 ## 3. My view (dashboard)
 
-My view is yours: it shows only the cards you choose.
+### 3.1 Choose the look
+
+In **Settings → Home screen look** choose how the first tab looks. You can switch at any time; your own cards stay saved.
+
+- **Clear status** (default): the verdict in one sentence ("Everything looks fine" or what needs attention), then tiles
+  with a value, a small trend chart and the state in words.
+- **Cockpit:** a large rev counter and smaller gauges. While the engine is cold, the suggested rev limit is marked on the
+  scale.
+- **Custom cards:** build the page yourself (3.2).
+
+In *Clear status* and *Cockpit* the tiles are chosen automatically to suit the drivetrain (petrol, diesel, hybrid,
+electric). To choose them yourself (up to 8), tap **Choose tiles** at the bottom; **Automatic choice by drivetrain** restores
+the default. Tapping a tile opens the sensor page (chapter 4).
+
+### 3.2 Custom cards
+
+With this look My view is entirely yours: it shows only the cards you choose.
 
 - **Key values** (at the top): up to six of the most important values as horizontal bars – oil and coolant
   temperature, battery voltage, boost pressure (turbo), intake air temperature, fuel level; on hybrids the charge of the
@@ -109,7 +132,7 @@ My view is yours: it shows only the cards you choose.
   at the bottom for a few seconds in case you made a mistake.
 - **Edit:** tap the pencil at the top right. For every card you can:
   - change the **display**: *As in general setting* (default), *Digital* (large number, min/max of this session and a
-    description), *Analog* (dial with a needle), *Both* (dial with a number), *Chart* (last 60 s or 5 min) or *Bar*,
+    description), *Analog* (dial with a needle), *Both* (dial with a number), *Chart* (60 s to 1 h) or *Bar*,
   - move it **up/down**,
   - **remove** it.
 - **Add:** in edit mode tap **Add** and choose a sensor or a measurement result (best 0–100, last braking …).
@@ -123,20 +146,31 @@ The colour label next to a value (e.g. *cold*, *normal*, *raised*) is only a rou
 shows the usual values for a warm engine. The **i** button opens an explanation. The card size (half width, full
 width, large) is chosen in edit mode.
 
+### 3.3 Cold engine
+
+After a cold start My view shows **Engine is cold – drive gently**, then **Engine is warming up** and finally **Engine is
+warm**, with the oil temperature and a suggested rev limit. If you exceed it, you get a warning. Many cars do not report the oil
+temperature; the app then uses the coolant temperature and says so (oil warms up later than coolant). The limit is a general
+recommendation, not a figure from your car's manufacturer.
+
 ## 4. Sensors
 
-A list of all the parameters your car supports. You can search by name (e.g. "oil", "pressure"). Tapping a card
-expands the explanation. The **Add to dashboard** button adds the sensor to My view.
+A list of all the parameters your car supports. You can search by name (e.g. "oil", "pressure"). The **Add to dashboard**
+button adds the sensor to your custom cards.
 
 At the top you can choose a group (Engine, Temperatures, Turbo, Exhaust …). Every sensor shows its usual range.
 
-The **"i" button** at every sensor (also on My view) explains in plain words what the reading means (e.g. what the
-"intake air temperature" is), why it matters, what the current value is and what the usual limits are.
+**Sensor page:** the **"i" button** at every sensor (also on My view) opens a page with the current value, a chart and five
+short answers: **What** it is, **How much** is normal, **Why** it matters, **When** to pay attention and **How** to act.
+
+**Charts:** choose a period of 60 s, 5, 15 or 30 min or 1 h. The line is always continuous: a **dashed** part means there was
+no reading at that time (for example while another screen was open). The **green band** is the normal range. The history is
+kept only while the app is running.
 
 Every card (also in **compact view**, with two sensors in a row) has a **chart of the last minute**: time runs across
 (from "−60 s" to "now"), the value with its unit runs up the side.
 
-When the adapter is connected, two special cards are at the top of the list (you can also add them to My view):
+When the adapter is connected, some special cards are at the top of the list (you can also add them to My view):
 
 - **Battery and charging:** the current voltage and whether the alternator is charging (e.g. "Alternator is charging:
   14.3 V – OK"). 13.5–14.8 V is normal; 12.7–13.5 V may mean a *smart alternator* that charges only when needed; below
@@ -155,8 +189,9 @@ spreadsheet.
 windscreen at night – speed, engine speed, coolant temperature or voltage. Tap to close.
 
 **Phone GPS:** the group *Location (phone GPS)* shows the GPS speed, altitude, coordinates, heading and accuracy. When
-it is first shown, the app asks for location permission. The location is used only while it is on screen and is
-**never saved or sent**.
+it is first shown, the app asks for location permission. The **compass** shows a car pointing where you are heading and the
+path you have driven (kept only in memory). The location is used only while it is on screen and is **never saved or sent** by
+the app. Only if you press **Open on a map** does the browser open OpenStreetMap with your current position.
 
 > **Limitation:** every car supports a different set of data. Older and diesel cars often have fewer.
 
@@ -187,6 +222,9 @@ chart in different colours, with a legend below showing the gap to the fastest (
 A **large coloured panel** shows the state: orange = not ready yet (stop or slow down), **green = ready**, blue =
 measuring, red = aborted. The chart shows time in seconds across and speed up the side.
 
+A gear change, wheel slip or a brief speed drop **does not stop the run** – the clock keeps going to the target and the result
+tells you how big the drop was. After a run the app is ready for the next one by itself.
+
 History shows the latest attempts; the best one has a star. You can add a result to My view.
 
 **Accuracy:** the adapter reports the speed in whole km/h and only a few times per second. The app therefore time-stamps
@@ -201,10 +239,12 @@ every reading and calculates the values in between (interpolation). At 5 reading
 2. Tap **Arm** and accelerate. The panel is grey ("Accelerate to 50 km/h"), and **orange** just before the target
    ("Almost").
 3. When you reach the start speed, the panel turns **green – "BRAKE NOW"**. Brake when it is safe.
-4. Measuring runs from the moment the speed drops below the start speed until the end speed. The braking distance,
-   time, deceleration and a chart are shown. If it is the shortest distance so far, it says "★ New record!".
+4. Timing starts only when you **really brake** – lifting off the throttle does not trigger it. You need not hit the exact
+   speed: if you brake from 52 instead of 50 km/h, the distance is converted to 50 km/h and the app says so. The braking
+   distance, time, deceleration and a chart are shown. If it is the shortest distance so far, it says "★ New record!".
 
-If the speed increases during braking or braking takes longer than 30 s, the measurement is cancelled.
+If you release the brake too early or start too slowly, the app tells you and you simply try again – there is no need to arm it
+once more.
 
 **Calculator:** choose the speed (50, 80, 100, 130, current or your own), the average deceleration (normal ~5 m/s²,
 hard ~8, wet ~4) and the reaction time (usually 1 s). The app shows the **reaction distance** (the car is still moving
@@ -227,6 +267,13 @@ all vehicles" is shown at the top.
 
 The **Diagnosis** screen has four tabs: **Warnings**, **Faults**, **Self-tests** and **Clear codes**. The number on the
 icon in the bottom menu shows how many warnings there are at the moment.
+
+**By vehicle system** (at the top of Warnings) sorts everything by engine, exhaust, cooling, charging, gearbox, hybrid system,
+brakes, airbags and climate. Tap **Read all faults** to check them all. Until a system has been read it says "faults not read
+yet" – never "no faults".
+
+**Report for a mechanic** collects codes, conditions at the fault, self-tests, warnings and current values in one text that you
+can copy and send. It does not contain the VIN.
 
 **Inspection readiness** (at the top of Self-tests): the **Check readiness** button tells you whether the engine control
 unit has completed all self-tests (catalytic converter, oxygen sensors, EVAP …) and whether the "check engine" light is
@@ -265,6 +312,13 @@ Diagnosis → **Faults** → **Read codes**. For every code (e.g. P0420) you see
 > not replace a workshop. If the engine light is flashing, the engine is overheating or the brakes are affected, stop
 > in a safe place.
 
+**What was happening at the fault:** when a fault occurs the car saves a "freeze frame" – how warm the engine was, how fast you
+drove, how hard it worked. Tap **Read** to see it; it helps a mechanic find the cause.
+
+**Other control units (Toyota / Lexus, experimental):** the app can also read codes from ABS/VSC, airbags, the hybrid system,
+the high-voltage battery, the instrument cluster and the air conditioning. On other makes only the codes available through
+generic OBD2 are read.
+
 You clear codes in the separate **Clear codes** tab (6.4).
 
 ### 6.3 Self-tests
@@ -276,8 +330,8 @@ misfires as bars per cylinder. This often shows a problem before the engine ligh
 
 ### 6.4 Clear codes
 
-Diagnosis → **Clear codes**. This is the **only action that sends a command to the vehicle** (the generic OBD2 command
-"Mode 04").
+Diagnosis → **Clear codes**. This is the **only action that changes anything in the vehicle** (the generic OBD2 command
+"Mode 04"; everything else only reads).
 
 > **Warning – at your own risk.** Clearing **does not fix the cause**. If the fault is still there, the code and the
 > light come back. Do not clear codes before a workshop visit – the mechanic loses the data needed to find the cause.
@@ -291,8 +345,11 @@ What happens:
   test,
 - some vehicles reset learned values (mixture, idle) – the engine may run differently for a while,
 - **permanent** codes stay until the control unit itself confirms the repair,
-- the app cannot clear **ESP/ESC, ABS, airbag, air-conditioning** codes and similar (they are not reachable through
-  generic OBD).
+- codes of **ABS/ESP, the instrument cluster and the air conditioning** are not reachable through generic OBD. On
+  **Toyota / Lexus** you can clear them in the section **Other control units** with the same double confirmation, after reading
+  them first. Clearing turns the warning light off until the next self-check; it does not repair ABS or stability control,
+- **airbag, hybrid system and high-voltage battery** codes are **never cleared** by the app – faults there must be repaired by
+  a workshop.
 
 Steps: **Read codes** (so you know what you are clearing) → red **Clear codes …** button → window 1/2 with the
 consequences, where you must tick "I understand that clearing does not fix the cause …" → window 2/2 **Final
@@ -310,16 +367,73 @@ screen also shows:
 - **Engine control unit** (if the vehicle reports it): the control unit name, software identifier (calibration) and
   checksum – it helps a mechanic check whether an update is available.
 
-## 7. Settings
+## 7. Electric and hybrid cars
+
+> **Experimental.** Car makers do not publish this data. The formats were worked out by the driver community and compared with
+> recorded replies of real cars, but the app has not yet been tested on a real electric or hybrid car. Values may be missing or wrong. The
+> app only reads – nothing in the car is changed.
+
+### 7.1 What you see
+
+On My view a car seen from above shows where the energy flows: from the battery to the motor and wheels, back to the battery
+when slowing down, from the engine (hybrids), or from the charger. Tap the picture to open **Electric drive** (electric cars)
+or **Hybrid system**:
+
+- **High-voltage battery:** charge, power (giving or charging), voltage and current, current consumption.
+- **Battery health (SOH):** how much of its original capacity the battery has kept, as calculated by the car. The mark shows the
+  usual warranty limit of 70 %.
+- **Battery cells:** the voltage of every cell, with the weakest one marked; some cars report only the lowest and the highest.
+  The smaller the difference, the better balanced the battery.
+- **Temperatures** of the battery, motor and inverter, and an estimate of the **battery internal resistance** – accelerate and
+  brake moderately a few times to get it. Its trend over the years matters, not a single value.
+
+What the car does not send is not shown.
+
+### 7.2 Which cars
+
+| Make | Models with a known format |
+|---|---|
+| Hyundai / Kia / Genesis | Kona, Niro EV, Soul EV, IONIQ 5 / 6, EV6, EV9; Ioniq, Niro, Tucson / Sportage Hybrid, Optima |
+| Volkswagen / Audi / Škoda / SEAT / Cupra | ID.3 / 4 / 5 / 7 / Buzz, Enyaq, Elroq, Born, Q4 e-tron; e-Golf, e-up! / Citigo / Mii, GTE / iV plug-in hybrids |
+| Nissan | Leaf, e-NV200, Ariya; Qashqai / X-Trail e-POWER |
+| Renault / Dacia | ZOE, Megane / Scenic E-Tech, Spring, Kangoo Z.E. |
+| MG | MG4, MG5, ZS EV |
+| Peugeot / Citroën / DS / Opel / Fiat | e-208, e-2008, ë-C4, DS 3, Corsa, Mokka, Ampera-e; Fiat 500e (from 2020) |
+| Ford | Mustang Mach-E; Kuga, Mondeo, C-Max (hybrid and plug-in hybrid) |
+| Chevrolet | Bolt EV / EUV |
+| BYD | Atto 3, Dolphin, Seal, Seal U |
+| Volvo / Polestar | XC40 / EX40, C40, Polestar 2 |
+| Mercedes-Benz | EQA, EQB, EQC |
+| Honda | CR-V, Accord, Civic, HR-V, Jazz e:HEV |
+| Mitsubishi | Outlander PHEV, Eclipse Cross PHEV |
+| Toyota / Lexus | hybrids from about 2019 (worked out on the Corolla Hybrid) |
+
+What is shown depends on the model and year. Other makes show only the basic data required by the OBD2 standard. **Tesla and BMW
+i3 are not supported.**
+
+### 7.3 If nothing appears
+
+1. The car must be **ready to drive** (or charging), not just unlocked.
+2. Set the drivetrain to *Electric* or *Hybrid* in **Vehicle → Vehicle data**.
+3. The app recognises the make from the VIN or the vehicle profile. If it is wrong, choose it in **Settings → Make for battery
+   data** (*Automatic*, a make, or *Do not show*).
+4. Some newer cars do not give this data through the OBD2 socket. The app tries again every half minute.
+5. **Capture for developer** (at the bottom of the screen) reads all known values and shows them as text. Send it as a GitHub
+   issue and support for your model can be improved. The VIN is not included.
+
+## 8. Settings
 
 Open Settings with the **gear** icon at the top right; go back with the arrow. Every setting is in a **bordered panel**
 labelled "SETTING", so you do not confuse it with a reading.
 
+- **Home screen look:** *Clear status*, *Cockpit* or *Custom cards* (3.1).
+- **Make for battery data** and **Toyota / Lexus hybrid: advanced data:** see chapter 7.
 - **Measurement display:** *Digital* (large number), *Analog* (dial with a needle) or *Both* (default). **Compact view**
   puts two readings in one row (My view and Sensors).
 - **Warnings and forecasts:** switch background reading of key sensors on/off, the number of saved drive summaries and a
   button to clear this history.
-- **Refresh speed:** *Economy / compatible* (cheap clones, default), *Standard*, *Fast* (quality adapters).
+- **Refresh speed:** *Economy / compatible* (cheap clones, default), *Standard*, *Fast* (quality adapters; recognised capable
+  adapters use it by themselves).
 - **Appearance:** as system, light, dark.
 - **Language:** English (default), Deutsch, Français, Español, Italiano, Português, Polski or Slovenščina. In the new
   languages, the detailed explanations of sensors and faults are (still) in English.
@@ -329,16 +443,29 @@ labelled "SETTING", so you do not confuse it with a reading.
   you, you can toss a coin for a coffee. No pressure – close it with **Maybe next time**.
 - **About:** version, what the app does, limitation of liability, privacy, open-source libraries.
 
-## 8. Demo mode
+### 8.1 Updates
 
-Since version 2.0 the demo mode is no longer part of the app – you need an ELM327 adapter and a vehicle. (The simulator
-remains only for the developer's automated tests.)
+At most once a day on start, the app checks GitHub for a newer version. If there is one, a window with the changes appears
+(not while connected to the car):
+
+1. Press **Download and install**. The app downloads the file and checks that it is genuine.
+2. On the first update the phone asks for permission: **Settings → Allow from this source**, then go back and press
+   **Install**.
+3. Confirm the update. Settings and measurements are kept.
+
+**Later** hides the window for three days. Turn the check off or run it manually in **Settings → Updates**. On iPhone the
+release page opens, where you install the new version as you did the first time.
 
 ## 9. Privacy in brief
 
-Settings, vehicles and results stay only on your phone. The app uses the internet only when you tap the online lookup
-in the vehicle data – it then sends only the make, model, year and VIN (if entered). The GPS location is not saved. You
-can delete all data by uninstalling the app or in the phone settings (Apps → WhiteSmoke OBD → Storage → Clear data).
+Settings, vehicles and results stay only on your phone. The app uses the internet for two things only:
+
+- **vehicle data lookup** – only when you tap it; it sends only the make, model, year and VIN (if entered),
+- **updates** – at most once a day it asks GitHub for the latest version; no data about you or the car is sent and you can turn
+  it off (8.1).
+
+The GPS location is not saved. You can delete all data by uninstalling the app or in the phone settings (Apps → WhiteSmoke OBD →
+Storage → Clear data).
 
 ## 10. Frequently asked questions
 
@@ -351,7 +478,10 @@ can delete all data by uninstalling the app or in the phone settings (Apps → W
 | The speed differs a little from the car's speedometer. | Normal – the speedometer in the car usually shows a bit more. |
 | Can I damage the car? | Reading does not affect the vehicle. Clearing codes (with a double confirmation) turns the light off and resets the self-tests – it does not fix the cause; you use it at your own risk. |
 | Does it work on iPhone? | Yes, with a Bluetooth LE or Wi-Fi adapter; it is installed from GitHub with Sideloadly (chapter 11). |
-| Can I clear an ABS/ESP fault? | No. These systems are not reachable through generic OBD2 – only the manufacturer's workshop tool can do that. |
+| Can I clear an ABS/ESP fault? | On Toyota and Lexus yes, with a double confirmation (6.4). On other makes these systems are not reachable through generic OBD2. Airbag codes are never cleared. |
+| Can I reset the service reminder? | No. That would mean writing to the car, which the app does not do. |
+| My electric car shows almost nothing. | See 7.3. Over generic OBD2 electric cars share very little. |
+| Is there a demo mode? | No. You need an ELM327 adapter and a vehicle. |
 
 ## 11. iPhone (iOS)
 
@@ -380,6 +510,7 @@ vehicle is the same program code on both. What is different:
   Enter the adapter's address as a number (an IP address); the app waits up to 8 seconds for it to answer.
 - **Permissions:** the app asks for Bluetooth (BLE adapters), Local Network (Wi-Fi adapters) and – only when GPS
   readings are on screen and you tap **Allow location** – Location while using the app. Nothing else.
+- **Updates:** the app tells you about a new version and opens the release page; you install it with Sideloadly as before.
 - **Small differences:** there is no system Back button – close Settings with the arrow at the top. CSV recordings are
   saved in the app's folder (**Files → On My iPhone → WhiteSmoke OBD → recordings**); **Stop and share** opens the
   iPhone's share window. "Search the web" for a trouble code opens Safari. If you decline the terms of use, the terms

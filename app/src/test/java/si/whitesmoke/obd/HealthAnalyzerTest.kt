@@ -61,6 +61,13 @@ class HealthAnalyzerTest {
         assertNull(out.byId("ok"))
     }
 
+    /** ogrevanje po hladnem zagonu (60 → 95 °C) ni pregrevanje */
+    @Test fun normalWarmUpIsNotOverheating() {
+        val h = (0..18).map { Sample(it * 10_000.0, 60.0 + it * 2) }
+        val out = HealthAnalyzer.analyze(input(healthy + (HealthKeys.COOLANT to 96.0), hist = mapOf(HealthKeys.COOLANT to h)))
+        assertNull(out.byId("coolant-forecast"))
+    }
+
     @Test fun risingCoolantIsForecast() {
         // 2 °C na minuto v zadnjih 3 min, zdaj 100 °C → 112 °C čez ~6 min
         val h = (0..18).map { Sample(it * 10_000.0, 94.0 + it * 2.0 / 6) }

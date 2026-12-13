@@ -90,7 +90,10 @@ object HealthAnalyzer {
                     "Drive gently and watch the temperature. Check the coolant level and the radiator fan."), k)
         }
         if (!running || c < 90 || c >= 112) return
-        val slope = slopePerMin(i.history(HealthKeys.COOLANT, 3 * MIN)) ?: return
+        val recent = i.history(HealthKeys.COOLANT, 3 * MIN)
+        // običajno ogrevanje po zagonu ni pregrevanje: napoved velja šele, ko je bil motor ves čas okna že ogret
+        if (recent.isEmpty() || recent.minOf { it.value } < 88) return
+        val slope = slopePerMin(recent) ?: return
         if (slope > 0.8) {
             val mins = ((112 - c) / slope).roundToInt()
             if (mins in 1..20) out += Insight("coolant-forecast", Severity.WARN, InsightKind.FORECAST,

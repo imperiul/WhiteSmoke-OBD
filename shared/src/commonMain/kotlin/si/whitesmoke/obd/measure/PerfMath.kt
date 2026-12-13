@@ -39,6 +39,13 @@ object PerfMath {
         return null
     }
 
+    /** Največji vmesni padec hitrosti (km/h) pod dotlej doseženi vrh – menjava prestave, zdrs, zatišje. */
+    fun maxDip(trace: List<TracePoint>): Double {
+        var top = 0.0; var dip = 0.0
+        for (p in trace) { if (p.kmh > top) top = p.kmh; dip = maxOf(dip, top - p.kmh) }
+        return dip
+    }
+
     /** Prevožena razdalja (m) ob vsakem vzorcu – trapezno pravilo. */
     fun distances(trace: List<TracePoint>): List<Double> {
         var d = 0.0

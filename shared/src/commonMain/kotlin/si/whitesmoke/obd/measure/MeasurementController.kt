@@ -35,6 +35,10 @@ class MeasurementController(private val obd: ObdManager, private val repo: AppSt
     private val _timerState = MutableStateFlow<TimerState>(TimerState.Idle)
     val timerState: StateFlow<TimerState> = _timerState.asStateFlow()
 
+    /** zakaj zadnji poskus ni štel; meritev se je sama pripravila na novo (kot pri namenskih merilnikih) */
+    private val _lastAbort = MutableStateFlow<AbortReason?>(null)
+    val lastAbort: StateFlow<AbortReason?> = _lastAbort.asStateFlow()
+
     private val _spec = MutableStateFlow(RunSpec.ZERO_100)
     val spec: StateFlow<RunSpec> = _spec.asStateFlow()
 
@@ -51,14 +55,18 @@ class MeasurementController(private val obd: ObdManager, private val repo: AppSt
                     timer?.let { t ->
                         val st = t.feed(s.timeMs, s.kmh)
                         _timerState.value = st
-                        if (st is TimerState.Finished) { repo.addAccel(st.result); stopTimer(keepState = true) }
-                        if (st is TimerState.Aborted) stopTimer(keepState = true)
+                        if (st is TimerState.Finished) { repo.addAccel(st.result); _lastAbort.value = null; stopTimer(keepState = true) }
+                        if (st is TimerState.Running) _lastAbort.value = null
+                        // neuspel poskus: takoj pripravi novega, da vozniku ni treba segati po telefonu
+                        if (st is TimerState.Aborted) {
+                            _lastAbort.value = st.reason
+                            timer = AccelerationTimer(_spec.value, demo = isDemo).also { n -> _timerState.value = n.feed(s.timeMs, s.kmh) }
+                        }
                     }
                     brakeTest?.let { b ->
                         val st = b.feed(s.timeMs, s.kmh)
                         _brakeTestState.value = st
                         if (st is BrakeTestState.Finished) { repo.addBrake(st.event); _lastBrake.value = st.event; stopBrakeTest(keepState = true) }
-                        if (st is BrakeTestState.Aborted) stopBrakeTest(keepState = true)
                     }
                     // med ciljnim zaviranjem samodejno zaznavanje ne zapiše istega dogodka še enkrat
                     if (brakeTest == null) brakeMonitor?.feed(s.timeMs, s.kmh)?.let { e -> repo.addBrake(e); _lastBrake.value = e }
@@ -73,6 +81,7 @@ class MeasurementController(private val obd: ObdManager, private val repo: AppSt
 
     fun arm() { lock.withLock {
         timer = AccelerationTimer(_spec.value, demo = isDemo)
+        _lastAbort.value = null
         _timerState.value = TimerState.NeedsSetup
         updateDemand()
     } }

@@ -29,3 +29,6 @@ data class L(val sl: String, val en: String) {
     fun get(lang: AppLanguage = Lang.current) = if (lang == AppLanguage.SL) sl else en
     override fun toString() = get()
 }
+
+/** Sporočilo iz logike (napaka, dnevnik) v izbranem jeziku. */
+fun tr(sl: String, en: String): String = L(sl, en).get()

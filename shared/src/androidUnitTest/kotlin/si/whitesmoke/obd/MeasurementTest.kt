@@ -71,12 +71,30 @@ class MeasurementTest {
         assertEquals(40 / 3.6 / 2.5, r.timeS, 0.25) // 4,44 s
     }
 
-    @Test fun abortsWhenSpeedDrops() {
-        val timer = AccelerationTimer(RunSpec.ZERO_100)
-        val speeds = listOf(0, 0, 5, 12, 20, 28, 30, 25, 20)
+    private fun speeds(timer: AccelerationTimer, list: List<Int>, stepMs: Double = 200.0): TimerState {
         var st: TimerState = TimerState.Idle
-        speeds.forEachIndexed { i, v -> st = timer.feed(i * 200.0, v.toDouble()) }
-        assertTrue(st is TimerState.Aborted)
+        list.forEachIndexed { i, v -> st = timer.feed(i * stepMs, v.toDouble()); if (st is TimerState.Finished || st is TimerState.Aborted) return st }
+        return st
+    }
+
+    /** menjava prestave in zdrs (padec za 10 km/h) ne prekineta meritve – čas teče do cilja */
+    @Test fun shortDipDoesNotAbort() {
+        val st = speeds(AccelerationTimer(RunSpec.ZERO_100), listOf(0, 0) + (0..60 step 5) + listOf(58, 54, 50, 50, 52) + (55..110 step 5))
+        val r = (st as TimerState.Finished).result
+        assertEquals(100.0, r.endKmh, 0.001)
+        assertEquals(10.0, si.whitesmoke.obd.measure.PerfMath.maxDip(r.trace), 0.01)
+    }
+
+    @Test fun singleGlitchIsIgnored() {
+        val st = speeds(AccelerationTimer(RunSpec.ZERO_100), listOf(0, 0) + (5..50 step 5) + listOf(0) + (60..110 step 5))
+        assertTrue("$st", st is TimerState.Finished)
+        assertEquals(0.0, si.whitesmoke.obd.measure.PerfMath.maxDip((st as TimerState.Finished).result.trace), 0.01)
+    }
+
+    @Test fun abandonedRunEnds() {
+        val down = (60 downTo 30 step 3).toList()
+        val st = speeds(AccelerationTimer(RunSpec.ZERO_100), listOf(0, 0) + (5..60 step 5) + down + List(20) { 30 })
+        assertTrue("$st", st is TimerState.Aborted)
     }
 
     @Test fun requiresStandstillBeforeLaunch() {

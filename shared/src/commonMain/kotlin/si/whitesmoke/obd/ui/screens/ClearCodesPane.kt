@@ -91,6 +91,9 @@ fun ClearCodesPane(app: AppServices) {
             colors = ButtonDefaults.buttonColors(containerColor = LocalStatus.current.danger, contentColor = MaterialTheme.colorScheme.onError),
         ) { Text(stringResource(R.string.clr_button)) }
 
+        // Toyota / Lexus: drugi krmilniki (odločitev lastnika 8. 12. 2026)
+        if (rememberToyotaEnabled(app)) EcuClearSection(app, moving)
+
         result?.let { (r, before) ->
             when (r) {
                 ClearResult.Cleared -> Notice(

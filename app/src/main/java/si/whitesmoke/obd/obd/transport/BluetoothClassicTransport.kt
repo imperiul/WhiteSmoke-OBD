@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.obd.transport
 
+import si.whitesmoke.obd.i18n.tr
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
@@ -50,7 +51,7 @@ class BluetoothClassicTransport(
                 runCatching { s.close() }
             }
         }
-        val s = socket ?: throw IOException("Povezava z adapterjem ni uspela: ${last?.message ?: "neznana napaka"}", last)
+        val s = socket ?: throw IOException(tr("Povezava z adapterjem ni uspela: ${last?.message ?: "neznana napaka"}", "Could not connect to the adapter: ${last?.message ?: "unknown error"}"), last)
         output = s.outputStream
         startReader(s.inputStream)
     }
@@ -64,7 +65,7 @@ class BluetoothClassicTransport(
                     if (n < 0) break
                     if (n > 0) inbound.trySend(buf.copyOf(n))
                 }
-                closeInbound(IOException("Adapter je zaprl povezavo."))
+                closeInbound(IOException(tr("Adapter je zaprl povezavo.", "The adapter closed the connection.")))
             } catch (e: IOException) {
                 closeInbound(e)
             }
@@ -72,7 +73,7 @@ class BluetoothClassicTransport(
     }
 
     override suspend fun write(bytes: ByteArray) = withContext(Dispatchers.IO) {
-        val o = output ?: throw IOException("Ni povezave.")
+        val o = output ?: throw IOException(tr("Ni povezave.", "Not connected."))
         o.write(bytes)
         o.flush()
     }

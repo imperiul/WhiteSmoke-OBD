@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.drawText
 import si.whitesmoke.obd.i18n.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -39,7 +40,8 @@ import kotlin.math.pow
 
 /**
  * Graf vrednosti skozi čas (FS-GRF-01, zahteva lastnika 7. 12. 2026): os x = čas v sekundah, os y = vrednost
- * z enoto. Oznake na obeh oseh, mreža na »okroglih« vrednostih, prekinjena črta ob vrzeli v podatkih.
+ * z enoto. Oznake na obeh oseh, mreža na »okroglih« vrednostih. Vrzel v podatkih (> [gapS]) je povezana s tanko
+ * črtkano črto, zato je graf vedno sklenjen, a pošteno pokaže, kje meritve ni bilo (FS-GRF-03).
  *
  * [points] so pari (čas v s, vrednost); [xMin]..[xMax] je razpon osi x.
  */
@@ -66,6 +68,10 @@ fun TimeChart(
     markers: List<Triple<Double, Double, String>> = emptyList(),
     /** napis osi x (privzeto »čas (s)«) */
     xAxisLabel: String? = null,
+    /** razmik oznak osi x; null = samodejno okrogle vrednosti (pri minutah bi bile »−3,3«) */
+    xStep: Double? = null,
+    /** pas običajnih vrednosti (FS-GRF-04) */
+    band: ClosedFloatingPointRange<Double>? = null,
 ) {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val markerStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurface)
@@ -74,10 +80,11 @@ fun TimeChart(
     val mark = MaterialTheme.colorScheme.onSurfaceVariant
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val small = MaterialTheme.typography.labelSmall
+    val bandColor = si.whitesmoke.obd.ui.theme.LocalStatus.current.ok.copy(alpha = 0.16f)
     val yTicks = niceTicks(yMin, yMax, 4)
     val lo = yTicks.first().coerceAtMost(yMin)
     val hi = yTicks.last().coerceAtLeast(yMax)
-    val xTicks = niceTicks(xMin, xMax, 5).filter { it >= xMin - 1e-9 && it <= xMax + 1e-9 }
+    val xTicks = (if (xStep != null) generateSequence(xMax) { it - xStep }.takeWhile { it >= xMin - 1e-6 }.toList().asReversed() else niceTicks(xMin, xMax, 5)).filter { it >= xMin - 1e-9 && it <= xMax + 1e-9 }
     val span = (xMax - xMin).takeIf { it > 0 } ?: 1.0
     val yDec = if (yTicks.size > 1 && abs(yTicks[1] - yTicks[0]) < 1) max(1, decimals) else 0
     val desc = stringResource(R.string.cd_chart, unit, points.lastOrNull()?.second?.let { Fmt.num(it, decimals) } ?: "–")
@@ -94,6 +101,10 @@ fun TimeChart(
             Canvas(Modifier.weight(1f).fillMaxHeight()) {
                 fun yOf(v: Double) = (size.height - (v - lo) / (hi - lo) * size.height).toFloat()
                 fun xOf(t: Double) = ((t - xMin) / span * size.width).toFloat()
+                band?.let {
+                    val b1 = it.start.coerceIn(lo, hi); val b2 = it.endInclusive.coerceIn(lo, hi)
+                    if (b2 > b1) drawRect(bandColor, Offset(0f, yOf(b2)), androidx.compose.ui.geometry.Size(size.width, yOf(b1) - yOf(b2)))
+                }
                 // mreža: vodoravno na oznakah y, navpično na oznakah časa
                 listOf(hi, (hi + lo) / 2, lo).forEach { drawLine(grid, Offset(0f, yOf(it)), Offset(size.width, yOf(it)), 1f) }
                 xTicks.forEach { drawLine(grid, Offset(xOf(it), 0f), Offset(xOf(it), size.height), 1f,
@@ -102,19 +113,28 @@ fun TimeChart(
                 fun line(pts: List<Pair<Double, Double>>, c: Color, area: Boolean) {
                     if (pts.size < 2) return
                     val path = Path()
+                    val bridges = Path()
                     pts.forEachIndexed { i, (t, v) ->
                         val x = xOf(t); val y = yOf(v.coerceIn(lo, hi))
                         val gap = i > 0 && t - pts[i - 1].first > gapS
+                        if (gap) {
+                            val (pt, pv) = pts[i - 1]
+                            bridges.moveTo(xOf(pt), yOf(pv.coerceIn(lo, hi))); bridges.lineTo(x, y)
+                        }
                         if (i == 0 || gap) path.moveTo(x, y) else path.lineTo(x, y)
                     }
+                    drawPath(bridges, c.copy(alpha = 0.65f), style = Stroke(1.5.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))))
                     if (area) {
                         val a = Path().apply { addPath(path); lineTo(xOf(pts.last().first), yOf(lo)); lineTo(xOf(pts.first().first), yOf(lo)); close() }
                         drawPath(a, c.copy(alpha = 0.22f))
                     }
                     drawPath(path, c, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
                 }
-                extra.forEach { (pts, c) -> line(pts, c, false) }
-                line(points, color, fill)
+                clipRect {
+                    extra.forEach { (pts, c) -> line(pts, c, false) }
+                    line(points, color, fill)
+                }
                 // vmesni časi: pika na krivulji, navpična črtkana črta in kratka oznaka
                 markers.forEach { (t, v, label) ->
                     val x = xOf(t); val y = yOf(v.coerceIn(lo, hi))
@@ -165,8 +185,10 @@ fun niceTicks(a: Double, b: Double, count: Int): List<Double> {
 
 /** Graf v realnem času za zadnjih [windowMs]: os x od »−60 s« do »zdaj«. */
 @Composable
-fun LiveChart(def: PidDef, samples: List<Sample>, windowMs: Double, modifier: Modifier = Modifier, height: Dp = 130.dp) {
-    val now = samples.lastOrNull()?.timeMs ?: 0.0
+fun LiveChart(def: PidDef, samples: List<Sample>, windowMs: Double, modifier: Modifier = Modifier, height: Dp = 130.dp, band: ClosedFloatingPointRange<Double>? = null) {
+    // desni rob je resnični »zdaj«; zadnja vrednost se do njega podaljša (črtkano, če je stara)
+    val clock = si.whitesmoke.obd.platform.nanoTime() / 1e6
+    val now = maxOf(clock, samples.lastOrNull()?.timeMs ?: clock)
     val lo = samples.minOfOrNull { it.value } ?: def.min
     val hi = samples.maxOfOrNull { it.value } ?: def.max
     val pad = max((hi - lo) * 0.1, if (def.decimals > 0) 0.1 else 1.0)
@@ -175,11 +197,25 @@ fun LiveChart(def: PidDef, samples: List<Sample>, windowMs: Double, modifier: Mo
     val nowText = stringResource(R.string.chart_now)
     // redko brane vrednosti (npr. napetost na ~10 s) niso vrzel: meja je vsaj 2,5× običajni razmik med vzorci
     val typicalS = if (samples.size >= 2) (samples.last().timeMs - samples.first().timeMs) / 1000 / (samples.size - 1) else 0.0
+    val long = windowMs > 120_000
     TimeChart(
-        points = samples.map { (it.timeMs - now) / 1000 to it.value },
+        points = samples.map { (it.timeMs - now) / 1000 to it.value } + listOfNotNull(samples.lastOrNull()?.let { 0.0 to it.value }),
         xMin = -windowMs / 1000, xMax = 0.0, yMin = yMin, yMax = yMax, unit = def.unit, decimals = def.decimals,
-        modifier = modifier, height = height, gapS = max(3.0, typicalS * 2.5),
-        xLabel = { t -> if (abs(t) < 0.5) nowText else Fmt.num(t, 0) + " s" },
+        modifier = modifier, height = height, gapS = max(max(6.0, typicalS * 4), windowMs / 1000 / 60),
+        xLabel = { t ->
+            if (abs(t) < 0.5) nowText
+            else if (long) Fmt.num(t / 60, 0)
+            else Fmt.num(t, 0) + " s"
+        },
+        band = band,
+        xAxisLabel = if (long) stringResource(R.string.chart_time_axis).replace("(s)", "(min)") else null,
+        xStep = when {
+            windowMs >= 3_600_000 -> 900.0
+            windowMs >= 1_800_000 -> 600.0
+            windowMs >= 900_000 -> 300.0
+            windowMs >= 300_000 -> 60.0
+            else -> 20.0
+        },
     )
 }
 

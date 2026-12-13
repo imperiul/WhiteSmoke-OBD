@@ -37,7 +37,8 @@ import si.whitesmoke.obd.i18n.R
  */
 object Terms {
     /** 3 = 2.0.0: brisanje napak (točka 7) – spremenjene pogoje je treba ponovno sprejeti */
-    const val VERSION = 3
+    /** 4 = 2.1.0: brisanje napak drugih krmilnikov in napredni podatki Toyota (točka 7, odločitev 8. 12. 2026) */
+    const val VERSION = 5
 
     /** Jeziki, v katerih so pogoji vedno prikazani – slovensko besedilo prevlada. */
     val LANGUAGES = listOf("sl", "en")

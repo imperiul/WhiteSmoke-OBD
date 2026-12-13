@@ -15,6 +15,7 @@ import si.whitesmoke.obd.measure.BrakeSpec
 import si.whitesmoke.obd.measure.RunSpec
 import si.whitesmoke.obd.measure.TracePoint
 import si.whitesmoke.obd.obd.PollingProfile
+import si.whitesmoke.obd.obd.pid.PidCatalog
 import si.whitesmoke.obd.obd.pid.PidKeys
 import si.whitesmoke.obd.health.DriveSummary
 
@@ -45,7 +46,7 @@ data class DashboardItem(
     val kind: WidgetKind = WidgetKind.SENSOR,
     val pid: Int? = null,
     val display: DisplayMode = DisplayMode.AUTO,
-    /** okno grafa v sekundah (60 ali 300) */
+    /** okno grafa v sekundah (60 … 3600) */
     val windowS: Int = 60,
     /** za WidgetKind.BEST_ACCEL: id RunSpec */
     val specId: String? = null,
@@ -90,6 +91,8 @@ data class Vehicle(
     val device: SavedDevice? = null,
     /** tehnični podatki za prilagoditev običajnih meja (FS-VOZ-04) */
     val spec: VehicleSpec? = null,
+    /** napredni podatki baterije (FS-EV-04): null = samodejno po znamki, "OFF" ali ime [si.whitesmoke.obd.obd.ev.HvFamily] */
+    val hvSource: String? = null,
 )
 
 data class Settings(
@@ -107,10 +110,18 @@ data class Settings(
     val gaugeStyle: GaugeStyle = GaugeStyle.BOTH,
     /** branje ključnih senzorjev za opozorila v ozadju (FS-HLT-06) */
     val healthBackground: Boolean = true,
+    /** samodejno preverjanje nove različice na GitHubu (FS-POS-01) */
+    val updateCheck: Boolean = true,
+    /** Toyota / Lexus hibrid: napredni podatki in napake drugih krmilnikov (FS-TOY, 8. 12. 2026) */
+    val toyotaHybrid: Boolean = false,
     /** kompakten prikaz: dve meritvi v vrsti (Senzorji in prva stran), FS-UI-10 */
     val compact: Boolean = false,
     /** vrsta grafa pri meritvah (FS-MER-11) */
     val perfChart: si.whitesmoke.obd.measure.PerfChartType = si.whitesmoke.obd.measure.PerfChartType.SPEED_TIME,
+    /** obdobje grafov na zaslonu Senzorji v sekundah (FS-GRF-02) */
+    val chartWindowS: Int = 60,
+    /** videz prve strani (FS-DSH-13) */
+    val homeStyle: HomeStyle = HomeStyle.CLEAR,
 )
 
 /**
@@ -139,6 +150,10 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
     private val _dashboard = MutableStateFlow(loadDashboard())
     val dashboard: StateFlow<List<DashboardItem>> = _dashboard.asStateFlow()
 
+    /** ploščice videza »Jasno stanje« in »Kokpit« za aktivno vozilo; null = samodejni izbor po pogonu ([HomeTiles]) */
+    private val _homeTiles = MutableStateFlow(loadHomeTiles())
+    val homeTiles: StateFlow<List<Int>?> = _homeTiles.asStateFlow()
+
     private val _accel = MutableStateFlow(loadAccel())
     val accelResults: StateFlow<List<AccelResult>> = _accel.asStateFlow()
 
@@ -166,7 +181,11 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
             .putInt("termsAccepted", s.termsAccepted)
             .putString("gaugeStyle", s.gaugeStyle.name)
             .putBoolean("healthBackground", s.healthBackground)
+            .putBoolean("updateCheck", s.updateCheck)
+            .putBoolean("toyotaHybrid", s.toyotaHybrid)
             .putBoolean("compact", s.compact)
+            .putInt("chartWindowS", s.chartWindowS)
+            .putString("homeStyle", s.homeStyle.name)
             .apply()
     }
 
@@ -188,7 +207,11 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
             termsAccepted = prefs.getInt("termsAccepted", 0),
             gaugeStyle = enumOr(prefs.getString("gaugeStyle", null), d.gaugeStyle),
             healthBackground = prefs.getBoolean("healthBackground", true),
+            updateCheck = prefs.getBoolean("updateCheck", true),
+            toyotaHybrid = prefs.getBoolean("toyotaHybrid", false),
             compact = prefs.getBoolean("compact", false),
+            chartWindowS = prefs.getInt("chartWindowS", d.chartWindowS),
+            homeStyle = enumOr(prefs.getString("homeStyle", null), d.homeStyle),
             perfChart = enumOr(prefs.getString("perfChart", null), d.perfChart),
         )
     }
@@ -213,6 +236,7 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
                         year = o.optInt("year", 0).takeIf { y -> y > 0 },
                         device = o.optJSONObject("device")?.let { d -> SavedDevice(d.getString("a"), d.getString("n"), d.optBoolean("b")) },
                         spec = VehicleSpec.fromJson(o.optJSONObject("spec")),
+                        hvSource = o.optString("hv").ifEmpty { null },
                     )
                 }
             }.getOrNull()
@@ -232,7 +256,7 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
             arr.put(JSONObject().put("id", v.id).put("name", v.name).put("vin", v.vin ?: "").put("make", v.make ?: "")
                 .put("year", v.year ?: 0)
                 .put("device", v.device?.let { JSONObject().put("a", it.address).put("n", it.name).put("b", it.ble) })
-                .put("spec", v.spec?.toJson()))
+                .put("spec", v.spec?.toJson()).put("hv", v.hvSource ?: ""))
         }
         prefs.edit().putString("vehicles", arr.toString()).apply()
     }
@@ -256,7 +280,7 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
     /** Izbriše vozilo in njegove podatke. Zadnjega vozila ni mogoče izbrisati. */
     fun deleteVehicle(id: String) {
         if (_vehicles.value.size <= 1) return
-        prefs.edit().apply { listOf("dashboard", "accel", "brakes", "drives").forEach { remove(vk(it, id)) } }.apply()
+        prefs.edit().apply { listOf("dashboard", "homeTiles", "accel", "brakes", "drives").forEach { remove(vk(it, id)) } }.apply()
         setVehicles(_vehicles.value.filter { it.id != id })
         if (_activeId.value == id) selectVehicle(_vehicles.value.first().id)
     }
@@ -266,6 +290,7 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
         _activeId.value = id
         prefs.edit().putString("activeVehicle", id).apply()
         _dashboard.value = loadDashboard()
+        _homeTiles.value = loadHomeTiles()
         _accel.value = loadAccel()
         _brakes.value = loadBrakes()
         _drives.value = loadDrives()
@@ -276,6 +301,15 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
         _dashboard.value = items
         writeDashboard(items)
     }
+
+    fun setHomeTiles(keys: List<Int>?) {
+        val v = keys?.distinct()?.take(HomeTiles.MAX)?.ifEmpty { null }
+        _homeTiles.value = v
+        prefs.edit().putString(vk("homeTiles"), v?.joinToString(",")).apply()
+    }
+
+    private fun loadHomeTiles(): List<Int>? =
+        prefs.getString(vk("homeTiles"), null)?.split(',')?.mapNotNull { it.toIntOrNull() }?.filter { PidCatalog[it] != null }?.ifEmpty { null }
 
     private fun writeDashboard(items: List<DashboardItem>) {
         val arr = JSONArray()

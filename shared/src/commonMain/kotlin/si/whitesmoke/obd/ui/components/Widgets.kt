@@ -157,15 +157,20 @@ fun TypicalRow(def: PidDef, value: Double? = null) {
             style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.align(Alignment.CenterVertically),
         )
-        if (value != null) RangeChip(TypicalRanges.status(value, r))
+        if (value != null) {
+            val st = TypicalRanges.status(value, r)
+            // hladen motor takoj po zagonu ni napaka: modra oznaka »se ogreva« namesto opozorila »pod mejo«
+            val warming = st == RangeStatus.BELOW && (def.key == 0x5C || def.key == si.whitesmoke.obd.obd.pid.PidKeys.COOLANT)
+            RangeChip(st, if (warming) stringResource(R.string.state_warming) else null)
+        }
     }
 }
 
 @Composable
-fun RangeChip(status: RangeStatus) {
+fun RangeChip(status: RangeStatus, calm: String? = null) {
     val s = LocalStatus.current
-    val (fg, bg) = if (status == RangeStatus.IN) s.ok to s.okSoft else s.warn to s.warnSoft
-    val text = stringResource(when (status) {
+    val (fg, bg) = if (calm != null) s.info to s.infoSoft else if (status == RangeStatus.IN) s.ok to s.okSoft else s.warn to s.warnSoft
+    val text = calm ?: stringResource(when (status) {
         RangeStatus.IN -> R.string.range_in
         RangeStatus.BELOW -> R.string.range_below
         RangeStatus.ABOVE -> R.string.range_above
@@ -174,7 +179,7 @@ fun RangeChip(status: RangeStatus) {
         Modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (status == RangeStatus.IN) Icons.Filled.CheckCircle else Icons.Filled.Warning, null, tint = fg, modifier = Modifier.size(14.dp))
+        Icon(if (calm != null) AppIcons.Snowflake else if (status == RangeStatus.IN) Icons.Filled.CheckCircle else Icons.Filled.Warning, null, tint = fg, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(4.dp))
         Text(text, color = fg, style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
@@ -304,6 +309,8 @@ fun StackedBar(parts: List<Pair<Double, Color>>, modifier: Modifier = Modifier) 
  */
 @Composable
 fun EstimatedRangesNotice() {
-    if (LocalVehicle.current?.spec?.hasEngineData == true) return
+    val spec = LocalVehicle.current?.spec
+    // električno vozilo nima motorja, katerega podatki bi manjkali
+    if (spec?.hasEngineData == true || spec?.fuel == si.whitesmoke.obd.data.FuelType.ELECTRIC) return
     Notice(stringResource(R.string.est_notice), NoticeKind.INFO, stringResource(R.string.est_notice_title))
 }

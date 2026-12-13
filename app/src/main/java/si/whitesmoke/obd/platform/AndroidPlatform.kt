@@ -40,6 +40,7 @@ class AndroidPlatform(private val ctx: Context) : AppPlatform {
     override val isDebug: Boolean = BuildConfig.DEBUG
     override val location: LocationProvider = AndroidLocation(ctx)
     override val records: RecordStorage = AndroidRecords(ctx)
+    override val updates = ApkInstaller(ctx)
 
     private fun start(intent: Intent): Boolean = try {
         ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
