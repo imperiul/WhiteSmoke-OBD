@@ -167,7 +167,7 @@
     <string name="disclaimer_text">Les données et explications affichées sont indicatives. Les valeurs dépendent du véhicule et de l’adaptateur ; pour le diagnostic et les réparations, adressez-vous à un garage. L’application ne remplace pas les voyants du véhicule.</string>
     <string name="privacy_text">Confidentialité : les réglages et résultats de mesure restent uniquement sur ce téléphone. L’application n’utilise Internet que pour deux choses : la recherche en ligne que vous lancez dans les données du véhicule (elle n’envoie que le VIN ou la marque, le modèle et l’année) et la vérification et le téléchargement d’une nouvelle version depuis GitHub (aucune donnée sur vous ou la voiture ; désactivable dans les Réglages).</string>
     <string name="whats_new_title">Nouveautés de %1$s</string>
-    <string name="whats_new_text">Nouveautés de la 2.1.1 :\n• Freinage : « FREINEZ MAINTENANT » n\'apparaît qu\'à partir de la vitesse de départ choisie ; si vous freinez depuis une vitesse plus élevée, la distance ne compte qu\'à partir de la vitesse choisie\n• L\'accélération entre deux vitesses compte dès le passage de la vitesse de départ\n• Une seule valeur de vitesse erronée ne fausse plus la mesure\n• Les cartes des capteurs sans données ne s\'étirent plus\n• Apparence rafraîchie : nouvelle police et nouvelles couleurs\n• Connexion plus fiable et fichier d\'installation plus sûr et plus petit</string>
+    <string name="whats_new_text">Nouveautés de la 2.1.2 :\n• Nouvel onglet Performances → Comparer : vos voitures côte à côte – chiffres dans un tableau et courbes sur un même graphique, pour l’accélération et le freinage\n• Fonctionne aussi avec des essais de longueurs différentes (p. ex. 0–100 tiré de 0–160 km/h)\n• Le graphique et le tableau indiquent où les vitesses intermédiaires ont été atteintes et les mètres restants jusqu’à l’arrêt</string>
     <string name="licenses_title">Bibliothèques open source</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) et Kotlin / kotlinx.coroutines – licence Apache 2.0. Les graphiques et cadrans sont développés sur mesure. L’application est gratuite, sans publicité ni traceur.</string>
     <string name="category_all">Tous</string>
@@ -456,8 +456,23 @@
     <string name="ct_accel">Accélération (g)</string>
     <string name="ct_distance_time">Distance–temps</string>
     <string name="splits_title">Temps intermédiaires</string>
-    <string name="compare_title">Comparer les essais</string>
-    <string name="compare_hint">Cochez jusqu’à 6 essais (aussi d’autres véhicules) – ils s’affichent sur le même graphique en couleurs différentes.</string>
+    <string name="compare_tab">Comparer</string>
+    <string name="compare_open">Comparer les voitures</string>
+    <string name="compare_what">Que comparer</string>
+    <string name="compare_what_hint">Entre parenthèses : le nombre de véhicules ayant ce résultat. Une partie d’un essai plus long compte aussi, p. ex. 0–100 dans 0–160 km/h.</string>
+    <string name="compare_numbers">Chiffres</string>
+    <string name="compare_chart">Graphique</string>
+    <string name="compare_runs">Choisir les essais</string>
+    <string name="compare_hint">Le meilleur essai de chaque véhicule est sélectionné automatiquement. Vous pouvez cocher jusqu’à 6 essais, même plusieurs du même véhicule.</string>
+    <string name="compare_none">Pas encore de mesures à comparer. Faites la même mesure avec chaque véhicule (p. ex. 0–100 km/h ou freinage 50 → 0) ; choisissez d’abord le véhicule mesuré dans l’onglet Véhicule.</string>
+    <string name="compare_one">Un seul véhicule a cette mesure. Choisissez ou ajoutez un autre véhicule dans l’onglet Véhicule et faites la même mesure – il apparaîtra ici tout seul.</string>
+    <string name="compare_part_of">de l’essai %1$s</string>
+    <string name="compare_after">après %1$s</string>
+    <string name="compare_dots_accel">Les points indiquent où chaque voiture a atteint une vitesse intermédiaire. Toutes les valeurs sont dans le tableau ci-dessus.</string>
+    <string name="compare_dots_brake">À côté des points : les mètres restants depuis cette vitesse jusqu’à la fin du freinage. Toutes les valeurs sont dans le tableau ci-dessus.</string>
+    <string name="compare_end_speed">Vitesse finale</string>
+    <string name="compare_avg_accel">Accélération moyenne</string>
+    <string name="compare_peak_accel">Accélération maximale</string>
     <string-array name="coffee_jokes">
         <item>Votre voiture a besoin d’huile, le développeur a besoin de café. Les deux font tourner les choses rondement. ☕</item>
         <item>Voyant moteur : OK. Voyant développeur : niveau de café bas.</item>

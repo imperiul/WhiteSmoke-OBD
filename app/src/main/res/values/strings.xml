@@ -175,7 +175,7 @@
     <string name="disclaimer_text">Prikazani podatki in razlage so informativni. Vrednosti so odvisne od vozila in adapterja; za diagnozo in popravila se obrnite na servis. Aplikacija ni nadomestilo za opozorilne lučke vozila.</string>
     <string name="privacy_text">Zasebnost: nastavitve in rezultati meritev ostanejo samo na tem telefonu. Internet aplikacija uporabi le za dvoje: ko pri podatkih vozila pritisnete iskanje na spletu (pošlje samo VIN ali znamko, model in letnik) in za preverjanje ter prenos nove različice z GitHuba (podatkov o vas ali vozilu ne pošlje; izklopite ga lahko v Nastavitvah).</string>
     <string name="whats_new_title">Kaj je novega v %1$s</string>
-    <string name="whats_new_text">Novo v 2.1.1:\n• Zaviranje: »ZAVIRAJTE ZDAJ« se pokaže šele pri izbrani začetni hitrosti ali več; če zavirate z višje hitrosti, se pot šteje šele od izbrane hitrosti\n• Pospeševanje med dvema hitrostma se šteje od trenutka, ko prečkate začetno hitrost\n• Posamezna napačna vrednost hitrosti ne pokvari več meritve\n• Popravljen prikaz kartic, ko senzor ne pošilja podatkov\n• Osvežena podoba: nova pisava in barve\n• Zanesljivejša povezava in varnejša, manjša namestitvena datoteka</string>
+    <string name="whats_new_text">Novo v 2.1.2:\n• Nov zavihek Meritve → Primerjava: avtomobili drug ob drugem – številke v tabeli in krivulje na istem grafu, za pospeške in zavorne poti\n• Primerjava deluje tudi, če so meritve različno dolge (npr. 0–100 iz meritve 0–160 km/h)\n• Na grafu in v tabeli je označeno, kje je avto dosegel vmesne hitrosti in koliko metrov je bilo še do ustavitve</string>
     <string name="licenses_title">Odprtokodne knjižnice</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) in Kotlin / kotlinx.coroutines – licenca Apache 2.0. Grafi in merilniki so lastna izvedba. Aplikacija je brezplačna in ne vsebuje oglasov ali sledilnikov.</string>
     <string name="category_all">Vse</string>
@@ -476,8 +476,23 @@
     <string name="ct_accel">Pospešek (g)</string>
     <string name="ct_distance_time">Razdalja–čas</string>
     <string name="splits_title">Vmesni časi</string>
-    <string name="compare_title">Primerjava meritev</string>
-    <string name="compare_hint">Obkljukajte do 6 meritev (tudi iz drugih vozil) – prikažejo se na istem grafu v različnih barvah.</string>
+    <string name="compare_tab">Primerjava</string>
+    <string name="compare_open">Primerjaj avtomobile</string>
+    <string name="compare_what">Kaj primerjamo</string>
+    <string name="compare_what_hint">V oklepaju je število vozil, ki imajo ta rezultat. Šteje tudi del daljše meritve, npr. 0–100 iz 0–160 km/h.</string>
+    <string name="compare_numbers">Številke</string>
+    <string name="compare_chart">Graf</string>
+    <string name="compare_runs">Izbira poskusov</string>
+    <string name="compare_hint">Samodejno je izbran najboljši poskus vsakega vozila. Odkljukate lahko do 6 poskusov, tudi več istega vozila.</string>
+    <string name="compare_none">Za primerjavo še ni meritev. Pri vsakem vozilu opravite isto meritev (npr. 0–100 km/h ali zaviranje 50 → 0); prej v zavihku Vozilo izberite, katero vozilo merite.</string>
+    <string name="compare_one">To meritev ima samo eno vozilo. V zavihku Vozilo izberite ali dodajte drugo vozilo in opravite isto meritev – potem se tu prikaže samo.</string>
+    <string name="compare_part_of">iz meritve %1$s</string>
+    <string name="compare_after">po %1$s</string>
+    <string name="compare_dots_accel">Pike kažejo, kje je avto dosegel vmesno hitrost. Vse vrednosti so v tabeli zgoraj.</string>
+    <string name="compare_dots_brake">Ob pikah piše, koliko metrov je od te hitrosti še do konca zaviranja. Vse vrednosti so v tabeli zgoraj.</string>
+    <string name="compare_end_speed">Končna hitrost</string>
+    <string name="compare_avg_accel">Povprečni pospešek</string>
+    <string name="compare_peak_accel">Največji pospešek</string>
 
     <!-- Toyota / Lexus hibrid (2.1.0) -->
     <string name="hyb_title">Hibridni sistem</string>

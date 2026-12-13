@@ -167,7 +167,7 @@
     <string name="disclaimer_text">I dati e le spiegazioni mostrati sono indicativi. I valori dipendono dal veicolo e dall’adattatore; per diagnosi e riparazioni rivolgiti a un’officina. L’app non sostituisce le spie del veicolo.</string>
     <string name="privacy_text">Privacy: impostazioni e risultati di misura restano solo su questo telefono. L’app usa internet solo per due cose: quando premi una ricerca online nei dati del veicolo (invia solo il VIN o marca, modello e anno) e per controllare e scaricare una nuova versione da GitHub (nessun dato su di te o sull’auto; disattivabile nelle Impostazioni).</string>
     <string name="whats_new_title">Novità della %1$s</string>
-    <string name="whats_new_text">Novità della 2.1.1:\n• Frenata: «FRENA ORA» appare solo dalla velocità iniziale scelta in su; se freni da una velocità maggiore, lo spazio conta solo dalla velocità scelta\n• L\'accelerazione tra due velocità conta dal superamento della velocità iniziale\n• Un singolo valore di velocità errato non rovina più la misura\n• Le schede dei sensori senza dati non si allungano più\n• Aspetto rinnovato: nuovo carattere e nuovi colori\n• Connessione più affidabile e file di installazione più sicuro e più piccolo</string>
+    <string name="whats_new_text">Novità della 2.1.2:\n• Nuova scheda Prestazioni → Confronto: le tue auto fianco a fianco – numeri in tabella e curve nello stesso grafico, per accelerazione e frenata\n• Funziona anche con prove di lunghezza diversa (ad es. 0–100 da 0–160 km/h)\n• Grafico e tabella mostrano dove sono state raggiunte le velocità intermedie e i metri rimasti all’arresto</string>
     <string name="licenses_title">Librerie open source</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) e Kotlin / kotlinx.coroutines – licenza Apache 2.0. Grafici e strumenti sono realizzati su misura. L’app è gratuita e non contiene pubblicità né tracciamento.</string>
     <string name="category_all">Tutti</string>
@@ -456,8 +456,23 @@
     <string name="ct_accel">Accelerazione (g)</string>
     <string name="ct_distance_time">Distanza–tempo</string>
     <string name="splits_title">Tempi intermedi</string>
-    <string name="compare_title">Confronta prove</string>
-    <string name="compare_hint">Seleziona fino a 6 prove (anche di altri veicoli) – vengono mostrate nello stesso grafico con colori diversi.</string>
+    <string name="compare_tab">Confronto</string>
+    <string name="compare_open">Confronta le auto</string>
+    <string name="compare_what">Cosa confrontare</string>
+    <string name="compare_what_hint">Tra parentesi: numero di veicoli con questo risultato. Conta anche una parte di una prova più lunga, ad es. 0–100 da 0–160 km/h.</string>
+    <string name="compare_numbers">Numeri</string>
+    <string name="compare_chart">Grafico</string>
+    <string name="compare_runs">Scegli le prove</string>
+    <string name="compare_hint">La prova migliore di ogni veicolo è selezionata automaticamente. Puoi selezionare fino a 6 prove, anche più di una dello stesso veicolo.</string>
+    <string name="compare_none">Non ci sono ancora misure da confrontare. Esegui la stessa misura con ogni veicolo (ad es. 0–100 km/h o frenata 50 → 0); prima scegli nella scheda Veicolo quale veicolo misuri.</string>
+    <string name="compare_one">Solo un veicolo ha questa misura. Scegli o aggiungi un altro veicolo nella scheda Veicolo ed esegui la stessa misura: apparirà qui da solo.</string>
+    <string name="compare_part_of">dalla prova %1$s</string>
+    <string name="compare_after">dopo %1$s</string>
+    <string name="compare_dots_accel">I punti mostrano dove ogni auto ha raggiunto una velocità intermedia. Tutti i valori sono nella tabella sopra.</string>
+    <string name="compare_dots_brake">Accanto ai punti: quanti metri mancano da quella velocità alla fine della frenata. Tutti i valori sono nella tabella sopra.</string>
+    <string name="compare_end_speed">Velocità finale</string>
+    <string name="compare_avg_accel">Accelerazione media</string>
+    <string name="compare_peak_accel">Accelerazione massima</string>
     <string-array name="coffee_jokes">
         <item>La tua auto ha bisogno di olio, lo sviluppatore di caffè. Entrambi fanno girare tutto alla perfezione. ☕</item>
         <item>Spia motore: OK. Spia sviluppatore: livello di caffè basso.</item>

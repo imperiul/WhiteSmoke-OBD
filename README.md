@@ -47,8 +47,8 @@ Screenshots show the built-in demo vehicle (simulated data).
 - **Diagnosis:** overview by vehicle system, warnings and predictions, trouble codes with explanations, causes and fixes,
   conditions at the fault (freeze frame), self-tests (misfires per cylinder), readiness for the roadworthiness test, a report
   for a mechanic. On Toyota/Lexus also the codes of ABS/VSC, airbags, hybrid system and more.
-- **Performance:** 0–100 km/h, 0–402 m, custom ranges and distances, split times, five chart types, compare up to six
-  runs (also from different vehicles), braking distance and target braking. Results are for information only.
+- **Performance:** 0–100 km/h, 0–402 m, custom ranges and distances, split times, five chart types, braking
+  distance and target braking. Compare your cars side by side (up to six runs) in a table and on one chart. Results are for information only.
 - **Vehicles:** recognition from VIN, several vehicle profiles; engine data from free public sources (RDW, EPA, NHTSA)
   only when you press the button.
 - **Updates:** the app checks GitHub for a new version at most once a day (can be turned off), then downloads, verifies

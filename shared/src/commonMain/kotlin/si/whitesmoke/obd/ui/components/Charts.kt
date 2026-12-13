@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -43,6 +45,9 @@ import si.whitesmoke.obd.measure.TracePoint
 import si.whitesmoke.obd.obd.Sample
 import si.whitesmoke.obd.obd.pid.PidDef
 import si.whitesmoke.obd.ui.theme.LocalStatus
+
+/** Barvna pika na krivulji z napisom (vmesna hitrost pri primerjavi, FS-MER-13). */
+class ChartDot(val x: Double, val y: Double, val color: Color, val label: String)
 
 /**
  * Graf vrednosti skozi čas (FS-GRF-01, zahteva lastnika 7. 12. 2026): os x = čas v sekundah, os y = vrednost
@@ -78,10 +83,15 @@ fun TimeChart(
     xStep: Double? = null,
     /** pas običajnih vrednosti (FS-GRF-04) */
     band: ClosedFloatingPointRange<Double>? = null,
+    /** barvne pike na krivuljah; napis se izpusti, če bi prekril drugega (vse vrednosti so v tabeli) */
+    dots: List<ChartDot> = emptyList(),
+    /** vodoravne črte vmesnih hitrosti z napisom na levi */
+    guides: List<Double> = emptyList(),
 ) {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val markerStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurface)
     val grid = MaterialTheme.colorScheme.outlineVariant
+    val surface = MaterialTheme.colorScheme.surface
     // ciljna hitrost: nevtralna črtkana črta (ne tekmuje z barvami krivulj pri primerjavi)
     val mark = MaterialTheme.colorScheme.onSurfaceVariant
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -137,9 +147,49 @@ fun TimeChart(
                     }
                     drawPath(path, c, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
                 }
+                val taken = mutableListOf<Rect>()
+                guides.filter { it in lo..hi }.forEach { g ->
+                    drawLine(mark.copy(alpha = 0.45f), Offset(0f, yOf(g)), Offset(size.width, yOf(g)), 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 6f)))
+                    val tl = measurer.measure(Fmt.num(g, 0), small.copy(color = labelColor))
+                    val at = Offset(2.dp.toPx(), yOf(g) - tl.size.height)
+                    drawText(tl, topLeft = at)
+                    taken += Rect(at, Size(tl.size.width.toFloat(), tl.size.height.toFloat()))
+                }
                 clipRect {
                     extra.forEach { (pts, c) -> line(pts, c, false) }
                     line(points, color, fill)
+                }
+                dots.forEach { p ->
+                    val c = Offset(xOf(p.x), yOf(p.y.coerceIn(lo, hi)))
+                    drawCircle(surface, 5.dp.toPx(), c)
+                    drawCircle(p.color, 3.5.dp.toPx(), c)
+                }
+                fun text(d: ChartDot, label: String) = measurer.measure(label, markerStyle.copy(color = d.color, fontWeight = FontWeight.Bold))
+                val gap = 8.dp.toPx()
+                // ista vmesna hitrost: vrednosti vseh krivulj druga ob drugi desno od zadnje pike ali levo od prve
+                guides.forEach { g ->
+                    val row = dots.filter { it.y == g }
+                    if (row.isEmpty()) return@forEach
+                    val texts = row.mapIndexed { i, d -> text(d, if (i < row.lastIndex) d.label.substringBefore(' ') else d.label) }
+                    val w = texts.sumOf { it.size.width } + gap * (texts.size - 1)
+                    val h = texts[0].size.height
+                    val right = row.maxOf { xOf(it.x) } + gap; val left = row.minOf { xOf(it.x) } - gap - w
+                    val free = taken.maxOfOrNull { it.right }?.plus(gap) ?: 0f
+                    var x = if (right + w <= size.width) right else if (left >= free) left else return@forEach
+                    drawRect(surface.copy(alpha = 0.85f), Offset(x - 2.dp.toPx(), yOf(g) - h / 2f), Size(w + 4.dp.toPx(), h.toFloat()))
+                    texts.forEach { drawText(it, topLeft = Offset(x, yOf(g) - h / 2f)); x += it.size.width + gap }
+                }
+                // brez skupnih hitrosti na osi y (razdalja–čas): napis ob vsaki piki, kjer je prostor
+                if (guides.isEmpty()) {
+                    dots.forEach { d -> taken += Rect(Offset(xOf(d.x), yOf(d.y)), 4.dp.toPx()) }
+                    dots.forEach { d ->
+                        val tl = text(d, d.label)
+                        val w = tl.size.width.toFloat(); val h = tl.size.height.toFloat(); val x = xOf(d.x); val y = yOf(d.y)
+                        val spot = listOf(Offset(x + gap, y), Offset(x - gap - w, y - h))
+                            .map { Rect(it, Size(w, h)) }
+                            .firstOrNull { r -> r.left >= 0 && r.top >= 0 && r.right <= size.width && r.bottom <= size.height && taken.none { it.overlaps(r) } }
+                        if (spot != null) { drawText(tl, topLeft = spot.topLeft); taken += spot }
+                    }
                 }
                 // vmesni časi: pika na krivulji, navpična črtkana črta in kratka oznaka
                 markers.forEach { (t, v, label) ->
@@ -257,6 +307,8 @@ fun PerfChart(
     compare: List<Pair<List<TracePoint>, Color>> = emptyList(),
     color: Color = CompareColors[0],
     height: Dp = 160.dp,
+    dots: List<ChartDot> = emptyList(),
+    guides: List<Double> = emptyList(),
 ) {
     val main = type.points(trace)
     val others = compare.map { (t, c) -> type.points(t) to c }
@@ -270,6 +322,7 @@ fun PerfChart(
         points = main, xMin = 0.0, xMax = xMax, yMin = yLo, yMax = yHi, unit = type.yUnit, decimals = type.yDecimals,
         modifier = modifier, height = height, markY = if (speedY) markKmh else null, gapS = 5.0, color = color,
         extra = others, fill = type == PerfChartType.SPEED_AREA, markers = markers,
+        dots = dots, guides = guides,
         xAxisLabel = if (type.xIsDistance) stringResource(R.string.chart_distance_axis) else null,
         xLabel = { x -> if (type.xIsDistance) Fmt.num(x, 0) + " m" else Fmt.num(x, if (xMax < 6) 1 else 0) + " s" },
     )

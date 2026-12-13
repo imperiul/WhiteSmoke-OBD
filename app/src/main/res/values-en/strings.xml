@@ -174,7 +174,7 @@
     <string name="disclaimer_text">Displayed data and explanations are informative. Values depend on the vehicle and adapter; for diagnosis and repairs consult a workshop. The app does not replace the vehicle\'s warning lights.</string>
     <string name="privacy_text">Privacy: settings and measurement results stay on this phone only. The app uses the internet for two things only: when you press an online lookup in the vehicle details (it sends only the VIN or the make, model and year), and to check for and download a new version from GitHub (no data about you or the car is sent; you can turn it off in Settings).</string>
     <string name="whats_new_title">What\'s new in %1$s</string>
-    <string name="whats_new_text">New in 2.1.1:\n• Braking: “BRAKE NOW” appears only at or above the chosen start speed; if you brake from a higher speed, the distance counts only from the chosen speed down\n• Acceleration between two speeds counts from the moment you cross the start speed\n• A single wrong speed reading no longer spoils a measurement\n• Fixed sensor cards that stretched when a sensor sent no data\n• Refreshed look: new font and colours\n• More reliable connection and a safer, smaller installation file</string>
+    <string name="whats_new_text">New in 2.1.2:\n• New tab Performance → Compare: your cars side by side – numbers in a table and curves on one chart, for acceleration and braking\n• Works even if the runs differ in length (e.g. 0–100 taken from a 0–160 km/h run)\n• The chart and table mark where each car reached intermediate speeds and how many metres were left to a stop</string>
     <string name="licenses_title">Open-source libraries</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) and Kotlin / kotlinx.coroutines – Apache 2.0 licence. Charts and gauges are custom-built. The app is free and contains no ads or trackers.</string>
     <string name="category_all">All</string>
@@ -475,8 +475,23 @@
     <string name="ct_accel">Acceleration (g)</string>
     <string name="ct_distance_time">Distance–time</string>
     <string name="splits_title">Split times</string>
-    <string name="compare_title">Compare runs</string>
-    <string name="compare_hint">Tick up to 6 runs (also from other vehicles) – they are shown on the same chart in different colours.</string>
+    <string name="compare_tab">Compare</string>
+    <string name="compare_open">Compare cars</string>
+    <string name="compare_what">What to compare</string>
+    <string name="compare_what_hint">In brackets: the number of vehicles with this result. Part of a longer run counts too, e.g. 0–100 from 0–160 km/h.</string>
+    <string name="compare_numbers">Numbers</string>
+    <string name="compare_chart">Chart</string>
+    <string name="compare_runs">Choose runs</string>
+    <string name="compare_hint">The best run of each vehicle is selected automatically. You can tick up to 6 runs, also several of the same vehicle.</string>
+    <string name="compare_none">There are no measurements to compare yet. Do the same measurement with each vehicle (e.g. 0–100 km/h or braking 50 → 0); first select the vehicle you are measuring in the Vehicle tab.</string>
+    <string name="compare_one">Only one vehicle has this measurement. Select or add another vehicle in the Vehicle tab and do the same measurement – it then appears here by itself.</string>
+    <string name="compare_part_of">from run %1$s</string>
+    <string name="compare_after">after %1$s</string>
+    <string name="compare_dots_accel">The dots show where each car reached an intermediate speed. All values are in the table above.</string>
+    <string name="compare_dots_brake">Next to the dots: how many metres are left from that speed to the end of braking. All values are in the table above.</string>
+    <string name="compare_end_speed">End speed</string>
+    <string name="compare_avg_accel">Average acceleration</string>
+    <string name="compare_peak_accel">Peak acceleration</string>
 
     <!-- Toyota / Lexus hibrid (2.1.0) -->
     <string name="hyb_title">Hybrid system</string>

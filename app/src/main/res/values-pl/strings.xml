@@ -167,7 +167,7 @@
     <string name="disclaimer_text">Wyświetlane dane i wyjaśnienia są orientacyjne. Wartości zależą od pojazdu i adaptera; w sprawie diagnozy i naprawy zwróć się do warsztatu. Aplikacja nie zastępuje kontrolek pojazdu.</string>
     <string name="privacy_text">Prywatność: ustawienia i wyniki pomiarów pozostają tylko na tym telefonie. Aplikacja korzysta z internetu tylko w dwóch celach: gdy naciśniesz wyszukiwanie online w danych pojazdu (wysyła tylko VIN lub markę, model i rok) oraz aby sprawdzić i pobrać nową wersję z GitHuba (bez danych o Tobie i aucie; można wyłączyć w Ustawieniach).</string>
     <string name="whats_new_title">Nowości w %1$s</string>
-    <string name="whats_new_text">Nowości w 2.1.1:\n• Hamowanie: „HAMUJ TERAZ” pojawia się dopiero od wybranej prędkości początkowej; przy hamowaniu z większej prędkości droga liczy się dopiero od wybranej prędkości\n• Przyspieszenie między dwiema prędkościami liczy się od przekroczenia prędkości początkowej\n• Pojedynczy błędny odczyt prędkości nie psuje już pomiaru\n• Karty czujników bez danych nie są już rozciągnięte\n• Odświeżony wygląd: nowa czcionka i kolory\n• Pewniejsze połączenie oraz bezpieczniejszy i mniejszy plik instalacyjny</string>
+    <string name="whats_new_text">Nowości w 2.1.2:\n• Nowa zakładka Osiągi → Porównanie: Twoje samochody obok siebie – liczby w tabeli i krzywe na jednym wykresie, dla przyspieszenia i hamowania\n• Działa także przy pomiarach różnej długości (np. 0–100 z 0–160 km/h)\n• Wykres i tabela pokazują, gdzie osiągnięto prędkości pośrednie i ile metrów zostało do zatrzymania</string>
     <string name="licenses_title">Biblioteki open source</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) oraz Kotlin / kotlinx.coroutines – licencja Apache 2.0. Wykresy i wskaźniki są wykonane samodzielnie. Aplikacja jest darmowa, bez reklam i śledzenia.</string>
     <string name="category_all">Wszystkie</string>
@@ -456,8 +456,23 @@
     <string name="ct_accel">Przyspieszenie (g)</string>
     <string name="ct_distance_time">Dystans–czas</string>
     <string name="splits_title">Międzyczasy</string>
-    <string name="compare_title">Porównaj przejazdy</string>
-    <string name="compare_hint">Wybierz do 6 przejazdów (także innych pojazdów) – zostaną pokazane na jednym wykresie w różnych kolorach.</string>
+    <string name="compare_tab">Porównanie</string>
+    <string name="compare_open">Porównaj samochody</string>
+    <string name="compare_what">Co porównać</string>
+    <string name="compare_what_hint">W nawiasie: liczba pojazdów z tym wynikiem. Liczy się też część dłuższego pomiaru, np. 0–100 z 0–160 km/h.</string>
+    <string name="compare_numbers">Liczby</string>
+    <string name="compare_chart">Wykres</string>
+    <string name="compare_runs">Wybór przejazdów</string>
+    <string name="compare_hint">Najlepszy przejazd każdego pojazdu jest wybrany automatycznie. Można zaznaczyć do 6 przejazdów, także kilka tego samego pojazdu.</string>
+    <string name="compare_none">Nie ma jeszcze pomiarów do porównania. Wykonaj ten sam pomiar każdym pojazdem (np. 0–100 km/h lub hamowanie 50 → 0); wcześniej wybierz mierzony pojazd w zakładce Pojazd.</string>
+    <string name="compare_one">Tylko jeden pojazd ma ten pomiar. Wybierz lub dodaj inny w zakładce Pojazd i wykonaj ten sam pomiar – pojawi się tu automatycznie.</string>
+    <string name="compare_part_of">z pomiaru %1$s</string>
+    <string name="compare_after">po %1$s</string>
+    <string name="compare_dots_accel">Punkty pokazują, gdzie każdy samochód osiągnął prędkość pośrednią. Wszystkie wartości są w tabeli powyżej.</string>
+    <string name="compare_dots_brake">Przy punktach: ile metrów zostało od tej prędkości do końca hamowania. Wszystkie wartości są w tabeli powyżej.</string>
+    <string name="compare_end_speed">Prędkość końcowa</string>
+    <string name="compare_avg_accel">Średnie przyspieszenie</string>
+    <string name="compare_peak_accel">Maks. przyspieszenie</string>
     <string-array name="coffee_jokes">
         <item>Twoje auto potrzebuje oleju, a twórca – kawy. Jedno i drugie sprawia, że wszystko działa płynnie. ☕</item>
         <item>Kontrolka silnika: OK. Kontrolka twórcy: niski poziom kawy.</item>

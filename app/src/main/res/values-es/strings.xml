@@ -167,7 +167,7 @@
     <string name="disclaimer_text">Los datos y explicaciones mostrados son orientativos. Los valores dependen del vehículo y del adaptador; para diagnóstico y reparaciones acuda a un taller. La aplicación no sustituye a los testigos del vehículo.</string>
     <string name="privacy_text">Privacidad: los ajustes y resultados de medición permanecen solo en este teléfono. La aplicación usa internet solo para dos cosas: cuando pulsa la búsqueda en línea en los datos del vehículo (envía solo el VIN o la marca, el modelo y el año) y para comprobar y descargar una nueva versión desde GitHub (sin datos suyos ni del coche; puede desactivarlo en Ajustes).</string>
     <string name="whats_new_title">Novedades de %1$s</string>
-    <string name="whats_new_text">Novedades de la 2.1.1:\n• Frenado: «FRENE AHORA» aparece solo a partir de la velocidad inicial elegida; si frena desde una velocidad mayor, la distancia cuenta solo desde la velocidad elegida\n• La aceleración entre dos velocidades cuenta desde que se cruza la velocidad inicial\n• Un único valor de velocidad erróneo ya no estropea la medición\n• Las tarjetas de sensores sin datos ya no se estiran\n• Aspecto renovado: nueva letra y nuevos colores\n• Conexión más fiable y archivo de instalación más seguro y pequeño</string>
+    <string name="whats_new_text">Novedades de la 2.1.2:\n• Nueva pestaña Prestaciones → Comparar: sus coches uno junto a otro, con cifras en una tabla y curvas en un mismo gráfico, para aceleración y frenado\n• Funciona también con mediciones de distinta longitud (p. ej. 0–100 de 0–160 km/h)\n• El gráfico y la tabla indican dónde se alcanzaron las velocidades intermedias y los metros que quedaban hasta detenerse</string>
     <string name="licenses_title">Bibliotecas de código abierto</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) y Kotlin / kotlinx.coroutines – licencia Apache 2.0. Los gráficos y relojes son propios. La aplicación es gratuita y no contiene anuncios ni rastreadores.</string>
     <string name="category_all">Todos</string>
@@ -456,8 +456,23 @@
     <string name="ct_accel">Aceleración (g)</string>
     <string name="ct_distance_time">Distancia–tiempo</string>
     <string name="splits_title">Tiempos parciales</string>
-    <string name="compare_title">Comparar intentos</string>
-    <string name="compare_hint">Marque hasta 6 intentos (también de otros vehículos): se muestran en el mismo gráfico con colores distintos.</string>
+    <string name="compare_tab">Comparar</string>
+    <string name="compare_open">Comparar coches</string>
+    <string name="compare_what">Qué comparar</string>
+    <string name="compare_what_hint">Entre paréntesis: número de vehículos con este resultado. También cuenta una parte de una medición más larga, p. ej. 0–100 de 0–160 km/h.</string>
+    <string name="compare_numbers">Cifras</string>
+    <string name="compare_chart">Gráfico</string>
+    <string name="compare_runs">Elegir mediciones</string>
+    <string name="compare_hint">La mejor medición de cada vehículo se selecciona automáticamente. Puede marcar hasta 6 mediciones, también varias del mismo vehículo.</string>
+    <string name="compare_none">Aún no hay mediciones para comparar. Haga la misma medición con cada vehículo (p. ej. 0–100 km/h o frenado 50 → 0); antes elija en la pestaña Vehículo el vehículo que mide.</string>
+    <string name="compare_one">Solo un vehículo tiene esta medición. Elija o añada otro en la pestaña Vehículo y haga la misma medición: aparecerá aquí automáticamente.</string>
+    <string name="compare_part_of">de la medición %1$s</string>
+    <string name="compare_after">tras %1$s</string>
+    <string name="compare_dots_accel">Los puntos muestran dónde alcanzó cada coche una velocidad intermedia. Todos los valores están en la tabla de arriba.</string>
+    <string name="compare_dots_brake">Junto a los puntos: metros que quedan desde esa velocidad hasta el final del frenado. Todos los valores están en la tabla de arriba.</string>
+    <string name="compare_end_speed">Velocidad final</string>
+    <string name="compare_avg_accel">Aceleración media</string>
+    <string name="compare_peak_accel">Aceleración máxima</string>
     <string-array name="coffee_jokes">
         <item>Su coche necesita aceite; el desarrollador, café. Ambos hacen que todo funcione sin problemas. ☕</item>
         <item>Testigo del motor: OK. Testigo del desarrollador: nivel de café bajo.</item>

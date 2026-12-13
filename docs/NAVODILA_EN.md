@@ -1,7 +1,7 @@
 # WhiteSmoke OBD – user guide
 
-> This guide covers version 2.1.1. New in this version: clearer rules for braking and acceleration between two speeds (5), a new
-> font and refreshed colours. See the release notes on GitHub for the full list.
+> This guide covers version 2.1.2. New in this version: compare your cars side by side, for acceleration and braking, with
+> intermediate speeds (5.4). See the release notes on GitHub for the full list.
 
 ## 1. What is WhiteSmoke OBD
 
@@ -22,7 +22,7 @@ Every value has a short explanation of what it means and which values are normal
 This section describes Android. For the **iPhone**, see chapter 11. Step-by-step instructions for both, with
 screens to expect and troubleshooting, are also in `INSTALL.md` on the project's GitHub page.
 
-1. Download `WhiteSmokeOBD-2.1.1-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
+1. Download `WhiteSmokeOBD-2.1.2-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
    cloud …).
 2. Open it. The phone asks you to allow "Install unknown apps" for the app you opened the file with (e.g. Files) –
    allow it.
@@ -216,9 +216,7 @@ the app. Only if you press **Open on a map** does the browser open OpenStreetMap
 **Chart type:** above the chart choose *Speed–time*, *Speed (area)*, *Speed–distance*, *Acceleration (g)* or
 *Distance–time*. The choice applies to all measurement charts.
 
-**Compare runs:** in History, the **Compare runs** section lists all results of the same measurement – also from your
-other vehicles (e.g. car 1: 9.2 s, car 2: 9.0 s, car 3: 8.34 s to 100 km/h). Tick up to six; they are drawn on the same
-chart in different colours, with a legend below showing the gap to the fastest (+0.2 s …).
+**Compare cars:** tap **Compare cars** or open the **Compare** tab (chapter 5.4).
 
 A **large coloured panel** shows the state: orange = not ready yet (stop or slow down), **green = ready**, blue =
 measuring, red = aborted. The chart shows time in seconds across and speed up the side.
@@ -264,6 +262,22 @@ affect the brakes, ABS or ESP.
 **Performance → Records** shows the best results of all vehicles you have measured: the **shortest time** for
 acceleration and the **shortest braking distance** for target braking – with the date. With several vehicles, "Best of
 all vehicles" is shown at the top.
+
+### 5.4 Compare cars
+
+**Performance → Compare** puts your cars side by side:
+
+1. Choose **Acceleration** or **Braking distance** and the measurement. The number in brackets tells how many vehicles have it.
+2. **Numbers:** each car is a column. The best value has a ★, the others show the gap (e.g. +0.25).
+3. **Chart:** the curves of all selected cars in different colours; choose the chart type above it.
+4. **Intermediate speeds** are in the table and shown as dots on the chart. For acceleration you see the time and after how many
+   metres the car reached e.g. 60 km/h. For braking, the row "30 → 0 km/h" tells how many metres are left from 30 km/h to a stop.
+5. **Choose runs:** the best run of each car is selected automatically. You can tick up to six runs.
+
+The runs need not be equally long: 0–100 km/h is also taken from a 0–160 km/h or 0–402 m run, and braking 50 → 0 from
+100 → 0. Such a run is marked "from run …".
+
+> A result is stored with the vehicle selected at that time. Select the right car in the **Vehicle** tab before measuring.
 
 ## 6. Diagnosis
 

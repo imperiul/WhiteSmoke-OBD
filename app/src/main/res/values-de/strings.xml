@@ -167,7 +167,7 @@
     <string name="disclaimer_text">Angezeigte Daten und Erklärungen dienen nur zur Information. Werte hängen vom Fahrzeug und Adapter ab; für Diagnose und Reparaturen wenden Sie sich an eine Werkstatt. Die App ersetzt nicht die Warnleuchten des Fahrzeugs.</string>
     <string name="privacy_text">Datenschutz: Einstellungen und Messergebnisse bleiben nur auf diesem Telefon. Das Internet nutzt die App nur für zwei Dinge: wenn Sie in den Fahrzeugdaten die Online-Suche drücken (gesendet werden nur die FIN oder Marke, Modell und Baujahr) und um eine neue Version auf GitHub zu prüfen und zu laden (keine Daten über Sie oder das Auto; in den Einstellungen abschaltbar).</string>
     <string name="whats_new_title">Neu in %1$s</string>
-    <string name="whats_new_text">Neu in 2.1.1:\n• Bremsen: „JETZT BREMSEN“ erscheint erst ab der gewählten Startgeschwindigkeit; beim Bremsen aus höherem Tempo zählt der Weg erst ab der gewählten Geschwindigkeit\n• Beschleunigung zwischen zwei Geschwindigkeiten zählt ab dem Überschreiten der Startgeschwindigkeit\n• Ein einzelner falscher Geschwindigkeitswert verdirbt die Messung nicht mehr\n• Sensorkarten ohne Daten werden nicht mehr in die Länge gezogen\n• Aufgefrischtes Aussehen: neue Schrift und Farben\n• Zuverlässigere Verbindung und eine sicherere, kleinere Installationsdatei</string>
+    <string name="whats_new_text">Neu in 2.1.2:\n• Neuer Tab Leistung → Vergleich: Ihre Autos nebeneinander – Zahlen in einer Tabelle und Kurven in einem Diagramm, für Beschleunigung und Bremsweg\n• Funktioniert auch bei unterschiedlich langen Messungen (z. B. 0–100 aus 0–160 km/h)\n• Diagramm und Tabelle zeigen, wo Zwischengeschwindigkeiten erreicht wurden und wie viele Meter bis zum Stillstand blieben</string>
     <string name="licenses_title">Open-Source-Bibliotheken</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) und Kotlin / kotlinx.coroutines – Apache-2.0-Lizenz. Diagramme und Anzeigen sind selbst entwickelt. Die App ist kostenlos und enthält keine Werbung und keine Tracker.</string>
     <string name="category_all">Alle</string>
@@ -456,8 +456,23 @@
     <string name="ct_accel">Beschleunigung (g)</string>
     <string name="ct_distance_time">Strecke–Zeit</string>
     <string name="splits_title">Zwischenzeiten</string>
-    <string name="compare_title">Läufe vergleichen</string>
-    <string name="compare_hint">Bis zu 6 Läufe ankreuzen (auch von anderen Fahrzeugen) – sie werden im selben Diagramm in verschiedenen Farben angezeigt.</string>
+    <string name="compare_tab">Vergleich</string>
+    <string name="compare_open">Autos vergleichen</string>
+    <string name="compare_what">Was vergleichen</string>
+    <string name="compare_what_hint">In Klammern: Anzahl der Fahrzeuge mit diesem Ergebnis. Auch ein Teil einer längeren Messung zählt, z. B. 0–100 aus 0–160 km/h.</string>
+    <string name="compare_numbers">Zahlen</string>
+    <string name="compare_chart">Diagramm</string>
+    <string name="compare_runs">Messungen auswählen</string>
+    <string name="compare_hint">Die beste Messung jedes Fahrzeugs ist automatisch ausgewählt. Sie können bis zu 6 Messungen ankreuzen, auch mehrere desselben Fahrzeugs.</string>
+    <string name="compare_none">Noch keine Messungen zum Vergleichen. Führen Sie mit jedem Fahrzeug dieselbe Messung durch (z. B. 0–100 km/h oder Bremsen 50 → 0); wählen Sie vorher im Tab Fahrzeug das gemessene Fahrzeug.</string>
+    <string name="compare_one">Nur ein Fahrzeug hat diese Messung. Wählen oder ergänzen Sie im Tab Fahrzeug ein weiteres und führen Sie dieselbe Messung durch – es erscheint dann hier von selbst.</string>
+    <string name="compare_part_of">aus Messung %1$s</string>
+    <string name="compare_after">nach %1$s</string>
+    <string name="compare_dots_accel">Die Punkte zeigen, wo jedes Auto eine Zwischengeschwindigkeit erreicht hat. Alle Werte stehen in der Tabelle oben.</string>
+    <string name="compare_dots_brake">Neben den Punkten: wie viele Meter ab dieser Geschwindigkeit bis zum Ende der Bremsung bleiben. Alle Werte stehen in der Tabelle oben.</string>
+    <string name="compare_end_speed">Endgeschwindigkeit</string>
+    <string name="compare_avg_accel">Mittlere Beschleunigung</string>
+    <string name="compare_peak_accel">Maximale Beschleunigung</string>
     <string-array name="coffee_jokes">
         <item>Ihr Auto braucht Öl, der Entwickler braucht Kaffee. Beides sorgt dafür, dass alles rund läuft. ☕</item>
         <item>Motorkontrollleuchte: OK. Entwicklerkontrolle: Kaffeestand niedrig.</item>

@@ -3,7 +3,6 @@ package si.whitesmoke.obd.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -15,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -25,7 +22,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -42,7 +38,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -78,7 +72,6 @@ import si.whitesmoke.obd.obd.ConnectionState
 import si.whitesmoke.obd.obd.pid.PidKeys
 import si.whitesmoke.obd.ui.components.AppIcons
 import si.whitesmoke.obd.ui.components.Button
-import si.whitesmoke.obd.ui.components.CompareColors
 import si.whitesmoke.obd.ui.components.Fmt
 import si.whitesmoke.obd.ui.components.KeyValue
 import si.whitesmoke.obd.ui.components.Notice
@@ -97,6 +90,10 @@ import si.whitesmoke.obd.ui.theme.Numerals
 @Composable
 fun PerformanceScreen(app: AppServices) {
     var sub by rememberSaveable { mutableStateOf(0) }
+    // kaj kaže zavihek Primerjava (null = meritev, ki jo ima največ vozil)
+    var compareBraking by rememberSaveable { mutableStateOf(false) }
+    var compareId by rememberSaveable { mutableStateOf<String?>(null) }
+    val compare = { braking: Boolean, id: String? -> compareBraking = braking; compareId = id; sub = 2 }
     // trenutna hitrost se bere, dokler je zaslon odprt
     DisposableEffect(Unit) {
         app.obd.setDemand("performance", setOf(PidKeys.SPEED))
@@ -108,26 +105,39 @@ fun PerformanceScreen(app: AppServices) {
     val brake by app.measurements.brakeTestState.collectAsStateWithLifecycle()
     val phase = if (sub == 0) (if (timer is TimerState.Finished) 2 else if (timer is TimerState.Idle || timer is TimerState.Aborted) 0 else 1)
         else if (sub == 1) (if (brake is BrakeTestState.Finished) 2 else if (brake is BrakeTestState.Idle) 0 else 1) else 0
-    LaunchedEffect(sub, phase) { if (phase > 0) scroll.scrollTo(0) }
+    LaunchedEffect(phase) { if (phase > 0) scroll.scrollTo(0) }
+    // vsak zavihek se odpre na vrhu
+    LaunchedEffect(sub) { scroll.scrollTo(0) }
     Column(Modifier.fillMaxSize()) {
         PrimaryScrollableTabRow(selectedTabIndex = sub, edgePadding = 8.dp, containerColor = MaterialTheme.colorScheme.background) {
             Tab(sub == 0, { sub = 0 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.perf_accel), maxLines = 1) })
             Tab(sub == 1, { sub = 1 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.perf_braking), maxLines = 1) })
-            Tab(sub == 2, { sub = 2 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.perf_records), maxLines = 1) })
+            Tab(sub == 2, { sub = 2 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.compare_tab), maxLines = 1) })
+            Tab(sub == 3, { sub = 3 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.perf_records), maxLines = 1) })
         }
         Column(
             Modifier.fillMaxSize().verticalScroll(scroll).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Notice(stringResource(R.string.perf_disclaimer), NoticeKind.WARN, stringResource(R.string.safety_title))
-            when (sub) { 0 -> AccelSection(app); 1 -> BrakingSection(app); else -> RecordsSection(app) }
+            // pri primerjavi se ne meri: rezultati so na vrhu, opozorilo na koncu
+            if (sub != 2) SafetyNotice()
+            when (sub) {
+                0 -> AccelSection(app) { compare(false, it) }
+                1 -> BrakingSection(app) { compare(true, it) }
+                2 -> CompareSection(app, compareBraking, compareId, compare)
+                else -> RecordsSection(app)
+            }
+            if (sub == 2) SafetyNotice()
         }
     }
 }
 
+@Composable
+private fun SafetyNotice() = Notice(stringResource(R.string.perf_disclaimer), NoticeKind.WARN, stringResource(R.string.safety_title))
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AccelSection(app: AppServices) {
+private fun AccelSection(app: AppServices, onCompare: (String) -> Unit) {
     val spec by app.measurements.spec.collectAsStateWithLifecycle()
     val st by app.measurements.timerState.collectAsStateWithLifecycle()
     val results by app.settings.accelResults.collectAsStateWithLifecycle()
@@ -201,6 +211,7 @@ private fun AccelSection(app: AppServices) {
             else Button(enabled = connected, onClick = { app.measurements.arm() }) { Text(stringResource(R.string.arm)) }
             // nazaj na izbiro meritve
             if (st is TimerState.Finished) OutlinedButton(onClick = { app.measurements.cancel() }) { Text(stringResource(R.string.close)) }
+            if (!busy) OutlinedButton(onClick = { onCompare(spec.id) }) { Text(stringResource(R.string.compare_open)) }
             if (demo && busy) Button(onClick = { app.measurements.demoLaunch() }) { Text(stringResource(R.string.demo_launch)) }
         }
         if (!connected) Text(stringResource(R.string.need_connection), style = MaterialTheme.typography.bodySmall)
@@ -239,17 +250,15 @@ private fun AccelSection(app: AppServices) {
             Text(stringResource(if (onDash) R.string.on_dashboard else R.string.add_to_dashboard), Modifier.padding(start = 6.dp))
         }
     }
-
-    CompareSection(app, spec, results)
 }
 
 @Composable
-private fun chartType(app: AppServices): PerfChartType = app.settings.settings.collectAsStateWithLifecycle().value.perfChart
+internal fun chartType(app: AppServices): PerfChartType = app.settings.settings.collectAsStateWithLifecycle().value.perfChart
 
 /** Izbira vrste grafa (FS-MER-11) – velja za vse grafe meritev pospeška. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChartTypePicker(app: AppServices) {
+internal fun ChartTypePicker(app: AppServices) {
     val cur = chartType(app)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         PerfChartType.entries.forEach { t ->
@@ -273,58 +282,6 @@ private fun chartTypeLabel(t: PerfChartType) = when (t) {
 private fun SplitTable(splits: List<PerfMath.Split>, fromKmh: Double) {
     Text(stringResource(R.string.splits_title), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
     splits.forEach { s -> KeyValue("${Fmt.num(fromKmh, 0)}–${Fmt.num(s.kmh, 0)} km/h", "${Fmt.num(s.timeS, 2)} s") }
-}
-
-/**
- * Primerjava meritev na istem grafu (FS-MER-12): vse meritve izbrane vrste iz vseh vozil; uporabnik obkljuka do 6,
- * vsaka ima svojo barvo, legenda pove vozilo, datum in čas.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CompareSection(app: AppServices, spec: RunSpec, results: List<AccelResult>) {
-    val vehicles by app.settings.vehicles.collectAsStateWithLifecycle()
-    val all = remember(vehicles, results, spec.id) {
-        vehicles.flatMap { v -> app.settings.resultsOf(v.id).first.filter { it.spec.id == spec.id }.map { v.name to it } }
-            .sortedBy { it.second.timeS }
-    }
-    if (all.size < 2) return
-    var picked by rememberSaveable(spec.id) { mutableStateOf(listOf<Long>()) }
-    SectionCard(title = stringResource(R.string.compare_title)) {
-        Text(stringResource(R.string.compare_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        all.take(20).forEach { (vName, r) ->
-            val idx = picked.indexOf(r.timestampMs)
-            Row(
-                Modifier.fillMaxWidth().toggleable(idx >= 0, role = Role.Checkbox) { on ->
-                    picked = if (on) (picked + r.timestampMs).takeLast(CompareColors.size) else picked - r.timestampMs
-                },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(idx >= 0, onCheckedChange = null)
-                if (idx >= 0) Box(Modifier.padding(start = 4.dp).size(14.dp).background(CompareColors[idx], CircleShape))
-                Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                    Text("$vName · ${Fmt.num(r.timeS, 2)} s", fontWeight = FontWeight.Bold)
-                    Text(formatDate(r.timestampMs) + if (r.demo) " · " + stringResource(R.string.demo_tag) else "", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-        val sel = picked.mapNotNull { ts -> all.firstOrNull { it.second.timestampMs == ts } }
-        if (sel.isNotEmpty()) {
-            ChartTypePicker(app)
-            PerfChart(
-                sel.first().second.trace, chartType(app), markKmh = spec.toKmh,
-                compare = sel.drop(1).mapIndexed { i, (_, r) -> r.trace to CompareColors[i + 1] }, color = CompareColors[0], height = 200.dp,
-            )
-            // legenda in razlika do najhitrejše izbrane
-            val bestT = sel.minOf { it.second.timeS }
-            sel.forEachIndexed { i, (vName, r) ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(12.dp).background(CompareColors[i], CircleShape))
-                    Text("  $vName: ${Fmt.num(r.timeS, 2)} s" + if (r.timeS > bestT) " (+${Fmt.num(r.timeS - bestT, 2)} s)" else " ★",
-                        style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -353,7 +310,7 @@ private fun abortText(r: AbortReason) = when (r) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BrakingSection(app: AppServices) {
+private fun BrakingSection(app: AppServices, onCompare: (String) -> Unit) {
     val settings by app.settings.settings.collectAsStateWithLifecycle()
     val values by app.obd.values.collectAsStateWithLifecycle()
     val watching by app.measurements.brakeWatching.collectAsStateWithLifecycle()
@@ -367,7 +324,7 @@ private fun BrakingSection(app: AppServices) {
     val current = values[PidKeys.SPEED]?.value
     val v = if (useCurrent) current ?: 0.0 else speedSel
 
-    BrakeTestCard(app, current)
+    BrakeTestCard(app, current, onCompare)
 
     SettingsCard(stringResource(R.string.brake_calc_title), AppIcons.Tune) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -446,7 +403,7 @@ fun brakeLabel(s: BrakeSpec) = "${Fmt.num(s.fromKmh, 0)} → ${Fmt.num(s.toKmh, 
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BrakeTestCard(app: AppServices, current: Double?) {
+private fun BrakeTestCard(app: AppServices, current: Double?, onCompare: (String) -> Unit) {
     val spec by app.measurements.brakeSpec.collectAsStateWithLifecycle()
     val st by app.measurements.brakeTestState.collectAsStateWithLifecycle()
     val events by app.settings.brakeEvents.collectAsStateWithLifecycle()
@@ -516,6 +473,7 @@ private fun BrakeTestCard(app: AppServices, current: Double?) {
             if (busy) OutlinedButton(onClick = { app.measurements.cancelBrake() }) { Text(stringResource(R.string.cancel)) }
             else Button(enabled = connected, onClick = { app.measurements.armBrake() }) { Text(stringResource(R.string.arm)) }
             if (st is BrakeTestState.Finished) OutlinedButton(onClick = { app.measurements.cancelBrake() }) { Text(stringResource(R.string.close)) }
+            if (!busy) OutlinedButton(onClick = { onCompare(spec.id) }) { Text(stringResource(R.string.compare_open)) }
             if (demo && busy && st !is BrakeTestState.Running) Button(onClick = { app.measurements.demoBrake(spec.fromKmh + 5) }) {
                 Text(stringResource(R.string.demo_brake, spec.fromKmh.toInt()))
             }
