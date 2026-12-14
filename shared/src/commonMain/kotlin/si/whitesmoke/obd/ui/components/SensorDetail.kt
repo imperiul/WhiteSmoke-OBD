@@ -91,12 +91,20 @@ fun SensorDetailDialog(app: AppServices, def: PidDef, onDismiss: () -> Unit) {
                 val care = SensorCare.of(def.key)
                 SectionCard {
                     Answer(stringResource(R.string.q_what), plain?.get() ?: def.description.get())
+                    Answer(stringResource(R.string.q_from), stringResource(when {
+                        PidKeys.isGps(def.key) -> R.string.src_phone
+                        def.key == PidKeys.ADAPTER_VOLTAGE -> R.string.src_adapter
+                        PidKeys.isCalculatedByCar(def.key) -> R.string.src_car_calc
+                        else -> R.string.src_car
+                    }))
                     range?.let {
                         val own = TypicalRanges.isAdapted(def, vehicle?.spec, vehicle?.year)
                         Answer(stringResource(R.string.q_much), stringResource(if (own) R.string.q_much_own else R.string.q_much_general,
                             Fmt.value(def, it.start), Fmt.value(def, it.endInclusive), def.unit))
+                        BasisTag(Basis.RANGE, stringResource(R.string.q_much) + ": " + def.name.get(), Modifier.padding(start = 84.dp))
                     }
                     Answer(stringResource(R.string.q_why), PlainExplain.why(def.category).get())
+                    if (def.key == 0x5C || def.key == PidKeys.COOLANT) BasisTag(Basis.WARM_UP, stringResource(R.string.warm_warming), Modifier.padding(start = 84.dp))
                     care?.let {
                         Answer(stringResource(R.string.q_when), it.whenToAct.get())
                         Answer(stringResource(R.string.q_how), it.how.get())

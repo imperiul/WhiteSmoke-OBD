@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import si.whitesmoke.obd.data.FuelType
 import si.whitesmoke.obd.data.AppStore
 import si.whitesmoke.obd.obd.ConnectionState
 import si.whitesmoke.obd.obd.ObdManager
@@ -21,7 +20,7 @@ class TripWatch(private val obd: ObdManager, private val settings: AppStore) {
     val state: StateFlow<TripComputer.State> = _state.asStateFlow()
     val keys = setOf(PidKeys.SPEED, FUEL_RATE, MAF)
 
-    private fun newTrip() = TripComputer(petrolEstimate = settings.activeSpec?.fuel.let { it == null || it == FuelType.PETROL || it == FuelType.UNKNOWN || it == FuelType.HYBRID })
+    private fun newTrip() = TripComputer(petrolEstimate = obd.engine.value.let { TripComputer.canEstimate(settings.activeSpec?.fuel, it.fuelCode, it.diesel) })
 
     init {
         scope.launch {

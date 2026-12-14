@@ -1,6 +1,7 @@
 package si.whitesmoke.obd.obd.toyota
 
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import si.whitesmoke.obd.i18n.L
 import si.whitesmoke.obd.obd.pid.DtcDecoder
 import si.whitesmoke.obd.platform.hex
@@ -50,7 +51,10 @@ object ToyotaHybridCatalog {
     const val SOC_WINDOW = 0x106C
     const val BATTERY_FAN = 0x1802
 
-    // krmilnik baterije (747)
+    /** napetosti blokov baterije NiMH (npr. Corolla Hybrid 2019) – vozila brez ločenega krmilnika baterije */
+    const val BLOCK_VOLTAGES = 0x1809
+
+    // krmilnik baterije (747); temperature [BATTERY_TEMPS] pri baterijah NiMH pošlje krmilnik hibrida
     const val CELL_VOLTAGES = 0x182E
     const val BATTERY_TEMPS = 0x1814
 
@@ -58,7 +62,7 @@ object ToyotaHybridCatalog {
     val fastHybrid = listOf(SOC, HV_POWER, MOTOR, REGEN)
 
     /** redko brani (približno vsakih 5 s) */
-    val slowHybrid = listOf(GEN_INVERTER_T, MOTOR_INVERTER_T, BOOST_V, INVERTER_COOLANT_T, SOC_WINDOW, BATTERY_FAN)
+    val slowHybrid = listOf(GEN_INVERTER_T, MOTOR_INVERTER_T, BOOST_V, INVERTER_COOLANT_T, SOC_WINDOW, BATTERY_FAN, BLOCK_VOLTAGES, BATTERY_TEMPS)
     val slowBattery = listOf(CELL_VOLTAGES, BATTERY_TEMPS)
 
     /**
@@ -97,6 +101,10 @@ data class HybridData(
     val fanPercent: Double? = null,
     val cells: List<Double> = emptyList(),
     val batteryTemps: List<Double> = emptyList(),
+    /** napetosti blokov baterije NiMH (V), kot jih pošlje vozilo; bloki so lahko različno veliki, glej [blockUnits] */
+    val blocks: List<Double> = emptyList(),
+    /** ocena zdravja iz razlik med celicami ali bloki ([CellBalance]); null = še premalo meritev */
+    val balance: CellBalance.Result? = null,
     /** ocena notranje upornosti baterije (mΩ), glej [BatteryResistance]; null = še premalo podatkov */
     val resistanceMilliOhm: Double? = null,
     // --- druge znamke (FS-EV): vrednosti, ki jih Toyota ne pošilja ali jih pošilja drugače ---
@@ -126,6 +134,15 @@ data class HybridData(
     /** moč baterije v kW: pozitivna = baterija daje, negativna = baterija se polni */
     val powerKw: Double? get() = if (hvVoltage != null && hvCurrent != null) hvVoltage * hvCurrent / 1000 else null
 
+    /**
+     * Mehanska moč elektromotorja v kW (vrtljaji × navor; isti odgovor, zato sta sočasna): pozitivna = poganja,
+     * negativna = zavira in polni. Ni enaka moči baterije, ker elektriko za motor daje tudi generator.
+     */
+    val motorKw: Double? get() = if (motorRpm != null && motorTorque != null) motorRpm * motorTorque / 9549.3 else null
+
+    /** napetosti, primerne za primerjavo med seboj: celice ali bloki NiMH, preračunani na enako velikost */
+    val comparable: List<Double> get() = if (cells.size >= 4) cells else blockUnits
+
     /** napolnjenost za prikaz: kot na armaturni plošči, če jo vozilo pošlje */
     val socShown: Double? get() = socDisplay ?: soc
 
@@ -135,6 +152,22 @@ data class HybridData(
     /** razlika med najmočnejšo in najšibkejšo celico (V) ali null */
     val cellSpread: Double? get() = if (cells.size >= 4) cells.max() - cells.min()
         else if (cellMax != null && cellMin != null && cellMax >= cellMin) cellMax - cellMin else null
+
+    /**
+     * Napetosti blokov, preračunane na enako število celic: nekateri bloki so dvojni (dva modula več), zato jih pred
+     * primerjavo delimo. Prazno, če razmerja med bloki niso cela števila (potem zapis ni pravi).
+     */
+    val blockUnits: List<Double> get() {
+        if (blocks.size < 4) return emptyList()
+        val unit = blocks.min()
+        val parts = blocks.map { (it / unit).roundToInt() }
+        if (blocks.indices.any { parts[it] > 3 || abs(blocks[it] / unit - parts[it]) > 0.2 * parts[it] }) return emptyList()
+        return blocks.mapIndexed { i, v -> v / parts[i] }
+    }
+
+    /** območje napolnjenosti, ki ga sistem uporablja; pri nekaterih vozilih isti podatek pomeni nekaj drugega (preozko) */
+    val socWindow: Pair<Double, Double>? get() =
+        if (socMin != null && socMax != null && socMax - socMin >= 20) socMin to socMax else null
 
     /** najvišja in najnižja temperatura baterije, iz tipal ali iz povzetka krmilnika */
     val hottest: Double? get() = listOfNotNull(batteryTemps.maxOrNull(), tempMax).maxOrNull() ?: tempAvg
@@ -181,7 +214,8 @@ object ToyotaHybridDecoder {
         )
         ToyotaHybridCatalog.BATTERY_FAN -> u8(b, 2)?.let { d.copy(fanPercent = it / 2.0) } ?: d
         ToyotaHybridCatalog.CELL_VOLTAGES -> d.copy(cells = cells(b))
-        ToyotaHybridCatalog.BATTERY_TEMPS -> d.copy(batteryTemps = temps(b))
+        ToyotaHybridCatalog.BATTERY_TEMPS -> temps(b).let { if (it.isEmpty()) d else d.copy(batteryTemps = it) }
+        ToyotaHybridCatalog.BLOCK_VOLTAGES -> d.copy(blocks = blocks(b, d.hvVoltage))
         else -> d
     }
 
@@ -190,6 +224,16 @@ object ToyotaHybridDecoder {
         val raw = u16(b, i * 2) ?: return@mapNotNull null
         if (raw == 0 || raw == 0xFFFF) null else raw * 5.0 / 65_535
     }.filter { it in 0.5..4.9 }
+
+    /**
+     * Napetosti blokov NiMH: po 2 bajta × 80/65535 V. Zapis ni uradno objavljen, zato velja le, če se vsota blokov
+     * ujema z napetostjo celotne baterije [pack] (prebrana tik pred tem) – sicer raje nič kot napačna ocena.
+     */
+    fun blocks(b: IntArray, pack: Double?): List<Double> {
+        val v = (0 until b.size / 2).map { (u16(b, it * 2) ?: 0) * 80.0 / 65_535 }.dropLastWhile { it < 1 || it > 79.9 }
+        if (pack == null || v.size !in 4..40 || v.any { it !in 5.0..60.0 }) return emptyList()
+        return if (abs(v.sum() - pack) <= pack * 0.12) v else emptyList()
+    }
 
     /** Temperature baterije: po 2 bajta, raw/256 − 50 °C; 0 in FFFF se izpustita. */
     fun temps(b: IntArray): List<Double> = (0 until b.size / 2).mapNotNull { i ->
@@ -254,9 +298,18 @@ object HybridHealth {
     const val CELL_SPREAD_OK = 0.05
     const val CELL_SPREAD_WARN = 0.15
 
+    /** razlika med bloki NiMH (12 celic): do 0,3 V dobro, nad 1 V hibridni sistem običajno že javi napako */
+    const val BLOCK_SPREAD_OK = 0.3
+    const val BLOCK_SPREAD_WARN = 1.0
+
     /** meja zdravja baterije, pod katero večina garancij prizna zamenjavo ali popravilo */
     const val SOH_WARRANTY = 70.0
     const val SOH_GOOD = 85.0
+
+    /** izkustvene temperaturne meje (°C): od kod naprej opozorimo; besedilo razlage est_findings jih navaja */
+    const val BATTERY_WARM_HYBRID = 50.0
+    const val BATTERY_WARM_EV = 45.0
+    const val INVERTER_WARM = 65.0
 
     fun assess(d: HybridData, electric: Boolean = false): List<Finding> {
         val out = mutableListOf<Finding>()
@@ -275,7 +328,9 @@ object HybridHealth {
             }
         }
         val cellSpread = d.cellSpread
-        if (cellSpread != null) {
+        // če je znan tok, celice oceni [CellBalance] iz več meritev – ena sama ne zadošča za sodbo
+        val single = d.hvCurrent == null
+        if (cellSpread != null && single) {
             val spread = cellSpread
             val weakest = if (d.cells.size >= 4) (d.cells.indexOf(d.cells.min()) + 1).toString() else "–"
             val shop = if (electric) L("servisu za električna vozila", "an EV workshop") else L("servisu za hibride", "a hybrid workshop")
@@ -292,6 +347,22 @@ object HybridHealth {
                         "The difference is $s mV (weakest cell no. $weakest). This can mean the battery is ageing – a check at ${shop.en} is recommended."))
             }
         }
+        val units = d.blockUnits
+        if (cellSpread == null && units.isNotEmpty() && single) {
+            val spread = units.max() - units.min()
+            val s = fmt(spread, 2); val weakest = units.indexOf(units.min()) + 1
+            out += when {
+                spread <= BLOCK_SPREAD_OK -> Finding(Level.OK, L("Bloki baterije so izenačeni", "Battery blocks are balanced"),
+                    L("Razlika med najmočnejšim in najšibkejšim blokom je ${s.replace('.', ',')} V – v tem trenutku ni znakov šibkega bloka.",
+                        "The difference between the strongest and the weakest block is $s V – no sign of a weak block right now."))
+                spread <= BLOCK_SPREAD_WARN -> Finding(Level.WARN, L("Bloki baterije niso povsem izenačeni", "Battery blocks are slightly unbalanced"),
+                    L("Razlika je ${s.replace('.', ',')} V (najšibkejši blok št. $weakest). Med pospeševanjem je razlika večja; preverite jo v mirovanju in spremljajte.",
+                        "The difference is $s V (weakest block no. $weakest). It grows under acceleration; check it at rest and keep an eye on it."))
+                else -> Finding(Level.DANGER, L("Šibek blok baterije", "Weak battery block"),
+                    L("Razlika je ${s.replace('.', ',')} V (najšibkejši blok št. $weakest). Če se ponavlja tudi v mirovanju, priporočamo pregled v servisu za hibride.",
+                        "The difference is $s V (weakest block no. $weakest). If it repeats at rest, a check at a hybrid workshop is recommended."))
+            }
+        }
         val hottest = d.hottest; val coldest = d.coldest
         if (hottest != null && coldest != null && electric) {
             val max = hottest; val spread = hottest - coldest
@@ -299,7 +370,7 @@ object HybridHealth {
                 max >= 55 -> out += Finding(Level.DANGER, L("Baterija je zelo vroča", "The battery is very hot"),
                     L("${fmt(max, 0)} °C. Ustavite, pustite, da se ohladi, in zaenkrat ne polnite hitro. Če se ponavlja, naj servis preveri hlajenje baterije.",
                         "${fmt(max, 0)} °C. Stop, let it cool down and avoid fast charging for now. If it keeps happening, have the battery cooling checked."))
-                max >= 45 || spread >= 10 -> out += Finding(Level.WARN, L("Temperatura baterije", "Battery temperature"),
+                max >= BATTERY_WARM_EV || spread >= 10 -> out += Finding(Level.WARN, L("Temperatura baterije", "Battery temperature"),
                     L("Najvišja ${fmt(max, 0)} °C, razlika v bateriji ${fmt(spread, 0)} °C. Po hitrem polnjenju ali hitri vožnji je to običajno; sicer preverite hlajenje baterije.",
                         "Highest ${fmt(max, 0)} °C, difference inside the battery ${fmt(spread, 0)} °C. Normal after fast charging or fast driving; otherwise check the battery cooling."))
                 max < 10 -> out += Finding(Level.INFO, L("Baterija je hladna", "The battery is cold"),
@@ -315,7 +386,7 @@ object HybridHealth {
                 max >= 60 -> out += Finding(Level.DANGER, L("Baterija je zelo vroča", "The battery is very hot"),
                     L("Najvišja temperatura baterije je ${fmt(max, 0)} °C. Preverite, ali je ventilator za hlajenje baterije čist in prost.",
                         "The highest battery temperature is ${fmt(max, 0)} °C. Check that the battery cooling fan and its intake are clean and free."))
-                max >= 50 || spread >= 8 -> out += Finding(Level.WARN, L("Temperatura baterije", "Battery temperature"),
+                max >= BATTERY_WARM_HYBRID || spread >= 8 -> out += Finding(Level.WARN, L("Temperatura baterije", "Battery temperature"),
                     L("Najvišja ${fmt(max, 0)} °C, razlika med tipali ${fmt(spread, 0)} °C. Zamašen dovod zraka za hlajenje (običajno ob zadnjem sedežu) baterijo pregreva.",
                         "Highest ${fmt(max, 0)} °C, difference between sensors ${fmt(spread, 0)} °C. A blocked cooling air intake (usually by the rear seat) overheats the battery."))
                 else -> out += Finding(Level.OK, L("Temperatura baterije je v redu", "Battery temperature is fine"),
@@ -328,7 +399,7 @@ object HybridHealth {
             inv >= 80 -> Finding(Level.DANGER, L("Pretvornik je zelo vroč", "The inverter is very hot"),
                 L("${fmt(inv, 0)} °C. Preverite hladilno tekočino pretvornika in njeno črpalko.",
                     "${fmt(inv, 0)} °C. Check the inverter coolant and its pump."))
-            inv >= 65 -> Finding(Level.WARN, L("Pretvornik je topel", "The inverter is warm"),
+            inv >= INVERTER_WARM -> Finding(Level.WARN, L("Pretvornik je topel", "The inverter is warm"),
                 L("${fmt(inv, 0)} °C – pri dolgem vzponu ali vročini je to običajno, sicer preverite hlajenje.",
                     "${fmt(inv, 0)} °C – normal on a long climb or in hot weather, otherwise check the cooling."))
             else -> Finding(Level.OK, L("Pretvornik je hladen", "The inverter is cool"),
@@ -368,7 +439,7 @@ object HybridFlow {
         return when {
             !moving && !engineOn -> HybridMode.STOPPED
             power < -1 && !engineOn -> HybridMode.REGEN
-            power < -1 && engineOn -> if (moving && (d.regen ?: 0.0) > 0.5) HybridMode.REGEN else HybridMode.CHARGING
+            power < -1 && engineOn -> if (moving && abs(d.regen ?: 0.0) > 0.5) HybridMode.REGEN else HybridMode.CHARGING
             engineOn && power > 1 -> HybridMode.ENGINE_AND_MOTOR
             engineOn -> HybridMode.ENGINE
             else -> HybridMode.EV

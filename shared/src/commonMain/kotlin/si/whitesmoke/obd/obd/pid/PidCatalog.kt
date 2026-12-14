@@ -32,7 +32,7 @@ object PidCatalog {
             PidKeys.MONITOR_STATUS, L("Število shranjenih napak (MIL)", "Stored trouble codes (MIL)"), "",
             L(
                 "Koliko diagnostičnih napak je trenutno shranjenih v krmilniku. 0 pomeni, da ni zabeleženih napak. " +
-                    "Če je število večje od 0, napake preberete na zaslonu Povezava (samo branje – brisanja ni).",
+                    "Če je število večje od 0, napake preberete na zaslonu Diagnoza → Napake.",
                 "How many diagnostic trouble codes are stored. 0 means none. Read them on the Connection screen (read only).",
             ),
             STATUS, 0.0, 20.0, zones = z(0.5 to NORMAL, INF to ELEVATED),
@@ -135,7 +135,7 @@ object PidCatalog {
             0x10, L("Pretok zraka (MAF)", "Mass air flow (MAF)"), "g/s",
             L(
                 "Masa zraka, ki gre v motor vsako sekundo. V prostem teku manjših motorjev 2–5 g/s, pri polnem plinu " +
-                    "lahko čez 100 g/s. Groba ocena največje moči: g/s × 1,25 ≈ kW.",
+                    "lahko čez 100 g/s. Groba ocena trenutne moči bencinskega motorja pri polnem plinu: g/s × 1,25 ≈ KM.",
                 "Mass of air entering the engine per second. Idle 2–5 g/s, full throttle can exceed 100 g/s.",
             ),
             AIR, 0.0, 250.0, 1, bytes = 2,
@@ -180,8 +180,8 @@ object PidCatalog {
         ) { a(it) * 100 / 255 },
         PidDef(
             0x31, L("Prevoženo od brisanja napak", "Distance since codes cleared"), "km",
-            L("Razdalja od zadnjega brisanja napak (ki ga je naredil serviser ali naprava). Ta aplikacija napak ne briše.",
-                "Distance since trouble codes were last cleared (by a workshop or tool). This app never clears codes."),
+            L("Razdalja od zadnjega brisanja napak (serviser, druga naprava ali ta aplikacija).",
+                "Distance since trouble codes were last cleared (by a workshop, another tool or this app)."),
             STATUS, 0.0, 65535.0, bytes = 2,
         ) { ab(it) },
         PidDef(
@@ -302,7 +302,7 @@ object PidCatalog {
             L("Absolutni tlak v kolektorju z večjo ločljivostjo – pri turbo dizlih pokaže polnilni tlak (nad ~100 kPa).",
                 "High-resolution absolute manifold pressure; on turbo diesels shows boost (above ~100 kPa)."),
             AIR, 0.0, 350.0, 1, bytes = 3,
-        ) { bc(it) / 32 },
+        ) { if (it[0] and 1 == 0) Double.NaN else bc(it) / 32 },
         PidDef(
             0xA6, L("Števec prevoženih kilometrov", "Odometer"), "km",
             L("Skupno prevoženi kilometri, kot jih hrani krmilnik (le novejša vozila).", "Total distance stored by the ECU (newer cars only)."),
@@ -359,6 +359,10 @@ object PidCatalog {
     fun forPid(pid: Int): List<PidDef> = byPid[pid].orEmpty()
 
     /** Ključi, ki jih aplikacija zna prikazati, med podprtimi v vozilu (+ ATRV, ki ga podpira vsak adapter, in GPS telefona). */
+    /** Ali vozilo to vrednost pošilja; [supported] prazno = še ni znano, zato se ne skriva nič. */
+    fun available(key: Int, supported: Set<Int>, unavailable: Set<Int>): Boolean =
+        key !in unavailable && (supported.isEmpty() || key == PidKeys.ADAPTER_VOLTAGE || PidKeys.isGps(key) || PidCatalog[key]?.pid in supported)
+
     fun displayable(supported: Set<Int>): List<PidDef> =
         all.filter { !it.isVehiclePid || it.pid in supported }
 }

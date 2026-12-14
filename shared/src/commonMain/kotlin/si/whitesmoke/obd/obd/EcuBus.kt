@@ -60,7 +60,7 @@ internal class EcuBus(private val session: Elm327Session, val info: ElmInfo, val
     }
 
     /**
-     * Kot [withEcu], za krmilnike iz HvCatalog: po potrebi še protokol (11/29 bitov), prednost naslova in potrditev
+     * Kot [withEcu], za krmilnike iz HvCatalog in BodyCatalog: po potrebi še protokol (11/29 bitov), prednost naslova in potrditev
      * večokvirnih odgovorov. Vse so nastavitve adapterja; na koncu se vrnejo na prejšnje.
      */
     suspend fun <T> withHvEcu(ecu: HvEcu?, block: suspend (Elm327Session) -> T): T? = lock.withLock {

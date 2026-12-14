@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import si.whitesmoke.obd.data.Recorder
+import si.whitesmoke.obd.data.FuelType
 import si.whitesmoke.obd.health.BatteryMonitor
 import si.whitesmoke.obd.measure.TripComputer
 import si.whitesmoke.obd.obd.monitor.Readiness
@@ -59,6 +60,25 @@ class BatteryTripReadinessTest {
         // 10 g/s MAF → 10·3600 / 14,7 / 745 ≈ 3,29 L/h
         assertEquals(3.29, TripComputer(true).lph(null, 10.0)!!.first, 0.01)
         assertNull(TripComputer(false).lph(null, 10.0))
+    }
+
+    @Test fun consumptionEstimateNeedsKnownPetrol() {
+        assertFalse("dizel po krmilniku", TripComputer.canEstimate(null, null, true))
+        assertFalse("dizel kljub napačnemu profilu", TripComputer.canEstimate(FuelType.PETROL, 4, null))
+        assertFalse("nič ni znano", TripComputer.canEstimate(null, null, null))
+        assertFalse(TripComputer.canEstimate(FuelType.ELECTRIC, null, false))
+        assertTrue(TripComputer.canEstimate(FuelType.UNKNOWN, 1, false)); assertTrue(TripComputer.canEstimate(null, null, false))
+    }
+
+    @Test fun fuelTypeFromEcu() {
+        assertEquals(FuelType.GAS, FuelType.ofPid51(13)); assertEquals(FuelType.DIESEL, FuelType.ofPid51(23))
+        assertEquals(FuelType.HYBRID, FuelType.ofPid51(17)); assertEquals(FuelType.ELECTRIC, FuelType.ofPid51(8)); assertEquals(FuelType.UNKNOWN, FuelType.ofPid51(0))
+    }
+
+    @Test fun hybridConverterChargingIsNotRest() {
+        val m = BatteryMonitor()
+        val s = m.feed(0.0, 14.1, 0.0)
+        assertEquals(BatteryMonitor.Charging.CONVERTER, s.charging); assertNull(s.restingV); assertNull(s.socPercent)
     }
 
     @Test fun readinessDecode() {

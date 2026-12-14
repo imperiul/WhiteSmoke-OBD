@@ -67,10 +67,10 @@ object KeyBars {
     const val MAX = 6
 
     /** Izbor vrednosti: [supported] = PID-i, ki jih vozilo podpira (prazno = še ni znano → privzeti nabor). */
-    fun pick(hybrid: Boolean, supported: Set<Int>, max: Int = MAX, electric: Boolean = false): List<Int> {
+    fun pick(hybrid: Boolean, supported: Set<Int>, max: Int = MAX, electric: Boolean = false, unavailable: Set<Int> = emptySet()): List<Int> {
         val all = candidates(hybrid, electric)
         if (supported.isEmpty()) return all.filter { it != 0x0B && (hybrid || electric || it != 0x5B) }.take(max)
-        val ok = all.filter { k -> k == PidKeys.ADAPTER_VOLTAGE || PidCatalog[k]?.pid in supported }
+        val ok = all.filter { PidCatalog.available(it, supported, unavailable) }
         // tlak polnjenja: raje pravi turbo (0x70), sicer tlak v kolektorju
         val noDup = if (PidKeys.sub(0x70, 1) in ok) ok - 0x0B else ok
         return noDup.take(max)
@@ -80,11 +80,12 @@ object KeyBars {
 @Composable
 fun KeyBarsCard(app: AppServices) {
     val supported by app.obd.supported.collectAsStateWithLifecycle()
+    val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
     val values by app.obd.values.collectAsStateWithLifecycle()
     val vehicle = LocalVehicle.current
     val hybrid = vehicle?.spec?.fuel == FuelType.HYBRID || (0x5B in supported && (vehicle?.spec?.fuel ?: FuelType.UNKNOWN) == FuelType.UNKNOWN)
     val electric = vehicle?.spec?.fuel == FuelType.ELECTRIC
-    val keys = remember(supported, hybrid, electric) { KeyBars.pick(hybrid, supported, electric = electric) }
+    val keys = remember(supported, unavailable, hybrid, electric) { KeyBars.pick(hybrid, supported, electric = electric, unavailable = unavailable) }
     val token = remember { Any() }
     DisposableEffect(keys) {
         val id = "keybars-" + keys.toString().hashCode() + "-" + token.hashCode()
@@ -97,7 +98,10 @@ fun KeyBarsCard(app: AppServices) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         keys.mapNotNull { PidCatalog[it] }.forEach { def -> KeyBar(def, values[def.key]?.value, vehicle) }
     }
-    Text(stringResource(R.string.bars_legend), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.bars_legend), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        BasisTag(Basis.RANGE, stringResource(R.string.bars_title))
+    }
 }
 
 /**
@@ -120,7 +124,7 @@ private fun WarmUpBanner(s: WarmUp.State, rpm: Double?) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(if (over) Icons.Filled.Warning else if (s.phase == WarmUp.Phase.READY) Icons.Filled.CheckCircle else AppIcons.Snowflake, null, tint = fg, modifier = Modifier.size(24.dp))
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(stringResource(if (over) R.string.warm_overrev else when (s.phase) {
                 WarmUp.Phase.COLD -> R.string.warm_cold
                 WarmUp.Phase.WARMING -> R.string.warm_warming
@@ -128,6 +132,7 @@ private fun WarmUpBanner(s: WarmUp.State, rpm: Double?) {
             }), color = fg, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(source + (s.maxRpm?.let { " " + stringResource(R.string.warm_limit, Fmt.num(it.toDouble(), 0)) } ?: ""), style = MaterialTheme.typography.bodySmall)
         }
+        BasisTag(Basis.WARM_UP, stringResource(R.string.warm_warming))
     }
 }
 

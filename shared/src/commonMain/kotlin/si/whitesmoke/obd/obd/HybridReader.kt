@@ -12,8 +12,10 @@ import si.whitesmoke.obd.obd.ev.CurrentSign
 import si.whitesmoke.obd.obd.ev.HvChoice
 import si.whitesmoke.obd.obd.ev.HvCommand
 import si.whitesmoke.obd.obd.ev.HvDecoder
+import si.whitesmoke.obd.obd.ev.HvKey
 import si.whitesmoke.obd.obd.ev.HvVariant
 import si.whitesmoke.obd.obd.toyota.BatteryResistance
+import si.whitesmoke.obd.obd.toyota.CellBalance
 import si.whitesmoke.obd.obd.toyota.HybridData
 import si.whitesmoke.obd.obd.toyota.ToyotaEcu
 import si.whitesmoke.obd.obd.toyota.ToyotaHybridCatalog
@@ -37,6 +39,20 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
     private var lastMs = 0.0
     private var lastSlowMs = 0.0
     private val resistance = BatteryResistance()
+    private var balance: CellBalance? = null
+    /** ali so bile napetosti celic ali blokov v tem krogu res prebrane (vse) – stare se ne štejejo k oceni */
+    private var cellsFresh = false
+
+    /** Doda krog branja k oceni po celicah; [fresh] = napetosti so bile prebrane v tem krogu. */
+    private fun rate(d: HybridData, fresh: Boolean = cellsFresh): CellBalance.Result? {
+        val a = d.hvCurrent ?: return balance?.result
+        val v = d.comparable.ifEmpty { if (d.cellMax != null && d.cellMin != null && d.cellMax >= d.cellMin) listOf(d.cellMax, d.cellMin) else emptyList() }
+        if (v.isEmpty()) return balance?.result
+        val b = balance ?: CellBalance(blocks = d.cells.size < 4 && d.blocks.isNotEmpty(),
+            loadA = if (hvChoice?.electric == true) CellBalance.LOAD_EV else CellBalance.LOAD_HYBRID).also { balance = it }
+        b.add(a, v.takeIf { fresh })
+        return b.result
+    }
     /** zaporedni neuspehi po identifikatorju (Toyota) */
     private val misses = concurrentMap<Int, Int>()
 
@@ -66,7 +82,7 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
 
     fun reset() {
         _data.value = null
-        misses.clear(); resistance.clear(); hvMisses.clear(); hvSign.clear()
+        misses.clear(); resistance.clear(); balance = null; hvMisses.clear(); hvSign.clear()
         hvActive = null; hvNextProbeMs = 0.0; lastSlowMs = 0.0
     }
 
@@ -75,6 +91,7 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
         bus: EcuBus, v: HvVariant, commands: List<HvCommand>, start: HybridData,
     ): HybridData {
         var d = start
+        var cellOk = 0; var cellAsked = 0
         for ((ecu, list) in commands.groupBy { it.ecu }) {
             val todo = list.filter { (hvMisses[v.id + it.cmd + ecu?.header] ?: 0) < ObdManager.NO_DATA_LIMIT && (ecu != null || it.cmd.drop(2).toInt(16) in supported()) }
             if (todo.isEmpty()) continue
@@ -83,6 +100,7 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
                     val key = v.id + c.cmd + ecu?.header
                     val r = s.execute(c.cmd, if (c.cells != null) 2_000 else 1_200)
                     val p = HvDecoder.payload(r.lines, c.cmd)
+                    if (c.cells != null || c.fields.any { it.key == HvKey.CELL_MIN || it.key == HvKey.CELL_MAX }) { cellAsked++; if (p != null) cellOk++ }
                     if (p != null) {
                         d = HvDecoder.apply(d, v, c, p)
                         hvMisses.remove(key)
@@ -94,6 +112,7 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
                 }
             }
         }
+        cellsFresh = cellAsked > 0 && cellOk == cellAsked
         return d
     }
 
@@ -130,7 +149,7 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
         if (u != null && a != null) {
             val was = hvSign.inverted
             hvSign.add(u, a)
-            if (was != hvSign.inverted) { resistance.clear(); bus.log(tr("Baterija: predznak toka popravljen po napetosti", "Battery: current sign corrected from the voltage")) }
+            if (was != hvSign.inverted) { resistance.clear(); balance = null; bus.log(tr("Baterija: predznak toka popravljen po napetosti", "Battery: current sign corrected from the voltage")) }
             if (hvSign.inverted) d = d.copy(hvCurrent = -a)
             resistance.add(u, d.hvCurrent ?: a)
         }
@@ -140,7 +159,7 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
             _data.value = HybridData(noResponse = true)
             return
         }
-        if (hvChoice == choice) _data.value = d.copy(variant = v.id, responding = true, resistanceMilliOhm = resistance.milliOhm)
+        if (hvChoice == choice) _data.value = d.copy(variant = v.id, responding = true, resistanceMilliOhm = resistance.milliOhm, balance = rate(d))
     }
 
     /** Zajem za razvijalca pri drugih znamkah (FS-EV-06): surovi odgovori vseh znanih zapisov izbrane znamke. */
@@ -178,34 +197,38 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
         var d = _data.value ?: HybridData()
         val unsupported = d.unsupported.toMutableSet()
         var responding = d.responding
-        suspend fun read(s: Elm327Session, did: Int, timeoutMs: Long) {
-            if (did in unsupported) return
+        cellsFresh = false
+        // isti identifikator lahko pozna le eden od krmilnikov, zato se neuspehi štejejo za vsakega posebej
+        suspend fun read(s: Elm327Session, ecu: ToyotaEcu, did: Int, timeoutMs: Long) {
+            val key = if (ecu == ToyotaEcu.BATTERY) did or BATTERY_KEY else did
+            if (key in unsupported) return
             val r = s.execute(ToyotaHybridCatalog.command(did), timeoutMs)
             val bytes = ElmResponseParser.frameBytes(r.lines)
             val p = ToyotaHybridDecoder.payload(bytes, did)
             if (p != null) {
                 d = ToyotaHybridDecoder.apply(d, did, p)
+                if (did == ToyotaHybridCatalog.CELL_VOLTAGES || did == ToyotaHybridCatalog.BLOCK_VOLTAGES) cellsFresh = true
                 responding = true
-                misses.remove(did)
+                misses.remove(key)
                 return
             }
             val nrc = ToyotaHybridDecoder.negative(bytes, 0x22)
-            val n = (misses[did] ?: 0) + 1
-            misses[did] = n
+            val n = (misses[key] ?: 0) + 1
+            misses[key] = n
             // 11/12/31 = krmilnik identifikatorja ne pozna; po več zaporednih neuspehih se ne bere več
             if (nrc == 0x11 || nrc == 0x12 || nrc == 0x31 || n >= ObdManager.NO_DATA_LIMIT) {
-                unsupported += did
-                bus.log(tr("Toyota ${did.hex(4)}: ni podatka – ne berem več", "Toyota ${did.hex(4)}: no data – no longer read"))
+                unsupported += key
+                bus.log(tr("Toyota ${ecu.tx} ${did.hex(4)}: ni podatka – ne berem več", "Toyota ${ecu.tx} ${did.hex(4)}: no data – no longer read"))
             }
         }
         bus.withEcu(ToyotaEcu.HYBRID) { s ->
-            ToyotaHybridCatalog.fastHybrid.forEach { read(s, it, 1_000) }
-            if (slow) ToyotaHybridCatalog.slowHybrid.forEach { read(s, it, 1_000) }
+            ToyotaHybridCatalog.fastHybrid.forEach { read(s, ToyotaEcu.HYBRID, it, 1_000) }
+            if (slow) ToyotaHybridCatalog.slowHybrid.forEach { read(s, ToyotaEcu.HYBRID, it, if (it == ToyotaHybridCatalog.BLOCK_VOLTAGES) 2_000 else 1_000) }
         }
-        if (slow) bus.withEcu(ToyotaEcu.BATTERY) { s -> ToyotaHybridCatalog.slowBattery.forEach { read(s, it, 2_000) } }
+        if (slow) bus.withEcu(ToyotaEcu.BATTERY) { s -> ToyotaHybridCatalog.slowBattery.forEach { read(s, ToyotaEcu.BATTERY, it, 2_000) } }
         val u = d.hvVoltage; val a = d.hvCurrent
         if (u != null && a != null) resistance.add(u, a)
-        _data.value = d.copy(unsupported = unsupported, responding = responding, resistanceMilliOhm = resistance.milliOhm)
+        _data.value = d.copy(unsupported = unsupported, responding = responding, resistanceMilliOhm = resistance.milliOhm, balance = rate(d))
     }
 
     /**
@@ -236,6 +259,8 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
     }
 
     private companion object {
+        /** oznaka identifikatorjev krmilnika baterije v seznamu nepodprtih */
+        const val BATTERY_KEY = 0x10000
         /** hitri podatki največ vsakih 700 ms, počasni (temperature, celice) vsakih 5 s */
         const val INTERVAL_MS = 700.0
         const val SLOW_MS = 5_000.0

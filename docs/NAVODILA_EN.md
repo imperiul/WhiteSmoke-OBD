@@ -1,7 +1,8 @@
 # WhiteSmoke OBD – user guide
 
-> This guide covers version 2.1.2. New in this version: compare your cars side by side, for acceleration and braking, with
-> intermediate speeds (5.4). See the release notes on GitHub for the full list.
+> This guide covers version 2.1.3. New in this version: vehicle functions such as lights, doors and climate (7.4), battery
+> health from cells or blocks and electric motor power (7.1), and sending a report to the developer (12). The app no longer offers what your
+> car does not support. See the release notes on GitHub for the full list.
 
 ## 1. What is WhiteSmoke OBD
 
@@ -22,7 +23,7 @@ Every value has a short explanation of what it means and which values are normal
 This section describes Android. For the **iPhone**, see chapter 11. Step-by-step instructions for both, with
 screens to expect and troubleshooting, are also in `INSTALL.md` on the project's GitHub page.
 
-1. Download `WhiteSmokeOBD-2.1.2-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
+1. Download `WhiteSmokeOBD-2.1.3-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
    cloud …).
 2. Open it. The phone asks you to allow "Install unknown apps" for the app you opened the file with (e.g. Files) –
    allow it.
@@ -178,7 +179,7 @@ When the adapter is connected, some special cards are at the top of the list (yo
   state of charge, and during cranking the lowest voltage (below ~9.6 V means a weak battery). Measuring through the
   socket is approximate (±0.2 V).
 - **Trip computer:** distance driven, driving time, average speed, current and average fuel consumption. If the car
-  does not send fuel consumption, the app estimates it for petrol engines from the air flow (marked "estimate"). The
+  does not send fuel consumption, the app estimates it for petrol engines from the air flow (marked "estimate"); if that is not possible either, only distance and time are shown. The
   **Reset** button starts again.
 
 **Recording:** the **Record to CSV** button writes all displayed sensors to a CSV file (time, code, name, value, unit; no
@@ -194,6 +195,17 @@ path you have driven (kept only in memory). The location is used only while it i
 the app. Only if you press **Open on a map** does the browser open OpenStreetMap with your current position.
 
 > **Limitation:** every car supports a different set of data. Older and diesel cars often have fewer.
+
+### 4.1 The “estimate” and “calculated” marks
+
+Most numbers are measured by the car or the phone. Where that is not the case, a mark stands next to the number or word:
+
+- **estimate** – a conclusion or approximation, such as the 12 V battery charge, battery health or the usual ranges;
+- **calculated** – worked out from measured values, such as electric motor power or distance driven.
+
+Tap the mark. A window explains **how this is worked out** (including the formula and limits) and **how far you can trust it**.
+On a sensor page the **Source** row tells you whether the car’s control unit sends the value, calculates it, or whether the adapter
+or the phone measures it.
 
 ## 5. Performance
 
@@ -396,10 +408,18 @@ when slowing down, from the engine (hybrids), or from the charger. Tap the pictu
 or **Hybrid system**:
 
 - **High-voltage battery:** charge, power (giving or charging), voltage and current, current consumption.
+- **Battery health:** good, fair or poor. A battery is only as strong as its weakest part, so the app compares the voltages of the
+  cells or blocks while the car stands still and while it accelerates firmly. A weak part often hides at rest, but under load its
+  voltage drops more than the others. For the full assessment open this screen, let the car stand ready to drive for a minute with the climate control off, then
+  let the driver accelerate firmly a few times in a safe place while a passenger watches the screen. It is **not** the percentage of
+  remaining capacity, and the limits are approximate, because makers do not publish them.
+- **Electric motor power** (Toyota and Lexus): calculated from motor speed and torque. It can differ from battery power, because the
+  engine supplies part of the electricity through the generator.
 - **Battery health (SOH):** how much of its original capacity the battery has kept, as calculated by the car. The mark shows the
   usual warranty limit of 70 %.
 - **Battery cells:** the voltage of every cell, with the weakest one marked; some cars report only the lowest and the highest.
-  The smaller the difference, the better balanced the battery.
+  The smaller the difference, the better balanced the battery. Toyota hybrids with a NiMH battery (e.g. Corolla 2019) measure
+  **battery blocks** instead of cells; larger blocks are converted to the same size so they can be compared.
 - **Temperatures** of the battery, motor and inverter, and an estimate of the **battery internal resistance** – accelerate and
   brake moderately a few times to get it. Its trend over the years matters, not a single value.
 
@@ -434,8 +454,32 @@ i3 are not supported.**
 3. The app recognises the make from the VIN or the vehicle profile. If it is wrong, choose it in **Settings → Make for battery
    data** (*Automatic*, a make, or *Do not show*).
 4. Some newer cars do not give this data through the OBD2 socket. The app tries again every half minute.
-5. **Capture for developer** (at the bottom of the screen) reads all known values and shows them as text. Send it as a GitHub
-   issue and support for your model can be improved. The VIN is not included.
+5. Make a **Report to the developer** (at the bottom of the screen) and send it, so support for your model can be improved (12).
+
+### 7.4 Vehicle functions
+
+Tap **Vehicle functions** on My view (it appears shortly after connecting, and only if your car sends this data) to see lights, indicators, doors, locking, seat belts, heating and climate – as far as your
+car sends them. The app only reads; it switches nothing on or off. The data is **experimental**.
+
+| Make | What may be shown |
+|---|---|
+| Hyundai / Kia / Genesis | low and high beam, indicators, doors, boot, locking, seat belts, parking brake, heated steering wheel and rear window, cabin and outside temperature |
+| Peugeot / Citroën / DS / Opel | low and high beam, indicators, hazard, brake, reverse and rear fog lights, doors, boot, locking, seat belts, rear wiper |
+| Fiat / Jeep / Alfa Romeo / Lancia | as Peugeot (models on the same platform), doors and boot |
+| Renault / Dacia | low beam, indicators, hazard and fog lights, doors, boot, locking, parking brake, rear wiper, cabin temperature, fan |
+| Ford | parking lights, low and high beam, doors, boot, bonnet, locking, parking brake, outside temperature |
+| Mazda | parking lights, low and high beam, doors, boot, bonnet, locking, seat heater temperatures, fan |
+| Volvo / Polestar | parking lights, low and high beam, brake lights, locking, seat heater temperatures, fan |
+| MG | low beam, doors, boot, bonnet, parking brake |
+| Nissan / Infiniti | low beam, indicators, air conditioning, cabin and outside temperature |
+| Volkswagen / Audi / Škoda / SEAT / Cupra / Porsche | cabin and outside temperature, recirculation flap |
+| Toyota / Lexus | brake lights, parking brake, set, cabin and outside temperature, fan |
+| Mitsubishi, Subaru, Suzuki, Jaguar / Land Rover, Chevrolet, smart | single values only |
+
+No make is known to send the state of heated mirrors or a heated windscreen. **BMW / MINI, Mercedes-Benz, Honda and Tesla are not
+supported.** Newer cars often block this data at the OBD2 socket. What your car does not send is listed at the bottom of the
+screen – that does **not** mean it is off or broken. A state tells you that a function is switched on, not that the bulb really
+lights up. If the make is wrong, choose it on the same screen.
 
 ## 8. Settings
 
@@ -536,5 +580,10 @@ vehicle is the same program code on both. What is different:
 
 ## 12. Problems and help
 
-If the adapter misbehaves, look at the **command log** on the Vehicle screen and send it (as a screenshot) to the
-app's developer, e.g. as an issue on the project's GitHub page.
+If the adapter misbehaves, look at the **command log** on the Vehicle screen and attach a screenshot of it to your report.
+
+- **Data of your car is missing or wrong:** open *Hybrid system* / *Electric drive* or *Vehicle functions*, press **Report to the
+  developer** and then **Send**. The text is copied and the report page on GitHub opens; paste the text there and submit it.
+- **Any other problem:** Settings → **Report a problem**.
+
+You need a free GitHub account and the report is public. The VIN is not included, and the app itself sends nothing.

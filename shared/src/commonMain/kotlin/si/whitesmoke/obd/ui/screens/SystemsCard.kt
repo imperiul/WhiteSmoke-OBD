@@ -83,7 +83,7 @@ fun SystemsCard(app: AppServices, insights: List<Insight>, openCodes: () -> Unit
             val text = when {
                 s.codes.isNotEmpty() -> s.codes.take(3).joinToString("\n") { it + " – " + DtcLibrary.explain(it.substringBefore('-')).title.get() } +
                     if (s.codes.size > 3) "\n+ ${s.codes.size - 3}" else ""
-                s.insight != null -> s.insight.title.get()
+                s.insight != null -> s.insight.title.get() + " (" + stringResource(R.string.est_tag) + ")"
                 s.level == Level.UNREAD -> stringResource(R.string.sys_unread)
                 else -> stringResource(R.string.sys_no_faults)
             }

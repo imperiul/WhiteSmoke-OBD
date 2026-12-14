@@ -10,6 +10,19 @@ enum class FuelType(val label: L) {
     HYBRID(L("hibrid", "hybrid")),
     GAS(L("plin (LPG/CNG)", "gas (LPG/CNG)")),
     ELECTRIC(L("elektrika", "electric")),
+    ;
+
+    companion object {
+        /** gorivo, kot ga sporoča krmilnik (PID 0x51, SAE J1979) */
+        fun ofPid51(code: Int?): FuelType = when (code) {
+            1, 2, 3, 9, 10, 11 -> PETROL
+            4, 19, 23 -> DIESEL
+            5, 6, 7, 12, 13, 14 -> GAS
+            8 -> ELECTRIC
+            in 15..22 -> HYBRID
+            else -> UNKNOWN
+        }
+    }
 }
 
 /**

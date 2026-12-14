@@ -60,6 +60,9 @@ data class PidDef(
 
     fun zoneOf(value: Double): Zone? = zones.firstOrNull { value < it.below }?.zone
 
+    /** Tipalo obstaja, a trenutno še nima rezultata (npr. hladen senzor NOx) – zato se ne skrije. */
+    fun isWaiting(data: IntArray): Boolean = data.size >= bytes && runCatching { decode(data) }.getOrNull() == Double.POSITIVE_INFINITY
+
     fun decodeOrNull(data: IntArray?): Double? =
         if (data == null || data.size < bytes) null else runCatching { decode(data) }.getOrNull()?.takeIf { it.isFinite() }
 }
@@ -80,6 +83,10 @@ object PidKeys {
     const val GPS_LON = 0x2003
     const val GPS_ACC = 0x2004
     const val GPS_BEARING = 0x2005
+    /** vrednosti, ki jih krmilnik vozila izračuna in jih ne meri nobeno tipalo (SAE J1979: obremenitev, korekcije, navor, poraba …) */
+    fun isCalculatedByCar(key: Int): Boolean = (if (key >= 0x10000) (key - 0x10000) shr 4 else key) in CALCULATED
+    private val CALCULATED = setOf(0x04, 0x06, 0x07, 0x08, 0x09, 0x43, 0x44, 0x55, 0x56, 0x57, 0x58, 0x5B, 0x5E, 0x61, 0x62, 0x63, 0x64, 0x8E, 0x9D)
+
     fun isGps(key: Int) = key in 0x2000..0x20FF
 
     /** ključ [index]-te vrednosti večvrednostnega PID (npr. 0x75: temperature turbine) */

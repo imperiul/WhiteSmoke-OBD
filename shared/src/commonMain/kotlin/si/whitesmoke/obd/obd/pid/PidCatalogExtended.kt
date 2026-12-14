@@ -40,6 +40,9 @@ internal object PidCatalogExtended {
     /** vrednost samo, če je v bajtu A postavljen bit [n] (senzor obstaja) */
     private inline fun bit(d: IntArray, n: Int, v: () -> Double) = if ((d[0] shr n) and 1 == 1) v() else NAN
 
+    /** kot [bit]; bit n+4 pomeni, da tipalo trenutno nima rezultata (npr. hladen senzor NOx) */
+    private inline fun measured(d: IntArray, n: Int, v: () -> Double) = bit(d, n) { if ((d[0] shr (n + 4)) and 1 == 1) Double.POSITIVE_INFINITY else v() }
+
     private val EGT = z(850.0 to NORMAL, 950.0 to ELEVATED, INF to HIGH)
     private val TURBINE = z(800.0 to NORMAL, 950.0 to ELEVATED, INF to HIGH)
     private val CHARGE_AIR = z(60.0 to NORMAL, 80.0 to ELEVATED, INF to HIGH)
@@ -144,7 +147,7 @@ internal object PidCatalogExtended {
         one(0x54, L("Tlak hlapov goriva (EVAP, razširjen)", "Evap vapour pressure (wide range)"), "Pa",
             L("Tlak v sistemu za zajem hlapov goriva z večjim razponom. Blizu 0 Pa je normalno.",
                 "Fuel vapour system pressure with a wider range. Near 0 Pa is normal."),
-            EMISSIONS, -32767.0, 32768.0, bytes = 2) { u16(it, 0) - 32767 },
+            EMISSIONS, -32768.0, 32767.0, bytes = 2) { s16(it, 0) },
         one(0x55, L("Kratkoročna korekcija sekundarne lambde (banka 1)", "Short-term secondary O₂ trim (bank 1)"), "%",
             L("Popravek goriva, ki ga krmilnik dela na podlagi lambda sonde za katalizatorjem. Normalno blizu 0 %.",
                 "Fuel correction based on the post-catalyst O₂ sensor. Normally near 0 %."),
@@ -286,10 +289,10 @@ internal object PidCatalogExtended {
         sub(0x70, 2, L("Zahtevani polnilni tlak B", "Commanded boost pressure B"), "kPa",
             L("Zahtevani absolutni polnilni tlak druge turbine (motorji z dvema turbinama ali dvostopenjskim polnjenjem).",
                 "Commanded absolute boost pressure of the second turbo (twin or two-stage turbo)."),
-            TURBO, 0.0, 400.0, 1, bytes = 7) { d -> bit(d, 2) { u16(d, 5) / 32 } },
+            TURBO, 0.0, 400.0, 1, bytes = 7) { d -> bit(d, 3) { u16(d, 5) / 32 } },
         sub(0x70, 3, L("Polnilni tlak B", "Boost pressure B"), "kPa",
             L("Izmerjeni absolutni polnilni tlak druge turbine.", "Measured absolute boost pressure of the second turbo."),
-            TURBO, 0.0, 400.0, 1, bytes = 9) { d -> bit(d, 3) { u16(d, 7) / 32 } },
+            TURBO, 0.0, 400.0, 1, bytes = 9) { d -> bit(d, 4) { u16(d, 7) / 32 } },
         sub(0x71, 0, L("Zahtevani položaj lopatic turbine (VGT)", "Commanded VGT position"), "%",
             L("Kako zelo krmilnik zapira lopatice turbine s spremenljivo geometrijo (VGT). Bolj zaprte = hitrejši odziv in več tlaka pri nizkih vrtljajih.",
                 "How far the ECU closes the variable-geometry turbo vanes. More closed = faster response and more boost at low rpm."),
@@ -351,11 +354,11 @@ internal object PidCatalogExtended {
         sub(0x83, 0, L("Koncentracija NOx – tipalo 1", "NOx concentration sensor 1"), "ppm",
             L("Količina dušikovih oksidov v izpuhu pred sistemom SCR (AdBlue). Pod obremenitvijo dizla nekaj sto ppm.",
                 "Nitrogen oxides in the exhaust before the SCR (AdBlue) system. A few hundred ppm under load on a diesel."),
-            EMISSIONS, 0.0, 3000.0, bytes = 3) { d -> bit(d, 0) { u16(d, 1) } },
+            EMISSIONS, 0.0, 3000.0, bytes = 3) { d -> measured(d, 0) { u16(d, 1) } },
         sub(0x83, 1, L("Koncentracija NOx – tipalo 2", "NOx concentration sensor 2"), "ppm",
             L("Dušikovi oksidi za sistemom SCR. Pri delujočem AdBlue sistemu bistveno nižje kot na tipalu 1 (pogosto pod 50 ppm).",
                 "NOx after the SCR system. With working AdBlue much lower than sensor 1 (often below 50 ppm)."),
-            EMISSIONS, 0.0, 3000.0, bytes = 5) { d -> bit(d, 1) { u16(d, 3) } },
+            EMISSIONS, 0.0, 3000.0, bytes = 5) { d -> measured(d, 1) { u16(d, 3) } },
         sub(0x85, 0, L("Poraba AdBlue", "Average reagent (AdBlue) consumption"), "L/h",
             L("Povprečna poraba raztopine sečnine (AdBlue) za čiščenje dušikovih oksidov. Običajno nekaj % porabe goriva.",
                 "Average urea solution (AdBlue) consumption; usually a few % of fuel use."),
@@ -395,10 +398,10 @@ internal object PidCatalogExtended {
         sub(0xA4, 0, L("Trenutna prestava", "Transmission actual gear"), "",
             L("Prestava, v kateri je menjalnik (le vozila, ki to sporočajo; pogosto samodejni menjalniki). 0 = prosto.",
                 "Gear currently engaged (only cars that report it, often automatics). 0 = neutral."),
-            DRIVING, 0.0, 15.0, bytes = 2) { (it[1] shr 4).toDouble() },
+            DRIVING, 0.0, 15.0, bytes = 2) { d -> bit(d, 0) { (d[1] shr 4).toDouble() } },
         sub(0xA4, 1, L("Prestavno razmerje", "Transmission gear ratio"), "",
             L("Prestavno razmerje trenutne prestave (npr. 3,5 v prvi, 0,7 v najvišji).", "Ratio of the current gear (e.g. 3.5 in first, 0.7 in top gear)."),
-            DRIVING, 0.0, 10.0, 3, bytes = 4) { u16(it, 2) / 1000 },
+            DRIVING, 0.0, 10.0, 3, bytes = 4) { d -> bit(d, 1) { u16(d, 2) / 1000 } },
         one(0x5B, L("Stanje hibridne baterije", "Hybrid battery pack remaining life"), "%",
             L("Preostala napolnjenost visokonapetostne baterije hibridnega vozila.", "Remaining charge of the hybrid vehicle's high-voltage battery."),
             ELECTRICAL, 0.0, 100.0, zones = z(15.0 to LOW, INF to NORMAL)) { pct(it, 0) },
@@ -444,7 +447,7 @@ internal object PidCatalogExtended {
             AIR, 0.0, 2550.0) { u8(it, 0) * 10 },
         one(0x51, L("Vrsta goriva (po krmilniku)", "Fuel type (reported by ECU)"), "",
             L("Gorivo, kot ga sporoča krmilnik: 1 bencin, 2 metanol, 3 etanol, 4 dizel, 5 LPG, 6 CNG, 7 propan, 8 elektrika, " +
-                "9–16 dvogorivni, 17–22 hibridni, 23 hibrid na elektriko in gorivo. Aplikacija ga uporabi, ko gorivo vozila ni vpisano.",
+                "9–16 dvogorivni, 17–22 hibridni, 23 dvogorivni (dizel). Aplikacija ga uporabi, ko gorivo vozila ni vpisano.",
                 "Fuel as reported by the ECU: 1 petrol, 2 methanol, 3 ethanol, 4 diesel, 5 LPG, 6 CNG, 7 propane, 8 electric, " +
                     "9–16 bi-fuel, 17–22 hybrid. Used when the vehicle's fuel is not entered."),
             STATUS, 0.0, 30.0) { u8(it, 0) },

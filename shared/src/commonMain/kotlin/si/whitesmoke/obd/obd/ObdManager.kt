@@ -36,6 +36,9 @@ import si.whitesmoke.obd.obd.pid.PidBatch
 import si.whitesmoke.obd.obd.pid.PidCatalog
 import si.whitesmoke.obd.obd.pid.PidKeys
 import si.whitesmoke.obd.obd.pid.SupportedPids
+import si.whitesmoke.obd.obd.body.BodyData
+import si.whitesmoke.obd.obd.body.BodyFamily
+import si.whitesmoke.obd.obd.body.BodyReader
 import si.whitesmoke.obd.obd.toyota.HybridData
 import si.whitesmoke.obd.obd.toyota.ToyotaEcu
 import si.whitesmoke.obd.obd.toyota.ToyotaHybridDecoder
@@ -148,6 +151,19 @@ class ObdManager {
     private val _vehicle = MutableStateFlow<VinInfo?>(null)
     val vehicle: StateFlow<VinInfo?> = _vehicle.asStateFlow()
 
+    /** kar o zmožnostih vozila ugotovimo ob povezavi; null = ni znano */
+    data class EngineFacts(
+        /** gorivo po krmilniku (PID 0x51) */
+        val fuelCode: Int? = null,
+        /** vrsta motorja iz PID 0x01: true = dizel */
+        val diesel: Boolean? = null,
+        /** ali vozilo pozna samopreverjanja (Mode 06) */
+        val selfTests: Boolean? = null,
+    )
+
+    private val _engine = MutableStateFlow(EngineFacts())
+    val engine: StateFlow<EngineFacts> = _engine.asStateFlow()
+
     /** podatki o krmilniku motorja (Mode 09: ime, kalibracija, CVN) */
     private val _ecu = MutableStateFlow<EcuInfo?>(null)
     val ecu: StateFlow<EcuInfo?> = _ecu.asStateFlow()
@@ -220,8 +236,10 @@ class ObdManager {
     /** Med meritvijo se hitrost bere pogosteje (vsak drugi ukaz). */
     fun setSpeedPriority(on: Boolean) { speedPriority = on }
 
-    fun connectDemo() {
+    /** [nimh] = simulirani hibrid ima baterijo NiMH brez ločenega krmilnika (le za preizkuse prikaza) */
+    fun connectDemo(nimh: Boolean = false) {
         val t = SimulatedElm327Transport()
+        t.toyota.nimh = nimh
         demoVehicle = t.vehicle
         connect(t, demo = true)
     }
@@ -241,11 +259,13 @@ class ObdManager {
         _dtc.value = null
         _vehicle.value = null
         _ecu.value = null
+        _engine.value = EngineFacts()
         _monitor.value = null
         _readiness.value = null
         _ecuCodes.value = emptyMap()
         _freeze.value = null
         hybridReader.reset()
+        bodyReader.reset()
         lastRead.clear()
         // isti adapter (ponovna povezava): zgodovina grafov ostane, sicer gre za drugo vozilo
         if (demo || t.label != lastLabel) histories.clear()
@@ -274,6 +294,7 @@ class ObdManager {
                 }
                 readVin(b)
                 readEcuInfo(b)
+                readEngineFacts(b)
                 _state.value = ConnectionState.Connected(t.label, demo)
                 wasConnected = true
                 attempt = 0
@@ -403,6 +424,7 @@ class ObdManager {
         }
         val wanted = mids.filter { it % 0x20 != 0 }.sorted()
         if (wanted.isEmpty()) {
+            if (_engine.value.selfTests != true) _engine.update { it.copy(selfTests = false) }
             return MonitorResult.NotSupported(L(
                 "Vozilo ne sporoča rezultatov samopreverjanj (Mode 06).", "The vehicle does not report self-test results (Mode 06).",
             )).also { _monitor.value = it }
@@ -415,6 +437,20 @@ class ObdManager {
         _monitor.value = result
         appendLog(tr("Mode 06: ${tests.size} preizkusov, ${tests.count { !it.passed }} izven razpona", "Mode 06: ${tests.size} tests, ${tests.count { !it.passed }} out of range"))
         result
+    }
+
+    /** Gorivo, vrsta motorja in podpora samopreverjanj – enkrat ob povezavi, da se nepodprto sploh ne ponudi. */
+    private suspend fun readEngineFacts(s: EcuBus) {
+        suspend fun pid(p: Int): IntArray? = if (p !in _supported.value) null else
+            runCatching { s.exec("01" + p.hex(), 2_000) }.getOrNull()?.takeIf { it.isOk }?.let { ElmResponseParser.extractMode01(it.lines, p) }
+        val tests = if (!s.info.isCan) false else runCatching { s.exec("0600", 2_000) }.getOrNull()?.let { r ->
+            when {
+                r.isOk -> MonitorTests.supported(0x00, ElmResponseParser.frameBytes(r.lines)).isNotEmpty()
+                r.status == ElmStatus.NO_DATA -> false
+                else -> null
+            }
+        }
+        _engine.value = EngineFacts(pid(0x51)?.firstOrNull(), pid(0x01)?.let(Readiness::decode)?.diesel, tests)
     }
 
     /** Ime krmilnika, kalibracija in CVN (Mode 09). Neuspeh ni napaka – mnoga vozila tega ne pošljejo. */
@@ -491,6 +527,20 @@ class ObdManager {
 
     /** Ali se drugi krmilniki pri tem vozilu lahko naslavljajo (11-bitni CAN). */
     val canAddressEcus: Boolean get() = bus?.canAddressEcus == true
+
+    // ------------------------------------------------------------ stanje naprav: luči, vrata, klima (FS-NAP) – BodyReader
+
+    private val bodyReader = BodyReader()
+    /** med meritvijo pospeška ali zaviranja ima hitrost prednost */
+    private fun bodyWanted(s: EcuBus) = !speedPriority && bodyReader.wanted(s)
+    val body: StateFlow<BodyData?> = bodyReader.data
+    fun setBodyDemand(on: Boolean) = bodyReader.setDemand(on)
+    fun setBodyFamily(f: BodyFamily?) = bodyReader.setFamily(f)
+    fun resetBody() = bodyReader.reset()
+    val canReadBody: Boolean get() = bus?.info?.isCan == true
+
+    suspend fun captureBody(onProgress: (Int, Int) -> Unit = { _, _ -> }): String =
+        safely({ e -> e.message ?: "" }) { bus?.let { bodyReader.capture(it, _vehicle.value, onProgress) } ?: "" }
 
     private val _ecuCodes = MutableStateFlow<Map<ToyotaEcu, EcuDtc>>(emptyMap())
     /** napake drugih krmilnikov (ABS/VSC, zračne blazine, hibrid …) – zadnje branje */
@@ -586,7 +636,10 @@ class ObdManager {
             (due + chartDue + extra).forEach { lastRead[it] = nowMs }
             if (speedPriority && PidKeys.SPEED in sup && PidKeys.SPEED !in pids) pids += PidKeys.SPEED
             if (pids.isEmpty()) {
-                if (hybridReader.wanted(s)) { hybridReader.poll(s); delay(50) } else delay(300)
+                val ecus = hybridReader.wanted(s) || bodyWanted(s)
+                if (hybridReader.wanted(s)) hybridReader.poll(s)
+                if (bodyWanted(s)) bodyReader.poll(s)
+                delay(if (ecus) 50 else 300)
                 publishStats(); continue
             }
 
@@ -607,6 +660,7 @@ class ObdManager {
                 if (!batching && effective.interCommandDelayMs > 0) delay(effective.interCommandDelayMs)
             }
             if (isActive && hybridReader.wanted(s)) hybridReader.poll(s)
+            if (isActive && bodyWanted(s)) bodyReader.poll(s)
             if (failures >= 12) {
                 _diagnostics.update { it.copy(lastProblem = tr("Vozilo ne odgovarja na poizvedbe – je kontakt vključen?", "The vehicle does not answer – is the ignition on?")) }
                 delay(1_000)
@@ -667,7 +721,7 @@ class ObdManager {
         val missing = mutableSetOf<Int>()
         for (def in defs) {
             val v = def.decodeOrNull(data)
-            if (v != null) { publish(def.key, v, t); any = true } else missing += def.key
+            if (v != null) { publish(def.key, v, t); any = true } else if (!def.isWaiting(data)) missing += def.key
         }
         // odgovor je prišel, a te vrednosti v njem ni (senzor ne obstaja) → skrij jo na seznamih
         if (any && missing.isNotEmpty() && !_unavailable.value.containsAll(missing)) _unavailable.update { it + missing }

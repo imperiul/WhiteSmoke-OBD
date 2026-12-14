@@ -64,35 +64,31 @@ fun EcuCodesSection(app: AppServices) {
     val connected = state is ConnectionState.Connected
     SectionCard(title = stringResource(R.string.ecux_title)) {
         Text(stringResource(R.string.ecux_text), style = MaterialTheme.typography.bodySmall)
-        if (connected && !app.obd.canAddressEcus) {
-            Notice(stringResource(R.string.hyb_not_can), NoticeKind.WARN)
-            return@SectionCard
-        }
         OutlinedButton(enabled = connected && !busy, onClick = {
             busy = true
             scope.launch { app.obd.readEcuCodes { reading = it }; reading = null; busy = false }
         }) { Text(stringResource(R.string.ecux_read)) }
         reading?.let { Text(stringResource(R.string.ecux_reading, it.label.get()), style = MaterialTheme.typography.bodySmall) }
-        codes.forEach { (ecu, r) -> EcuRow(ecu, r) }
+        codes.forEach { (ecu, r) -> if (r is EcuDtc.Codes) EcuRow(ecu, r) }
+        codes.filter { it.value is EcuDtc.NoResponse }.keys.takeIf { it.isNotEmpty() }?.let { none ->
+            Text(stringResource(R.string.ecux_no_response, none.map { it.label.get() }.joinToString(", ")), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
 @Composable
-private fun EcuRow(ecu: ToyotaEcu, r: EcuDtc) {
+private fun EcuRow(ecu: ToyotaEcu, r: EcuDtc.Codes) {
     val st = LocalStatus.current
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    val (color, icon, status) = when {
-        r is EcuDtc.Codes && r.codes.isEmpty() -> Triple(st.ok, Icons.Filled.CheckCircle, stringResource(R.string.ecux_none))
-        r is EcuDtc.Codes -> Triple(st.warn, Icons.Filled.Warning, stringResource(R.string.ecux_codes, r.codes.size))
-        else -> Triple(st.muted, Icons.Filled.Info, stringResource(R.string.ecux_no_response))
-    }
+    val (color, icon, status) = if (r.codes.isEmpty()) Triple(st.ok, Icons.Filled.CheckCircle, stringResource(R.string.ecux_none))
+        else Triple(st.warn, Icons.Filled.Warning, stringResource(R.string.ecux_codes, r.codes.size))
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 4.dp)) {
         Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(ecu.label.get(), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
             Text(status, color = color, style = MaterialTheme.typography.bodySmall)
-            (r as? EcuDtc.Codes)?.codes?.forEach { code ->
+            r.codes.forEach { code ->
                 val info = DtcLibrary.explain(code.substringBefore('-'))
                 Text("$code – ${info.title.get()}", style = MaterialTheme.typography.bodySmall)
             }
@@ -114,6 +110,8 @@ fun EcuClearSection(app: AppServices, moving: Boolean) {
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<Pair<ToyotaEcu, ClearResult>?>(null) }
     val st = LocalStatus.current
+    // prebrano, a se ni odzval noben krmilnik, ki se sme brisati
+    if (codes.isNotEmpty() && codes.none { it.key.clearAllowed && it.value is EcuDtc.Codes }) return
 
     SectionCard(title = stringResource(R.string.clr_ecu_title)) {
         Text(stringResource(R.string.clr_ecu_text), style = MaterialTheme.typography.bodySmall)

@@ -1,5 +1,7 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.Basis
+import si.whitesmoke.obd.ui.components.BasisTag
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -331,7 +333,11 @@ fun VehicleSpecDialog(vehicle: Vehicle, onDismiss: () -> Unit, onSave: (Vehicle)
                     Icon(if (advanced) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
                 }
                 if (advanced) {
-                    Text(stringResource(R.string.veh_turbo), style = MaterialTheme.typography.labelLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.veh_turbo), style = MaterialTheme.typography.labelLarge)
+                        // register EU turba ne vodi: predizpolnjena vrednost je sklep iz moči
+                        if (source == "rdw" && turbo != null) BasisTag(Basis.TURBO, stringResource(R.string.veh_turbo))
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(selected = turbo == null, onClick = { turbo = null }, label = { Text(stringResource(R.string.veh_unknown)) })
                         FilterChip(selected = turbo == true, onClick = { turbo = true }, label = { Text(stringResource(R.string.veh_yes)) })

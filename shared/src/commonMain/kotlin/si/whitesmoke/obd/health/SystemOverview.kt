@@ -54,9 +54,11 @@ object SystemOverview {
             val found = (codes[s].orEmpty() + ecuResults.filterIsInstance<EcuDtc.Codes>().flatMap { it.codes }).distinct()
             // zavore, zračne blazine in hibrid imajo svoj krmilnik; brez njega jih splošni OBD ne vidi, zato se ne pokažejo
             if (own != null && !toyota && found.isEmpty()) return@mapNotNull null
+            // krmilnik je bil vprašan in ga vozilo nima: sistema ne ponujamo
+            if (own != null && found.isEmpty() && ecuResults.all { it is EcuDtc.NoResponse }) return@mapNotNull null
             if (!combustion && s in setOf(CarSystem.ENGINE, CarSystem.EXHAUST, CarSystem.GEARBOX) && found.isEmpty()) return@mapNotNull null
             val worst = insights.filter { systemOf(it) == s && it.severity > Severity.OK }.maxByOrNull { it.severity }
-            val known = if (own != null) ecuResults.isNotEmpty() && ecuResults.all { it is EcuDtc.Codes } else read != null
+            val known = if (own != null) ecuResults.none { it == null } && ecuResults.any { it is EcuDtc.Codes } else read != null
             val level = when {
                 worst?.severity == Severity.DANGER -> SystemStatus.Level.DANGER
                 found.isNotEmpty() || worst?.severity == Severity.WARN -> SystemStatus.Level.WARN

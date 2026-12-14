@@ -38,10 +38,12 @@ Screenshots show the built-in demo vehicle (simulated data).
   connection is restored automatically.
 - **My view in three looks:** *Clear status* (the verdict in one sentence and tiles with trends), *Cockpit* (large rev counter
   and gauges) or your own cards. Cold-engine marking with a suggested rev limit.
-- **Electric and hybrid cars (experimental):** live energy-flow picture, charge, power, battery health, cells and
+- **Electric and hybrid cars (experimental):** live energy-flow picture, charge, battery and motor power, battery health from cell differences, cells and
   temperatures for Hyundai/Kia, the Volkswagen group, Nissan, Renault/Dacia, MG, Peugeot/Citroën/Opel/Fiat, Ford, Chevrolet,
   BYD, Volvo/Polestar, Mercedes-Benz, Honda, Mitsubishi and Toyota/Lexus hybrids. Read only; what is shown depends on the
   model ([list](docs/NAVODILA_EN.md#72-which-cars)).
+- **Vehicle functions (experimental):** lights, indicators, doors, locking, seat belts, heating and climate for many makes, as far
+  as the car sends them. Read only ([list](docs/NAVODILA_EN.md#74-vehicle-functions)).
 - **Sensors:** ~200 parameters (the whole SAE J1979 standard) with normal ranges and a page that explains what, how much, why,
   when and how; charts from 60 s to 1 h, compass with the path driven, CSV recording and HUD (mirrored) mode.
 - **Diagnosis:** overview by vehicle system, warnings and predictions, trouble codes with explanations, causes and fixes,

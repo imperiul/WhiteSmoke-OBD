@@ -66,23 +66,26 @@ fun BatteryCard(app: AppServices, compact: Boolean = false) {
             Charging.SMART_LOW -> Status(st.info, st.infoSoft, Icons.Filled.Info, stringResource(R.string.bat_charging_smart, Fmt.num(s.chargingV ?: v, 1)))
             Charging.LOW -> Status(st.danger, st.dangerSoft, Icons.Filled.Warning, stringResource(R.string.bat_charging_low, Fmt.num(s.chargingV ?: v, 1)))
             Charging.HIGH -> Status(st.danger, st.dangerSoft, Icons.Filled.Warning, stringResource(R.string.bat_charging_high, Fmt.num(s.chargingV ?: v, 1)))
-            Charging.NOT_RUNNING -> Status(st.info, st.infoSoft, Icons.Filled.Info, stringResource(R.string.bat_starting))
+            Charging.NOT_RUNNING, Charging.CONVERTER -> Status(st.info, st.infoSoft, Icons.Filled.Info, stringResource(R.string.bat_starting))
         }
+        s.charging == Charging.CONVERTER -> Status(st.ok, st.okSoft, Icons.Filled.CheckCircle, stringResource(R.string.bat_converter, Fmt.num(s.chargingV ?: v, 1)))
         else -> {
             val (fg, bg, icon) = when (s.rest) {
                 Rest.FULL, Rest.GOOD -> Triple(st.ok, st.okSoft, Icons.Filled.CheckCircle)
                 Rest.HALF -> Triple(st.warn, st.warnSoft, Icons.Filled.Warning)
                 else -> Triple(st.danger, st.dangerSoft, Icons.Filled.Warning)
             }
-            Status(fg, bg, icon, stringResource(R.string.bat_resting, s.socPercent ?: 0))
+            Status(fg, bg, icon, stringResource(R.string.bat_resting, s.socPercent ?: 0), Basis.BATTERY_CHARGE)
         }
     }
 
-    KeyValue(stringResource(R.string.bat_charging_v), s.chargingV?.let { "${Fmt.num(it, 2)} V" } ?: stringResource(R.string.bat_engine_off))
-    KeyValue(stringResource(R.string.bat_resting_v), s.restingV?.let { "${Fmt.num(it, 2)} V · ~${s.socPercent} %" } ?: "–")
-    KeyValue(stringResource(R.string.bat_crank_v), s.crankMinV?.let {
-        "${Fmt.num(it, 1)} V · " + stringResource(when (s.crank) { Crank.OK -> R.string.bat_crank_ok; Crank.WEAK -> R.string.bat_crank_weak; else -> R.string.bat_crank_bad })
-    } ?: "–")
+    // le, kar je bilo res izmerjeno (FS-UI-15)
+    s.chargingV?.let { KeyValue(stringResource(R.string.bat_charging_v), "${Fmt.num(it, 2)} V") }
+    s.restingV?.let { KeyValue(stringResource(R.string.bat_resting_v), "${Fmt.num(it, 2)} V") }
+    s.socPercent?.let { KeyValue(stringResource(R.string.bat_charge), "≈ $it %", Basis.BATTERY_CHARGE) }
+    s.crankMinV?.let { KeyValue(stringResource(R.string.bat_crank_v),
+        "${Fmt.num(it, 1)} V · " + stringResource(when (s.crank) { Crank.OK -> R.string.bat_crank_ok; Crank.WEAK -> R.string.bat_crank_weak; else -> R.string.bat_crank_bad }), Basis.BATTERY_STATE)
+    }
     if (!compact) {
         PidCatalog[PidKeys.ADAPTER_VOLTAGE]?.let { def ->
             val samples = remember(values[PidKeys.ADAPTER_VOLTAGE]) { app.obd.history(PidKeys.ADAPTER_VOLTAGE, 60_000.0) }
@@ -93,12 +96,14 @@ fun BatteryCard(app: AppServices, compact: Boolean = false) {
 }
 
 @Composable
-private fun Status(fg: Color, bg: Color, icon: ImageVector, text: String) {
+private fun Status(fg: Color, bg: Color, icon: ImageVector, text: String, basis: Basis = Basis.BATTERY_STATE) {
     Row(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(bg).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(icon, null, tint = fg, modifier = Modifier.size(22.dp))
-        Column { Text(text, color = fg, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium) }
+        Text(text, color = fg, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        // napetost je izmerjena, sodba o njej je ocena
+        BasisTag(basis, stringResource(R.string.bat_title))
     }
 }

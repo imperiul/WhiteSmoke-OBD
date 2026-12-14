@@ -71,6 +71,45 @@ class ToyotaHybridTest {
         assertTrue(weak.any { it.level == HybridHealth.Level.DANGER && "hot" in it.title.en })
     }
 
+    private fun words(vararg v: Double) = v.flatMap { x -> (x * 65_535 / 80).toInt().let { listOf(it shr 8, it and 0xFF) } }.toIntArray()
+
+    /** baterija NiMH: bloki po 12 in 24 celic; primerjava šele po preračunu na enako velikost */
+    @Test fun decodesNimhBlocksOfDifferentSize() {
+        val b = words(16.0, 16.1, 32.2, 32.2, 31.8, 32.2, 32.2, 16.1, 16.1, 16.1) // vsota 241
+        val d = ToyotaHybridDecoder.apply(HybridData(hvVoltage = 242.0), C.BLOCK_VOLTAGES, b)
+        assertEquals(10, d.blocks.size)
+        assertEquals(15.9, d.blockUnits.min(), 0.01); assertEquals(4, d.blockUnits.indexOf(d.blockUnits.min()))
+        assertEquals(0.2, d.blockUnits.max() - d.blockUnits.min(), 0.01)
+        assertTrue(HybridHealth.assess(d).any { it.level == HybridHealth.Level.OK && "blocks" in it.title.en })
+        // šibek blok
+        val weak = ToyotaHybridDecoder.apply(HybridData(hvVoltage = 240.0), C.BLOCK_VOLTAGES, words(16.1, 14.5, 32.2, 32.2, 32.2, 32.2, 32.2, 16.1, 16.1, 16.1))
+        assertTrue(HybridHealth.assess(weak).any { it.level == HybridHealth.Level.DANGER && "no. 2" in it.text.en })
+        // vsota se ne ujema z napetostjo baterije ali napetosti ni: zapis ni potrjen, brez ocene
+        assertTrue(ToyotaHybridDecoder.apply(HybridData(hvVoltage = 300.0), C.BLOCK_VOLTAGES, b).blocks.isEmpty())
+        assertTrue(ToyotaHybridDecoder.apply(HybridData(), C.BLOCK_VOLTAGES, b).blocks.isEmpty())
+        // preozko območje napolnjenosti ni delovno okno sistema
+        assertNull(HybridData(socMin = 35.0, socMax = 48.0).socWindow)
+        assertEquals(40.0 to 80.0, HybridData(socMin = 40.0, socMax = 80.0).socWindow)
+    }
+
+    /** vozilo brez ločenega krmilnika baterije: bloki in temperature pridejo iz krmilnika hibrida */
+    @Test fun nimhHybridWithoutBatteryEcuEndToEnd() = runBlocking {
+        val t = SimulatedElm327Transport(latencyMs = 0L..0L)
+        t.toyota.nimh = true
+        val obd = ObdManager()
+        try {
+            obd.connect(t, demo = true)
+            withTimeout(20_000) { while (obd.state.value !is ConnectionState.Connected) delay(20) }
+            obd.setHybridDemand("test", true)
+            val d = withTimeout(30_000) { while (obd.hybrid.value?.blocks.isNullOrEmpty()) delay(50); obd.hybrid.value!! }
+            assertEquals(10, d.blockUnits.size); assertEquals(4, d.blockUnits.indexOf(d.blockUnits.min()))
+            assertEquals(3, d.batteryTemps.size); assertTrue(d.cells.isEmpty())
+            // molk krmilnika baterije ne sme ustaviti branja istega identifikatorja na krmilniku hibrida
+            withTimeout(60_000) { while ((C.BATTERY_TEMPS or 0x10000) !in obd.hybrid.value!!.unsupported) delay(100) }
+            assertFalse(C.BATTERY_TEMPS in obd.hybrid.value!!.unsupported)
+        } finally { obd.disconnect() }
+    }
+
     @Test fun flowModeFromPowerAndEngine() {
         assertEquals(HybridMode.EV, HybridFlow.mode(HybridData(hvVoltage = 200.0, hvCurrent = 40.0), 0.0, 30.0))
         assertEquals(HybridMode.REGEN, HybridFlow.mode(HybridData(hvVoltage = 200.0, hvCurrent = -40.0), 0.0, 50.0))
@@ -113,7 +152,8 @@ class ToyotaHybridTest {
             assertTrue(d.hvVoltage!! in 150.0..260.0)
             assertEquals(56, d.cells.size)
             assertEquals(4, d.batteryTemps.size)
-            assertTrue(d.unsupported.isEmpty())
+            // blokov NiMH in temperatur na krmilniku hibrida to (simulirano) vozilo nima, vse drugo pa odgovarja
+            assertEquals(setOf(C.BLOCK_VOLTAGES, C.BATTERY_TEMPS), d.unsupported)
 
             val codes = obd.readEcuCodes()
             assertEquals(EcuDtc.Codes(listOf("C1241"), EcuDtc.Method.UDS), codes[ToyotaEcu.BRAKES])

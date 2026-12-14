@@ -22,6 +22,8 @@ class SimToyota(private val vehicle: VehicleSimulator, private val clock: () -> 
     private var last = clock()
     private var lastQuery = 0L
 
+    /** baterija NiMH (10 blokov, 5 jih je dvojnih) brez ločenega krmilnika – kot pri nekaterih Corollah Hybrid */
+    var nimh = false
     var soc = 58.0; private set
     var engineOn = false; private set
     private var powerKw = 0.0
@@ -90,10 +92,15 @@ class SimToyota(private val vehicle: VehicleSimulator, private val clock: () -> 
                 C.INVERTER_COOLANT_T -> listOf((inverterT - 6 + 40).roundToInt())
                 C.BOOST_V -> w((v * 2).roundToInt()) + w(((if (kmh > 2) 600.0 else v) * 2).roundToInt())
                 C.SOC_WINDOW -> listOf(0, 160, 80)
+                // en modul (6 celic) manjši blok = 12 celic, dvojni = 24; blok 5 je v demu rahlo šibkejši
+                C.BLOCK_VOLTAGES -> if (!nimh) null else listOf(1, 1, 2, 2, 2, 2, 2, 1, 1, 1).flatMapIndexed { n, size ->
+                    w(((v / 15 - if (n == 4) 0.06 + max(0.0, i) * 0.0015 else 0.0) * size * 65_535 / 80).roundToInt())
+                }
+                C.BATTERY_TEMPS -> if (!nimh) null else listOf(batteryT, batteryT + 2.4, batteryT - 0.6).flatMap { w(((it + 50) * 256).roundToInt()) }
                 C.BATTERY_FAN -> listOf(0, 0, if (batteryT > 30) 40 else 0)
                 else -> null
             }
-            "747" -> when (did) {
+            "747" -> if (nimh) null else when (did) {
                 C.CELL_VOLTAGES -> (1..56).flatMap { n ->
                     var cell = v / 56 + (rnd.nextDouble() - 0.5) * 0.008
                     if (n == 23) cell -= 0.018 + abs(i) * 0.0009 // demo: rahlo šibkejša celica

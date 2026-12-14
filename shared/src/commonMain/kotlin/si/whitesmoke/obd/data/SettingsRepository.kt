@@ -96,6 +96,8 @@ data class Vehicle(
     val spec: VehicleSpec? = null,
     /** napredni podatki baterije (FS-EV-04): null = samodejno po znamki, "OFF" ali ime [si.whitesmoke.obd.obd.ev.HvFamily] */
     val hvSource: String? = null,
+    /** znamka za stanje naprav (FS-NAP-04): null = samodejno ali ime [si.whitesmoke.obd.obd.body.BodyFamily] */
+    val bodySource: String? = null,
 )
 
 data class Settings(
@@ -239,6 +241,7 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
                         device = o.optJSONObject("device")?.let { d -> SavedDevice(d.getString("a"), d.getString("n"), d.optBoolean("b")) },
                         spec = VehicleSpec.fromJson(o.optJSONObject("spec")),
                         hvSource = o.optString("hv").ifEmpty { null },
+                        bodySource = o.optString("body").ifEmpty { null },
                     )
                 }
             }.getOrNull()
@@ -258,7 +261,7 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
             arr.put(JSONObject().put("id", v.id).put("name", v.name).put("vin", v.vin ?: "").put("make", v.make ?: "")
                 .put("year", v.year ?: 0)
                 .put("device", v.device?.let { JSONObject().put("a", it.address).put("n", it.name).put("b", it.ble) })
-                .put("spec", v.spec?.toJson()).put("hv", v.hvSource ?: ""))
+                .put("spec", v.spec?.toJson()).put("hv", v.hvSource ?: "").put("body", v.bodySource ?: ""))
         }
         prefs.edit().putString("vehicles", arr.toString()).apply()
     }

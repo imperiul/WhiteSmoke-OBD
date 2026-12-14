@@ -67,6 +67,7 @@ import si.whitesmoke.obd.ui.screens.DashboardScreen
 import si.whitesmoke.obd.ui.screens.DiagnosisScreen
 import si.whitesmoke.obd.ui.screens.HomeScreen
 import si.whitesmoke.obd.ui.screens.HybridScreen
+import si.whitesmoke.obd.ui.screens.BodyScreen
 import si.whitesmoke.obd.ui.screens.PerformanceScreen
 import si.whitesmoke.obd.ui.screens.SensorsScreen
 import si.whitesmoke.obd.ui.screens.SettingsScreen
@@ -83,6 +84,8 @@ enum class Tab(val label: Int, val icon: ImageVector, val inBar: Boolean = true)
     SETTINGS(R.string.tab_settings, Icons.Filled.Settings, inBar = false),
     // hibridni sistem ali električni pogon (FS-TOY-01, FS-EV-05): odpre se s kartice na Moji strani
     HYBRID(R.string.hyb_title, AppIcons.Car, inBar = false),
+    // stanje naprav: luči, vrata, klima (FS-NAP-03); odpre se z vrstice na Moji strani
+    BODY(R.string.body_title, AppIcons.Car, inBar = false),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -99,7 +102,7 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
         val state by app.obd.state.collectAsStateWithLifecycle()
         val insights by app.health.insights.collectAsStateWithLifecycle()
         val warnings = insights.count { it.severity >= Severity.WARN }
-        PlatformBackHandler(tab == Tab.SETTINGS || tab == Tab.HYBRID) { tab = beforeSettings }
+        PlatformBackHandler(!tab.inBar) { tab = beforeSettings }
         val vehicles by app.settings.vehicles.collectAsStateWithLifecycle()
         val activeId by app.settings.activeId.collectAsStateWithLifecycle()
         val activeVehicle = vehicles.firstOrNull { it.id == activeId }
@@ -113,7 +116,7 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
                         titleContentColor = MaterialTheme.colorScheme.onBackground,
                     ),
                     navigationIcon = {
-                        if (tab == Tab.SETTINGS || tab == Tab.HYBRID) IconButton(onClick = { tab = beforeSettings }) {
+                        if (!tab.inBar) IconButton(onClick = { tab = beforeSettings }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                         }
                     },
@@ -125,7 +128,7 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
                     },
                     actions = {
                         CoffeeButton(app)
-                        if (tab != Tab.SETTINGS) IconButton(onClick = { beforeSettings = tab; tab = Tab.SETTINGS }) {
+                        if (tab != Tab.SETTINGS) IconButton(onClick = { beforeSettings = if (tab.inBar) tab else Tab.DASHBOARD; tab = Tab.SETTINGS }) {
                             Icon(Icons.Filled.Settings, stringResource(R.string.tab_settings))
                         } else Spacer(Modifier.width(12.dp))
                     },
@@ -162,9 +165,10 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
                 when (tab) {
                     Tab.DASHBOARD -> {
                         val goHybrid = { beforeSettings = Tab.DASHBOARD; tab = Tab.HYBRID }
+                        val goBody = { beforeSettings = Tab.DASHBOARD; tab = Tab.BODY }
                         // videz prve strani izbere uporabnik v Nastavitvah (FS-DSH-13)
-                        if (settings.homeStyle == HomeStyle.CARDS) DashboardScreen(app, { tab = Tab.CONNECTION }, { tab = Tab.DIAGNOSIS }, goHybrid)
-                        else HomeScreen(app, settings.homeStyle == HomeStyle.COCKPIT, { tab = Tab.CONNECTION }, { tab = Tab.DIAGNOSIS }, goHybrid)
+                        if (settings.homeStyle == HomeStyle.CARDS) DashboardScreen(app, { tab = Tab.CONNECTION }, { tab = Tab.DIAGNOSIS }, goHybrid, goBody)
+                        else HomeScreen(app, settings.homeStyle == HomeStyle.COCKPIT, { tab = Tab.CONNECTION }, { tab = Tab.DIAGNOSIS }, goHybrid, goBody)
                     }
                     Tab.SENSORS -> SensorsScreen(app)
                     Tab.PERFORMANCE -> PerformanceScreen(app)
@@ -172,6 +176,7 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
                     Tab.CONNECTION -> ConnectionScreen(app)
                     Tab.SETTINGS -> SettingsScreen(app)
                     Tab.HYBRID -> HybridScreen(app)
+                    Tab.BODY -> BodyScreen(app)
                 }
             }
         }

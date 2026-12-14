@@ -452,13 +452,7 @@ object HealthAnalyzer {
     /** gorivo vozila: vpisano ali, če ga ni, kot ga sporoča krmilnik (PID 0x51) */
     fun effectiveFuel(i: HealthInput): FuelType {
         i.spec?.fuel?.takeIf { it != FuelType.UNKNOWN }?.let { return it }
-        return when (i.value(HealthKeys.FUEL_TYPE)?.roundToInt()) {
-            1, 2, 3, 9, 10, 11, 12 -> FuelType.PETROL
-            4, 13, 19 -> FuelType.DIESEL
-            5, 6, 7 -> FuelType.GAS
-            in 17..23 -> FuelType.HYBRID
-            else -> FuelType.UNKNOWN
-        }
+        return FuelType.ofPid51(i.value(HealthKeys.FUEL_TYPE)?.roundToInt())
     }
 
     private fun n(x: Double, d: Int = 0) = formatNumber(x, d, grouping = '.', point = ',')

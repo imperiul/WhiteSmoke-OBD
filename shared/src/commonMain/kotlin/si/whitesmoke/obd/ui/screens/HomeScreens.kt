@@ -1,5 +1,7 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.Basis
+import si.whitesmoke.obd.ui.components.BasisTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -91,7 +93,7 @@ private const val SPARK_MS = 300_000.0
  * pogonu vozila; dotik ploščice odpre razlago senzorja, gumb spodaj zamenja ploščice.
  */
 @Composable
-fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiagnosis: () -> Unit, goHybrid: () -> Unit) {
+fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiagnosis: () -> Unit, goHybrid: () -> Unit, goBody: () -> Unit) {
     val state by app.obd.state.collectAsStateWithLifecycle()
     val values by app.obd.values.collectAsStateWithLifecycle()
     val supported by app.obd.supported.collectAsStateWithLifecycle()
@@ -99,6 +101,8 @@ fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiag
     val chosen by app.settings.homeTiles.collectAsStateWithLifecycle()
     val insights by app.health.insights.collectAsStateWithLifecycle()
     val hv = rememberHvChoice(app)
+    val bodyFamily = rememberBodyFamily(app)
+    val body by app.obd.body.collectAsStateWithLifecycle()
     val battery by app.obd.hybrid.collectAsStateWithLifecycle()
     val vehicle = LocalVehicle.current
     val set = vehicle?.spec?.fuel ?: FuelType.UNKNOWN
@@ -106,7 +110,8 @@ fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiag
     val electric = fuel == FuelType.ELECTRIC
     val connected = state is ConnectionState.Connected
     val auto = remember(fuel, supported, unavailable, cockpit) { HomeTiles.auto(fuel, supported, unavailable, cockpit) }
-    val keys = chosen ?: auto
+    // izbrane ploščice, ki jih povezano vozilo ne pošilja, se ne pokažejo (FS-UI-15)
+    val keys = chosen?.let { c -> if (connected) c.filter { PidCatalog.available(it, supported, unavailable) } else c } ?: auto
     val tiles = keys.mapNotNull { PidCatalog[it] }
     val main = if (electric) PidKeys.SPEED else PidKeys.RPM
 
@@ -159,6 +164,7 @@ fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiag
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
+                if (body.usable(bodyFamily)) BodyEntryCard(goBody)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { hud = true }) { Text(stringResource(R.string.hud_open)) }
                     Spacer(Modifier.weight(1f))
@@ -190,19 +196,19 @@ private fun StatusCard(insights: List<Insight>, warm: WarmUp.State?, rpm: Double
     val limit = maxRpm?.let { stringResource(R.string.warm_limit, Fmt.num(it.toDouble(), 0)) }
     val warmText = listOfNotNull(source, limit).joinToString(" ")
     when {
-        worst?.severity == Severity.DANGER -> Status(st.danger, st.dangerSoft, Icons.Filled.Warning, worst.title.get(), worst.text.get(), goDiagnosis)
-        over -> Status(st.danger, st.dangerSoft, Icons.Filled.Warning, stringResource(R.string.warm_overrev), warmText)
-        worst != null -> Status(st.warn, st.warnSoft, Icons.Filled.Warning, worst.title.get(), worst.text.get(), goDiagnosis)
-        warm?.phase == WarmUp.Phase.COLD -> Status(st.info, st.infoSoft, AppIcons.Snowflake, stringResource(R.string.warm_cold), warmText)
-        warm?.phase == WarmUp.Phase.WARMING -> Status(st.warn, st.warnSoft, AppIcons.Snowflake, stringResource(R.string.warm_warming), warmText)
+        worst?.severity == Severity.DANGER -> Status(st.danger, st.dangerSoft, Icons.Filled.Warning, worst.title.get(), worst.text.get(), Basis.of(worst), goDiagnosis)
+        over -> Status(st.danger, st.dangerSoft, Icons.Filled.Warning, stringResource(R.string.warm_overrev), warmText, Basis.WARM_UP)
+        worst != null -> Status(st.warn, st.warnSoft, Icons.Filled.Warning, worst.title.get(), worst.text.get(), Basis.of(worst), goDiagnosis)
+        warm?.phase == WarmUp.Phase.COLD -> Status(st.info, st.infoSoft, AppIcons.Snowflake, stringResource(R.string.warm_cold), warmText, Basis.WARM_UP)
+        warm?.phase == WarmUp.Phase.WARMING -> Status(st.warn, st.warnSoft, AppIcons.Snowflake, stringResource(R.string.warm_warming), warmText, Basis.WARM_UP)
         insights.isEmpty() -> Status(st.info, st.infoSoft, Icons.Filled.Info, stringResource(R.string.home_wait_title), stringResource(R.string.home_wait_text))
         else -> Status(st.ok, st.okSoft, Icons.Filled.CheckCircle, stringResource(R.string.home_ok_title),
-            stringResource(if (warm != null) R.string.home_ok_warm else R.string.home_ok_text), goDiagnosis)
+            stringResource(if (warm != null) R.string.home_ok_warm else R.string.home_ok_text), null, goDiagnosis)
     }
 }
 
 @Composable
-internal fun Status(fg: Color, bg: Color, icon: ImageVector, title: String, text: String, onClick: (() -> Unit)? = null) {
+internal fun Status(fg: Color, bg: Color, icon: ImageVector, title: String, text: String, basis: Basis? = null, onClick: (() -> Unit)? = null) {
     val shape = MaterialTheme.shapes.large
     Row(
         Modifier.fillMaxWidth().clip(shape).background(bg).border(1.dp, fg.copy(alpha = 0.7f), shape)
@@ -214,6 +220,7 @@ internal fun Status(fg: Color, bg: Color, icon: ImageVector, title: String, text
         Column(Modifier.weight(1f)) {
             Text(title, color = fg, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+            if (basis != null) BasisTag(basis, title)
         }
         if (onClick != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.tab_diagnosis), tint = fg)
     }
@@ -310,7 +317,13 @@ private fun MainGauge(key: Int, live: LiveValue?, warm: WarmUp.State?, redline: 
         if (note != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(note.third, null, tint = note.second, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text(note.first, color = note.second, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
+            Text(note.first, color = note.second, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+            if (limit != null) BasisTag(Basis.WARM_UP, stringResource(R.string.warm_warming))
+        }
+        // začetek rdečega polja pozna le uporabnik; splošna vrednost mora biti označena kot ocena
+        if (isRpm && redline == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.redline_general), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f, fill = false))
+            BasisTag(Basis.REDLINE, stringResource(R.string.redline_general))
         }
     }
 }

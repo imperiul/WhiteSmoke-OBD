@@ -118,7 +118,7 @@ fun DtcScreen(app: AppServices) {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         // Toyota / Lexus: napake drugih krmilnikov (FS-TOY-05)
-        if (rememberToyotaEnabled(app)) EcuCodesSection(app)
+        if (rememberToyotaEnabled(app) && (!connected || app.obd.canAddressEcus)) EcuCodesSection(app)
     }
 }
 

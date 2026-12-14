@@ -92,7 +92,7 @@ class HomeAndSystemsTest {
             .associateBy { it.system }
         assertEquals(Level.WARN, some.getValue(CarSystem.EXHAUST).level)
         assertEquals(Level.OK, some.getValue(CarSystem.ENGINE).level)
-        assertEquals(Level.UNREAD, some.getValue(CarSystem.BRAKES).level)
+        assertFalse("krmilnika ni, zato se sistem ne ponudi", CarSystem.BRAKES in some)
         assertEquals(Level.OK, some.getValue(CarSystem.AIRBAGS).level)
     }
 

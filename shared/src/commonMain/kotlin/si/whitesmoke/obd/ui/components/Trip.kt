@@ -36,20 +36,28 @@ fun TripCard(app: AppServices, compact: Boolean = false) {
         if (!compact) TextButton(onClick = { app.trip.reset() }) { Text(stringResource(R.string.trip_reset)) }
     }
     // velika številka: trenutna poraba (L/100 km med vožnjo, L/h pri mirovanju)
-    val big = s.instantL100?.let { Fmt.num(it, 1) + " L/100 km" } ?: s.instantLph?.let { Fmt.num(it, 1) + " L/h" } ?: "–"
-    Text(big, fontSize = if (compact) 26.sp else 36.sp, style = Numerals)
-    Text(stringResource(R.string.trip_instant), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // podatki o porabi se pokažejo le, če jih vozilo pošilja (FS-UI-15)
+    val fuel = s.fuelL != null || s.instantLph != null
+    val est = if (s.fuelEstimated) Basis.FUEL_FROM_AIR else null
+    if (fuel) {
+        val big = s.instantL100?.let { Fmt.num(it, 1) + " L/100 km" } ?: s.instantLph?.let { Fmt.num(it, 1) + " L/h" } ?: "–"
+        Text(big, fontSize = if (compact) 26.sp else 36.sp, style = Numerals)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.trip_instant), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            BasisTag(if (s.fuelEstimated) Basis.FUEL_FROM_AIR else Basis.TRIP, stringResource(R.string.trip_instant))
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(Dp(0f))) {
-        KeyValue(stringResource(R.string.trip_avg), s.avgL100?.let { Fmt.num(it, 1) + " L/100 km" } ?: "–")
-        KeyValue(stringResource(R.string.trip_distance), Fmt.num(s.distanceKm, 1) + " km")
+        if (fuel) KeyValue(stringResource(R.string.trip_avg), s.avgL100?.let { Fmt.num(it, 1) + " L/100 km" } ?: "–", est)
+        KeyValue(stringResource(R.string.trip_distance), Fmt.num(s.distanceKm, 1) + " km", if (s.fuelEstimated || !fuel) Basis.TRIP else null)
         if (!compact) {
             KeyValue(stringResource(R.string.trip_time), formatDuration(s.drivingS))
             KeyValue(stringResource(R.string.trip_avg_speed), s.avgKmh?.let { Fmt.num(it, 0) + " km/h" } ?: "–")
-            KeyValue(stringResource(R.string.trip_fuel), s.fuelL?.let { Fmt.num(it, 2) + " L" } ?: "–")
+            if (fuel) KeyValue(stringResource(R.string.trip_fuel), s.fuelL?.let { Fmt.num(it, 2) + " L" } ?: "–", est)
         }
     }
-    if (!compact) Text(
-        stringResource(if (s.fuelL == null && s.instantLph == null) R.string.trip_no_fuel else if (s.fuelEstimated) R.string.trip_estimated else R.string.trip_note),
+    if (!compact && fuel) Text(
+        stringResource(if (s.fuelEstimated) R.string.trip_estimated else R.string.trip_note),
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

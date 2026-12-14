@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
         val app = host.services
         Lang.current = app.settings.settings.value.language
         // demo način ni del vmesnika (odločitev lastnika 7. 12. 2026); za preizkuse na emulatorju le v razvojni gradnji
-        if (BuildConfig.DEBUG && intent?.getBooleanExtra("demo", false) == true) app.obd.connectDemo()
+        if (BuildConfig.DEBUG && intent?.getBooleanExtra("demo", false) == true) app.obd.connectDemo(nimh = intent.getBooleanExtra("nimh", false))
         setContent { AppRoot(app) }
     }
 }

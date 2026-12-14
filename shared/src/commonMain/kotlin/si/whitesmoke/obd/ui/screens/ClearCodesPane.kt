@@ -93,7 +93,7 @@ fun ClearCodesPane(app: AppServices) {
         ) { Text(stringResource(R.string.clr_button)) }
 
         // Toyota / Lexus: drugi krmilniki (odločitev lastnika 8. 12. 2026)
-        if (rememberToyotaEnabled(app)) EcuClearSection(app, moving)
+        if (rememberToyotaEnabled(app) && app.obd.canAddressEcus) EcuClearSection(app, moving)
 
         result?.let { (r, before) ->
             when (r) {

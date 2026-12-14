@@ -1,5 +1,7 @@
 package si.whitesmoke.obd.measure
 
+import si.whitesmoke.obd.data.FuelType
+
 /**
  * Potovalni računalnik (FS-POT-01; po zgledu Torque / inCarDoc): prevožena pot (∫v dt), čas vožnje, povprečna
  * hitrost, porabljeno gorivo in poraba (L/100 km). Gorivo iz PID 5E (L/h), sicer pri bencinu ocena iz pretoka zraka
@@ -20,6 +22,19 @@ class TripComputer(private val petrolEstimate: Boolean) {
     ) {
         val avgKmh: Double? get() = if (drivingS > 10) distanceKm / (drivingS / 3600) else null
         val avgL100: Double? get() = if (fuelL != null && distanceKm > 0.5) fuelL / distanceKm * 100 else null
+    }
+
+    companion object {
+        /**
+         * Ali se poraba sme oceniti iz pretoka zraka: le pri bencinu. [set] = gorivo iz profila, [pid51] = gorivo po
+         * krmilniku, [diesel] = vrsta motorja po krmilniku (PID 01). Če ni znano nič, ocene ni – raje nič kot izmišljeno.
+         */
+        fun canEstimate(set: FuelType?, pid51: Int?, diesel: Boolean?): Boolean = when {
+            diesel == true -> false
+            pid51 != null && pid51 != 0 -> pid51 == 1 || pid51 == 9 || pid51 == 17
+            set != null && set != FuelType.UNKNOWN -> set == FuelType.PETROL || set == FuelType.HYBRID
+            else -> diesel == false
+        }
     }
 
     var state = State(); private set

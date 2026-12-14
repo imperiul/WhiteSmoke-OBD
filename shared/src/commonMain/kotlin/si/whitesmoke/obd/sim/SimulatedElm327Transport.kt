@@ -42,6 +42,8 @@ class SimulatedElm327Transport(
     val toyota = SimToyota(vehicle)
     /** izmišljeno električno vozilo (zapis Hyundai / Kia) */
     val ev = SimEv(vehicle)
+    /** izmišljeno stanje naprav (luči, vrata, klima) */
+    val body = SimBody()
     /** izbrani krmilnik (ATSH); null = privzeto 7DF */
     private var header: String? = null
 
@@ -154,7 +156,7 @@ class SimulatedElm327Transport(
 
     /** Odgovori izbranega krmilnika (Toyota): Mode 22, napake, brisanje. */
     private fun answerEcu(h: String, cmd: String): List<String> {
-        if (h !in TOYOTA_HEADERS) return (ev.answer(h, cmd) ?: return listOf("NO DATA")).let(::multi)
+        if (h !in TOYOTA_HEADERS) return (body.answer(h, cmd) ?: ev.answer(h, cmd) ?: return listOf("NO DATA")).let(::multi)
         val bytes: List<Int>? = when {
             cmd.length == 6 && cmd.startsWith("22") -> {
                 val did = cmd.substring(2).toIntOrNull(16) ?: return listOf("?")

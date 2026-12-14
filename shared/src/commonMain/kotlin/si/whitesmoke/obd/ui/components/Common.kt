@@ -79,7 +79,7 @@ fun Notice(text: String, kind: NoticeKind = NoticeKind.INFO, title: String? = nu
 }
 
 @Composable
-fun SectionCard(modifier: Modifier = Modifier, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+fun SectionCard(modifier: Modifier = Modifier, title: String? = null, basis: Basis? = null, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -88,7 +88,10 @@ fun SectionCard(modifier: Modifier = Modifier, title: String? = null, content: @
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (title != null) Text(title, style = MaterialTheme.typography.titleMedium)
+            if (title != null && basis != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                BasisTag(basis, title)
+            } else if (title != null) Text(title, style = MaterialTheme.typography.titleMedium)
             content()
         }
     }
@@ -208,11 +211,14 @@ fun EmptyState(icon: ImageVector, title: String, text: String, actions: @Composa
 }
 
 @Composable
-fun KeyValue(label: String, value: String) {
+fun KeyValue(label: String, value: String, basis: Basis? = null) {
     // FlowRow: dolga vrednost gre v novo vrstico, namesto da bi se stisnila v ozek stolpec
-    FlowRow(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+    FlowRow(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 12.dp))
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f, fill = false))
+            if (basis != null) BasisTag(basis, label, Modifier.padding(start = 2.dp))
+        }
     }
 }
 

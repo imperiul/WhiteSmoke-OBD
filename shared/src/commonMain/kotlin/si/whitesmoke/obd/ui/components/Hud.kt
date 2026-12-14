@@ -40,7 +40,11 @@ import si.whitesmoke.obd.ui.theme.Numerals
  */
 @Composable
 fun HudDialog(app: AppServices, onDismiss: () -> Unit) {
-    var key by rememberSaveable { mutableStateOf(PidKeys.SPEED) }
+    val supported by app.obd.supported.collectAsStateWithLifecycle()
+    val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
+    val choices = listOf(PidKeys.SPEED, PidKeys.RPM, 0x05, PidKeys.ADAPTER_VOLTAGE).filter { PidCatalog.available(it, supported, unavailable) }
+    var picked by rememberSaveable { mutableStateOf(PidKeys.SPEED) }
+    val key = if (picked in choices) picked else choices.firstOrNull() ?: PidKeys.ADAPTER_VOLTAGE
     var mirror by rememberSaveable { mutableStateOf(true) }
     DisposableEffect(key) {
         app.obd.setDemand("hud", setOf(key))
@@ -60,9 +64,9 @@ fun HudDialog(app: AppServices, onDismiss: () -> Unit) {
             }
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(PidKeys.SPEED, PidKeys.RPM, 0x05, PidKeys.ADAPTER_VOLTAGE).forEach { k ->
+                    choices.forEach { k ->
                         PidCatalog[k]?.let { d ->
-                            FilterChip(selected = key == k, onClick = { key = k }, label = { Text(d.unit.ifEmpty { d.name.get() }) },
+                            FilterChip(selected = key == k, onClick = { picked = k }, label = { Text(d.unit.ifEmpty { d.name.get() }) },
                                 colors = FilterChipDefaults.filterChipColors(labelColor = Color.Gray, selectedLabelColor = Color.Black, selectedContainerColor = green))
                         }
                     }

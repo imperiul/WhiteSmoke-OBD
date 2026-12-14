@@ -9,7 +9,9 @@ import kotlin.math.min
  */
 class BatteryMonitor {
 
-    enum class Charging { NOT_RUNNING, OK, LOW, SMART_LOW, HIGH }
+    enum class Charging { NOT_RUNNING, OK, LOW, SMART_LOW, HIGH,
+        /** motor miruje, akumulator pa se polni: hibrid ali električno vozilo iz glavne baterije, sicer polnilnik */
+        CONVERTER }
     enum class Rest { FULL, GOOD, HALF, LOW, FLAT }
     enum class Crank { OK, WEAK, BAD }
 
@@ -46,7 +48,9 @@ class BatteryMonitor {
         if (volts != null && ((rpm != null && rpm < 1) || (rpm == null && volts < 13.0))) {
             lastOffT = tMs
             runV.clear()
-            s = s.copy(restingV = volts, rest = restOf(volts), socPercent = socOf(volts), charging = Charging.NOT_RUNNING)
+            // nad 13,2 V akumulator ne miruje, zato se napolnjenost iz napetosti ne da oceniti
+            s = if (volts >= CONVERTER_V) s.copy(chargingV = volts, charging = Charging.CONVERTER, restingV = null, rest = null, socPercent = null)
+            else s.copy(restingV = volts, rest = restOf(volts), socPercent = socOf(volts), charging = Charging.NOT_RUNNING)
         }
         // zagon: od zadnjega trenutka ugasnjenega motorja do ~3 s po zagonu iščemo najnižjo napetost
         if ((cranking || running) && lastOffT != null && tMs - lastOffT!! < 15_000 && crankWindowEnd < tMs && crankMin == null) {
@@ -70,6 +74,8 @@ class BatteryMonitor {
     }
 
     companion object {
+        const val CONVERTER_V = 13.2
+
         /** 13,5–14,8 V je običajno; 12,6–13,5 V lahko pomeni pametni alternator (polni po potrebi) ali šibko polnjenje */
         fun chargingOf(v: Double) = when {
             v > 15.0 -> Charging.HIGH
@@ -86,7 +92,7 @@ class BatteryMonitor {
             else -> Rest.FLAT
         }
 
-        /** približna napolnjenost svinčevega akumulatorja v mirovanju (12,0 V ≈ 0 %, 12,7 V ≈ 100 %) */
+        /** približna napolnjenost svinčevega akumulatorja v mirovanju (11,9 V ≈ 0 %, 12,7 V ≈ 100 %) */
         fun socOf(v: Double): Int = (((v - 11.9) / (12.7 - 11.9)) * 100).toInt().coerceIn(0, 100)
 
         fun crankOf(v: Double) = when {

@@ -1,5 +1,7 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.Basis
+import si.whitesmoke.obd.ui.components.BasisTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -220,7 +222,7 @@ private fun AccelSection(app: AppServices, onCompare: (String) -> Unit) {
 
     if (!busy) Notice(stringResource(R.string.accel_precision), NoticeKind.INFO, stringResource(R.string.accel_precision_title))
 
-    SectionCard(title = stringResource(R.string.history)) {
+    SectionCard(title = stringResource(R.string.history), basis = Basis.ACCELERATION) {
         val mine = results.filter { it.spec.id == spec.id }
         if (mine.isEmpty()) Text(stringResource(R.string.no_results_yet))
         val best = mine.minByOrNull { it.timeS }
@@ -287,7 +289,10 @@ private fun SplitTable(splits: List<PerfMath.Split>, fromKmh: Double) {
 @Composable
 private fun ResultView(app: AppServices, r: AccelResult, highlight: Boolean) {
     Text(stringResource(R.string.result_title, runLabel(r.spec.id)), fontWeight = FontWeight.Bold, color = LocalStatus.current.ok)
-    Text("${Fmt.num(r.timeS, 2)} s", fontSize = 54.sp, style = Numerals)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("${Fmt.num(r.timeS, 2)} s", fontSize = 54.sp, style = Numerals)
+        BasisTag(Basis.ACCELERATION, stringResource(R.string.result_title, runLabel(r.spec.id)), Modifier.padding(start = 8.dp))
+    }
     r.spec.distanceM?.let { d -> KeyValue(stringResource(R.string.speed_at_402, Fmt.num(d, 0)), "${Fmt.num(r.endKmh, 1)} km/h") }
     r.split100S?.let { KeyValue(stringResource(R.string.split_100), "${Fmt.num(it, 2)} s") }
     KeyValue(stringResource(R.string.max_speed), "${Fmt.num(r.maxKmh, 0)} km/h")
@@ -354,6 +359,7 @@ private fun BrakingSection(app: AppServices, onCompare: (String) -> Unit) {
         KeyValue(stringResource(R.string.reaction_distance), "${Fmt.num(reaction, 1)} m")
         KeyValue(stringResource(R.string.braking_distance), "${Fmt.num(braking, 1)} m")
         Text(stringResource(R.string.total_distance, Fmt.num(reaction + braking, 1)), fontSize = 28.sp, style = Numerals)
+        BasisTag(Basis.STOPPING, stringResource(R.string.brake_calc_title))
         StackedBar(listOf(reaction to status.warn, braking to status.danger))
         Text(stringResource(R.string.brake_legend), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -379,8 +385,8 @@ private fun BrakingSection(app: AppServices, onCompare: (String) -> Unit) {
                     if (e.demo) " · " + stringResource(R.string.demo_tag) else "", fontWeight = FontWeight.Bold)
                 KeyValue(stringResource(R.string.avg_decel), "${Fmt.num(e.avgDecel, 1)} m/s² (${Fmt.num(e.avgDecel / G, 2)} g)")
                 KeyValue(stringResource(R.string.peak_decel), "${Fmt.num(e.peakDecel, 1)} m/s²")
-                KeyValue(stringResource(R.string.measured_distance), "${Fmt.num(e.distanceM, 1)} m · ${Fmt.num(e.durationS, 1)} s")
-                KeyValue(stringResource(R.string.projected_stop), "${Fmt.num(e.projectedStopM, 1)} m")
+                KeyValue(stringResource(R.string.measured_distance), "${Fmt.num(e.distanceM, 1)} m · ${Fmt.num(e.durationS, 1)} s", Basis.BRAKING)
+                KeyValue(stringResource(R.string.projected_stop), "≈ ${Fmt.num(e.projectedStopM, 1)} m", Basis.PROJECTED_STOP)
                 Text(formatDate(e.timestampMs), style = MaterialTheme.typography.bodySmall)
                 if (i == 0 && e.trace.size > 1) TraceChart(e.trace.map { it.tS to it.kmh })
             }
@@ -461,6 +467,7 @@ private fun BrakeTestCard(app: AppServices, current: Double?, onCompare: (String
                 val best = events.filter { it.spec == e.spec && !it.demo }.minByOrNull { it.distanceM }
                 StatusPanel(status.ok, status.okSoft, Icons.Filled.Check, stringResource(R.string.brake_test_done, brakeLabel(spec)),
                     "${Fmt.num(e.distanceM, 1)} m") {
+                    BasisTag(Basis.BRAKING, stringResource(R.string.brake_test_done, brakeLabel(spec)))
                     KeyValue(stringResource(R.string.time), "${Fmt.num(e.durationS, 2)} s")
                     KeyValue(stringResource(R.string.avg_decel), "${Fmt.num(e.avgDecel, 1)} m/s² (${Fmt.num(e.avgDecel / G, 2)} g)")
                     KeyValue(stringResource(R.string.peak_decel), "${Fmt.num(e.peakDecel, 1)} m/s²")

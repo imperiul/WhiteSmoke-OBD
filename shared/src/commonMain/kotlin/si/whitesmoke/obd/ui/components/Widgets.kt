@@ -158,11 +158,12 @@ fun TypicalRow(def: PidDef, value: Double? = null) {
             style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.align(Alignment.CenterVertically),
         )
+        BasisTag(Basis.RANGE, stringResource(R.string.q_much) + ": " + def.name.get())
         if (value != null) {
             val st = TypicalRanges.status(value, r)
             // hladen motor takoj po zagonu ni napaka: modra oznaka »se ogreva« namesto opozorila »pod mejo«
             val warming = st == RangeStatus.BELOW && (def.key == 0x5C || def.key == PidKeys.COOLANT)
-            RangeChip(st, if (warming) stringResource(R.string.state_warming) else null)
+            Box(Modifier.align(Alignment.CenterVertically)) { RangeChip(st, if (warming) stringResource(R.string.state_warming) else null) }
         }
     }
 }

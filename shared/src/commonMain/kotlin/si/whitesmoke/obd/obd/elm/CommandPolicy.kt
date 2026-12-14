@@ -1,6 +1,7 @@
 package si.whitesmoke.obd.obd.elm
 
 import si.whitesmoke.obd.i18n.tr
+import si.whitesmoke.obd.obd.body.BodyCatalog
 import si.whitesmoke.obd.obd.ev.HvCatalog
 import si.whitesmoke.obd.obd.toyota.ToyotaEcu
 import si.whitesmoke.obd.obd.toyota.ToyotaHybridCatalog
@@ -29,7 +30,9 @@ import si.whitesmoke.obd.obd.toyota.ToyotaHybridCatalog
  *  - električna in hibridna vozila drugih znamk (zahteva lastnika 12. 12. 2026, FS-EV): naslovi in ukazi Mode 21 / 22
  *    samo iz [HvCatalog] in samo za TRENUTNO izbrani krmilnik; zanje še nastavitve vmesnika ATSP6–9 (11- ali 29-bitni
  *    naslovi), ATCP (prednost naslova) in ATFCSH / ATFCSD300000 / ATFCSM (potrditev večokvirnega odgovora). Na teh
- *    krmilnikih ni dovoljeno nič drugega – niti branje niti brisanje napak.
+ *    krmilnikih ni dovoljeno nič drugega – niti branje niti brisanje napak,
+ *  - stanje naprav (luči, vrata, klima …; zahteva lastnika 14. 12. 2026, FS-NAP): naslovi in ukazi Mode 21 / 22 samo iz
+ *    [BodyCatalog] in samo za TRENUTNO izbrani krmilnik. Vklapljanje naprav (Mode 2F, 30, 31 …) ostane prepovedano.
  *
  * Brisanje napak (edina izjema od branja) je dovoljeno le z izrecnim dovoljenjem [ClearPermit], ki ga ustvari samo
  * [si.whitesmoke.obd.obd.ObdManager] po dvojni potrditvi uporabnika:
@@ -64,8 +67,8 @@ object CommandPolicy {
     /** privzeti (funkcionalni) naslov OBD za 29-bitni CAN */
     const val DEFAULT_HEADER_29 = "DB33F1"
 
-    private val headers = ToyotaEcu.entries.map { it.tx }.toSet() + HvCatalog.allowed.keys + DEFAULT_HEADER + DEFAULT_HEADER_29
-    private val receive = ToyotaEcu.entries.map { it.rx }.toSet() + HvCatalog.receive
+    private val headers = ToyotaEcu.entries.map { it.tx }.toSet() + HvCatalog.allowed.keys + BodyCatalog.allowed.keys + DEFAULT_HEADER + DEFAULT_HEADER_29
+    private val receive = ToyotaEcu.entries.map { it.rx }.toSet() + HvCatalog.receive + BodyCatalog.receive
 
     /** branje napak na drugih krmilnikih (le, ko je izbran krmilnik iz [ToyotaEcu]) */
     private val ecuReadCodes = setOf("19020D", "13")
@@ -91,9 +94,10 @@ object CommandPolicy {
         if (c.startsWith("ATSH")) return c.removePrefix("ATSH") in headers
         if (c.startsWith("ATCRA")) return c.removePrefix("ATCRA") in receive
 
-        if (c.startsWith("ATFCSH")) return c.removePrefix("ATFCSH") in HvCatalog.flowHeaders
-        if (c.startsWith("ATCP")) return c.removePrefix("ATCP") in HvCatalog.priorities
+        if (c.startsWith("ATFCSH")) return c.removePrefix("ATFCSH") .let { it in HvCatalog.flowHeaders || it in BodyCatalog.flowHeaders }
+        if (c.startsWith("ATCP")) return c.removePrefix("ATCP") .let { it in HvCatalog.priorities || it in BodyCatalog.priorities }
 
+        if (header != null && BodyCatalog.allowed[header]?.contains(c) == true) return true // stanje naprav: le naštete poizvedbe
         HvCatalog.allowed[header]?.let { return c in it } // električna in hibridna vozila: le naštete poizvedbe
         val default = header == null || header == DEFAULT_HEADER || header == DEFAULT_HEADER_29
         val ecu = if (default) null else ToyotaEcu.byTx(header)

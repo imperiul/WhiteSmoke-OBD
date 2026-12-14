@@ -1,5 +1,8 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.Basis
+import si.whitesmoke.obd.ui.components.BasisTag
+import si.whitesmoke.obd.ui.components.dataNames
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlinx.coroutines.launch
+import si.whitesmoke.obd.obd.pid.PidKeys
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.health.Insight
 import si.whitesmoke.obd.health.InsightKind
@@ -77,19 +81,29 @@ import si.whitesmoke.obd.ui.theme.LocalStatus
 @Composable
 fun DiagnosisScreen(app: AppServices) {
     var sub by rememberSaveable { mutableIntStateOf(0) }
+    val state by app.obd.state.collectAsStateWithLifecycle()
+    val supported by app.obd.supported.collectAsStateWithLifecycle()
+    val engine by app.obd.engine.collectAsStateWithLifecycle()
+    // samopreverjanj ne ponujamo, če jih povezano vozilo ne pozna (FS-UI-15)
+    val connected = state is ConnectionState.Connected
+    val selfTests = !connected || engine.selfTests != false
+    val readiness = !connected || supported.isEmpty() || PidKeys.MONITOR_STATUS in supported
+    if (sub == 2 && !selfTests && !readiness) sub = 0
+    // prikazani zavihki po vrsti (številka = vsebina)
+    val tabs = listOfNotNull(0, 1, 2.takeIf { selfTests || readiness }, 3)
     val insights by app.health.insights.collectAsStateWithLifecycle()
     val warn = insights.count { it.severity >= Severity.WARN }
     Column(Modifier.fillMaxSize()) {
-        PrimaryScrollableTabRow(selectedTabIndex = sub, edgePadding = 8.dp, containerColor = MaterialTheme.colorScheme.background) {
+        PrimaryScrollableTabRow(selectedTabIndex = tabs.indexOf(sub).coerceAtLeast(0), edgePadding = 8.dp, containerColor = MaterialTheme.colorScheme.background) {
             Tab(sub == 0, { sub = 0 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.diag_insights) + if (warn > 0) " ($warn)" else "", maxLines = 1) })
             Tab(sub == 1, { sub = 1 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.diag_codes), maxLines = 1) })
-            Tab(sub == 2, { sub = 2 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.diag_monitor), maxLines = 1) })
+            if (2 in tabs) Tab(sub == 2, { sub = 2 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.diag_monitor), maxLines = 1) })
             Tab(sub == 3, { sub = 3 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.clr_tab), maxLines = 1) })
         }
         when (sub) {
             0 -> InsightsPane(app, insights) { sub = 1 }
             1 -> DtcScreen(app)
-            2 -> MonitorPane(app)
+            2 -> MonitorPane(app, selfTests, readiness)
             else -> ClearCodesPane(app)
         }
     }
@@ -189,7 +203,8 @@ private fun InsightCard(i: Insight) {
                 Icon(if (i.kind == InsightKind.NOW) AppIcons.Pulse else AppIcons.Trend, null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text(stringResource(kindLabel(i.kind)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(kindLabel(i.kind)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                BasisTag(Basis.of(i), i.title.get(), data = i.dataNames())
             }
             Text(i.title.get(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(i.text.get(), style = MaterialTheme.typography.bodyMedium)
@@ -216,7 +231,7 @@ private fun kindLabel(k: InsightKind) = when (k) {
 
 /** Samopreverjanja krmilnika (Mode 06): rezultati testov z mejami; poudarjeni izpadi vžiga po valjih. */
 @Composable
-private fun MonitorPane(app: AppServices) {
+private fun MonitorPane(app: AppServices, selfTests: Boolean, readiness: Boolean) {
     val state by app.obd.state.collectAsStateWithLifecycle()
     val result by app.obd.monitor.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -226,8 +241,8 @@ private fun MonitorPane(app: AppServices) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ReadinessCard(app, connected)
-        SectionCard(title = stringResource(R.string.m06_title)) {
+        if (readiness) ReadinessCard(app, connected)
+        if (selfTests) SectionCard(title = stringResource(R.string.m06_title)) {
             Text(stringResource(R.string.m06_text), style = MaterialTheme.typography.bodySmall)
             if (!connected) Text(stringResource(R.string.dtc_connect_first))
             Button(enabled = connected && !busy, onClick = {

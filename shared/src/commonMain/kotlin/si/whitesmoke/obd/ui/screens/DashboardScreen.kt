@@ -1,5 +1,7 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.Basis
+import si.whitesmoke.obd.ui.components.BasisTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -101,8 +103,12 @@ import si.whitesmoke.obd.ui.theme.LocalStatus
 
 /** Moj pogled – prilagodljiva prva stran (FS-DSH-01 … -05). */
 @Composable
-fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> Unit = {}, goHybrid: () -> Unit = {}) {
+fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> Unit = {}, goHybrid: () -> Unit = {}, goBody: () -> Unit = {}) {
     val hv = rememberHvChoice(app)
+    val bodyFamily = rememberBodyFamily(app)
+    val body by app.obd.body.collectAsStateWithLifecycle()
+    val supported by app.obd.supported.collectAsStateWithLifecycle()
+    val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
     val items by app.settings.dashboard.collectAsStateWithLifecycle()
     val values by app.obd.values.collectAsStateWithLifecycle()
     val state by app.obd.state.collectAsStateWithLifecycle()
@@ -113,6 +119,9 @@ fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> 
     var undo by remember { mutableStateOf<List<DashboardItem>?>(null) }
     LaunchedEffect(undo) { if (undo != null) { kotlinx.coroutines.delay(6_000); undo = null } }
     val list = rememberLazyListState()
+    // kartice, katerih vrednosti povezano vozilo ne pošilja, se skrijejo (FS-UI-15); pri urejanju so vidne vse
+    val shown = if (state !is ConnectionState.Connected || editing) items
+        else items.filter { i -> i.kind != WidgetKind.SENSOR || i.pid?.let { PidCatalog.available(it, supported, unavailable) } != false }
 
     // bere se samo, kar je trenutno vidno na zaslonu (FS-ELM-05)
     LaunchedEffect(items, list) {
@@ -173,6 +182,7 @@ fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> 
         if (state is ConnectionState.Connected && !editing) item(key = "health") { HealthBanner(app, goDiagnosis) }
         // hibrid ali električno vozilo: dinamična slika pretoka energije (FS-TOY-01, FS-EV-05)
         if (state is ConnectionState.Connected && !editing && hv != null) item(key = "hybrid") { HybridMiniCard(app, hv, goHybrid) }
+        if (state is ConnectionState.Connected && !editing && body.usable(bodyFamily)) item(key = "body") { BodyEntryCard(goBody) }
         if (items.isNotEmpty()) item(key = "estimated") { EstimatedRangesNotice() }
         if (items.any { it.pid?.let(PidKeys::isGps) == true }) {
             item(key = "gps") { GpsPermissionNotice(app) }
@@ -185,7 +195,7 @@ fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> 
             }
         }
         // dve zaporedni kartici pol širine sta v isti vrstici (FS-DSH-06)
-        items(dashboardRows(items, dashSettings.compact), key = { row -> row.joinToString(",") { it.id } }) { row ->
+        items(dashboardRows(shown, dashSettings.compact), key = { row -> row.joinToString(",") { it.id } }) { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { item ->
                     DashboardCard(
@@ -404,6 +414,7 @@ private fun BestAccelWidget(app: AppServices, specId: String) {
         Text(stringResource(R.string.no_results_yet), style = MaterialTheme.typography.bodySmall)
     } else {
         Text("${Fmt.num(best.timeS, 2)} s", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+        BasisTag(Basis.ACCELERATION, stringResource(R.string.widget_best, runLabel(specId)))
         Text(stringResource(R.string.result_end_speed, Fmt.num(best.endKmh, 0)) + " · " + formatDate(best.timestampMs) +
             if (best.demo) " · " + stringResource(R.string.demo_tag) else "", style = MaterialTheme.typography.bodySmall)
     }
@@ -417,6 +428,7 @@ private fun LastBrakeWidget(app: AppServices) {
     if (e == null) Text(stringResource(R.string.no_results_yet), style = MaterialTheme.typography.bodySmall)
     else {
         Text("${Fmt.num(e.distanceM, 1)} m", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+        BasisTag(Basis.BRAKING, stringResource(R.string.widget_last_brake))
         Text(stringResource(R.string.brake_summary, Fmt.num(e.startKmh, 0), Fmt.num(e.endKmh, 0), Fmt.num(e.avgDecel, 1), Fmt.num(e.avgDecel / G, 2)),
             style = MaterialTheme.typography.bodySmall)
     }

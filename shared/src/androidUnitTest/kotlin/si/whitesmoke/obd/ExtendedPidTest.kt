@@ -2,6 +2,7 @@ package si.whitesmoke.obd
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -36,6 +37,32 @@ class ExtendedPidTest {
         // enovrednostni: temperatura površine kolektorja, prestava
         assertEquals(60.0, v(0x84, 100)!!, 0.0)
         assertEquals(4.0, v(PidKeys.sub(0xA4, 0), 0x03, 0x40, 0x04, 0x1A)!!, 0.0)
+    }
+
+    /** popravki po pregledu izračunov 14. 12. 2026 (primerjava s tabelo SAE J1979) */
+    @Test fun auditedSupportBitsAndSigns() {
+        // turbo B: bita 3 in 4 (2 in 5 sta stanje krmiljenja)
+        val b = intArrayOf(0x18, 0, 0, 0, 0, 0x1A, 0x00, 0x19, 0x00, 0)
+        assertEquals(208.0, v(PidKeys.sub(0x70, 2), *b)!!, 0.01); assertEquals(200.0, v(PidKeys.sub(0x70, 3), *b)!!, 0.01)
+        assertNull(v(PidKeys.sub(0x70, 2), *intArrayOf(0x07, 0, 0, 0, 0, 0x1A, 0x00, 0x19, 0x00, 0)))
+        // prestava in prestavno razmerje imata vsak svoj bit
+        assertNull(v(PidKeys.sub(0xA4, 0), 0x02, 0x40, 0x04, 0x1A)); assertEquals(1.05, v(PidKeys.sub(0xA4, 1), 0x02, 0x40, 0x04, 0x1A)!!, 0.001)
+        // tlak hlapov je predznačen
+        assertEquals(-1.0, v(0x54, 0xFF, 0xFF)!!, 0.0); assertEquals(256.0, v(0x54, 0x01, 0x00)!!, 0.0)
+        // hladen senzor NOx nima rezultata
+        assertEquals(100.0, v(PidKeys.sub(0x83, 0), 0x01, 0x00, 0x64, 0, 0)!!, 0.0); assertNull(v(PidKeys.sub(0x83, 0), 0x11, 0x00, 0x64, 0, 0))
+        // … a se zaradi tega ne skrije; tipalo, ki ga ni, pa se
+        assertTrue(PidCatalog[PidKeys.sub(0x83, 0)]!!.isWaiting(intArrayOf(0x11, 0x00, 0x64, 0, 0))); assertFalse(PidCatalog[PidKeys.sub(0x83, 1)]!!.isWaiting(intArrayOf(0x21, 0x00, 0x64, 0, 0)))
+        assertNull(v(0x87, 0x00, 0x10, 0x00, 0, 0)); assertEquals(128.0, v(0x87, 0x01, 0x10, 0x00, 0, 0)!!, 0.01)
+    }
+
+    /** poljubni (tudi prekratki) odgovori nikoli ne sprožijo napake in ne dajo neskončne vrednosti */
+    @Test fun randomAnswersNeverBreakDecoding() {
+        val rnd = kotlin.random.Random(7)
+        repeat(300) {
+            val data = IntArray(rnd.nextInt(0, 14)) { rnd.nextInt(256) }
+            PidCatalog.all.filter { it.isVehiclePid }.forEach { d -> d.decodeOrNull(data)?.let { v -> assertTrue(d.name.en, v.isFinite()) }; d.isWaiting(data) }
+        }
     }
 
     @Test fun everyKeyMapsToAnAllowedReadOnlyCommand() {

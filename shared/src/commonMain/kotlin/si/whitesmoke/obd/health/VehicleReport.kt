@@ -55,7 +55,7 @@ object VehicleReport {
 
         val warn = insights.filter { it.severity >= Severity.WARN }
         if (warn.isNotEmpty()) {
-            head("Opozorila aplikacije", "App warnings")
+            head("Opozorila aplikacije (ocena iz meritev)", "App warnings (estimated from readings)")
             warn.forEach { appendLine("- ${it.title.get()}: ${it.text.get()}") }
         }
         val shown = PidCatalog.all.filter { !PidKeys.isGps(it.key) && it.key in values }

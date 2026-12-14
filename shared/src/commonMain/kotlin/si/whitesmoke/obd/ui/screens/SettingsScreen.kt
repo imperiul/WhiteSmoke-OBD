@@ -30,6 +30,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import si.whitesmoke.obd.data.FuelType
+import si.whitesmoke.obd.ui.components.LocalVehicle
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.data.GaugeStyle
 import si.whitesmoke.obd.data.ThemeMode
@@ -45,6 +47,7 @@ import si.whitesmoke.obd.ui.components.KeyValue
 import si.whitesmoke.obd.ui.components.Notice
 import si.whitesmoke.obd.ui.components.NoticeKind
 import si.whitesmoke.obd.ui.components.OutlinedButton
+import si.whitesmoke.obd.ui.components.DevReport
 import si.whitesmoke.obd.ui.components.SectionCard
 import si.whitesmoke.obd.ui.components.SettingsCard
 import si.whitesmoke.obd.ui.components.TermsDialog
@@ -96,11 +99,21 @@ fun SettingsScreen(app: AppServices) {
                 app.settings.update { it.copy(healthBackground = on) }
             }
             // Toyota / Lexus hibrid – napredni podatki in napake drugih krmilnikov (FS-TOY-02, preizkusno)
-            Toggle(s.toyotaHybrid, stringResource(R.string.hyb_setting), stringResource(R.string.hyb_setting_text)) { on ->
+            // ponudi se le, kar za to vozilo pride v poštev (FS-UI-15)
+            val car = LocalVehicle.current
+            val vin by app.obd.vehicle.collectAsStateWithLifecycle()
+            val make = vin?.make ?: car?.make
+            if (make == null || make == "Toyota" || make == "Lexus" || s.toyotaHybrid) Toggle(s.toyotaHybrid, stringResource(R.string.hyb_setting), stringResource(R.string.hyb_setting_text)) { on ->
                 app.settings.update { it.copy(toyotaHybrid = on) }
             }
             // električna in hibridna vozila drugih znamk (FS-EV-04)
-            HvSourceRow(app)
+            if (car?.hvSource != null || (car?.spec?.fuel ?: FuelType.UNKNOWN) in setOf(FuelType.UNKNOWN, FuelType.HYBRID, FuelType.ELECTRIC)) HvSourceRow(app)
+            // naprave v vozilu: znamka se izbere tu le, če je aplikacija ne prepozna
+            val family = rememberBodyFamily(app)
+            if (car?.bodySource != null || make == null) {
+                Text(stringResource(R.string.body_title) + " – " + stringResource(R.string.body_make), style = MaterialTheme.typography.titleSmall)
+                BodyMakeRow(app, family)
+            }
             KeyValue(stringResource(R.string.health_drives_saved), drives.size.toString())
             OutlinedButton(onClick = { confirmClear = true }, enabled = drives.isNotEmpty()) { Text(stringResource(R.string.health_clear)) }
         }
@@ -135,6 +148,11 @@ fun SettingsScreen(app: AppServices) {
         SettingsCard(stringResource(R.string.coffee_title), AppIcons.Coffee) {
             Text(stringResource(R.string.coffee_menu_text), style = MaterialTheme.typography.bodySmall)
             Button(onClick = { si.whitesmoke.obd.ui.components.openCoffee(app) }) { Text(stringResource(R.string.coffee_yes)) }
+        }
+
+        SettingsCard(stringResource(R.string.dev_report_problem), AppIcons.Globe) {
+            Text(stringResource(R.string.dev_report_problem_text), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { DevReport.send(app, "Problem report", null) }) { Text(stringResource(R.string.dev_report_open)) }
         }
 
         GroupHeader(stringResource(R.string.about_title), Icons.Filled.Info)
