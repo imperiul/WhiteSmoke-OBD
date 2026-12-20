@@ -167,7 +167,7 @@
     <string name="disclaimer_text">I dati e le spiegazioni mostrati sono indicativi. I valori dipendono dal veicolo e dall’adattatore; per diagnosi e riparazioni rivolgiti a un’officina. L’app non sostituisce le spie del veicolo.</string>
     <string name="privacy_text">Privacy: impostazioni e risultati di misura restano solo su questo telefono. L’app usa internet solo per due cose: quando premi una ricerca online nei dati del veicolo (invia solo il VIN o marca, modello e anno) e per controllare e scaricare una nuova versione da GitHub (nessun dato su di te o sull’auto; disattivabile nelle Impostazioni).</string>
     <string name="whats_new_title">Novità della %1$s</string>
-    <string name="whats_new_text">Novità in 2.1.5:\n• Coppia e potenza del motore dal vivo in un unico grafico – nel tempo o per giri (come al banco), con i massimi del viaggio\n• Il tuo grafico: fino a 4 sensori insieme, anche in La mia pagina\n• Codici di tutte le centraline per VW/Audi/Škoda/Seat, Hyundai/Kia, Ford/Mazda e Renault/Dacia (sola lettura, sperimentale)\n• Ford/Mazda: anche centraline sul bus MS-CAN con un adattatore compatibile (ad es. OBDLink MX+)\n• Test batteria ibrida: resistenza interna di ogni blocco durante la guida\n• Ibrido: quota di guida a motore spento\n• I valori fissi (tipo di carburante, coppia di riferimento) non hanno più un grafico</string>
+    <string name="whats_new_text">Novità della 2.1.6:\n• Leggi tutto ciò che l’auto invia: una nuova impostazione legge tutti i sensori supportati e i dati ibridi, anche quando non sono sullo schermo – i grafici hanno sempre lo storico\n• Ibrido: potenza e corrente della batteria senza segno meno; una parola e un colore indicano la direzione\n• Ibrido: serbatoio del carburante nello schema della trasmissione\n• Spia del tagliando: spiegazione e pulsante per cercare le istruzioni per la vostra auto</string>
     <string name="licenses_title">Librerie open source</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) e Kotlin / kotlinx.coroutines – licenza Apache 2.0. Grafici e strumenti sono realizzati su misura. L’app è gratuita e non contiene pubblicità né tracciamento.</string>
     <string name="category_all">Tutti</string>
@@ -827,4 +827,9 @@
     <string name="cc_add">Aggiungi sensore</string>
     <string name="cc_scaled">Ogni curva è estesa sul proprio intervallo (tra parentesi), quindi le altezze non sono confrontabili tra loro – confrontate quando cambiano le cose.</string>
     <string name="cc_remove">Rimuovi %1$s dal grafico</string>
+    <string name="read_all">Leggi tutto ciò che l’auto invia</string>
+    <string name="read_all_text">Tutti i sensori supportati dall’auto e i dati del sistema ibrido vengono letti sempre, anche quando non sono sullo schermo. Sensori e grafici hanno così sempre dati aggiornati. I sensori sullo schermo si aggiornano un po’ più lentamente, soprattutto con adattatori economici.</string>
+    <string name="svc_title">Spia del tagliando</string>
+    <string name="svc_text">L’app non azzera la spia del tagliando, perché significherebbe scrivere nel quadro strumenti. Sulla maggior parte delle auto la azzerate voi, con il quadro acceso, nel menu impostazioni del quadro strumenti o con il pulsante del contachilometri parziale. I passaggi esatti sono nel libretto di uso e manutenzione.</string>
+    <string name="svc_search">Cerca istruzioni per questa auto</string>
 </resources>

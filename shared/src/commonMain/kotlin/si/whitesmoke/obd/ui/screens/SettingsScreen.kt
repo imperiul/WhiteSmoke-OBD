@@ -98,6 +98,9 @@ fun SettingsScreen(app: AppServices) {
             Toggle(s.healthBackground, stringResource(R.string.health_background), stringResource(R.string.health_background_text)) { on ->
                 app.settings.update { it.copy(healthBackground = on) }
             }
+            Toggle(s.readAll, stringResource(R.string.read_all), stringResource(R.string.read_all_text)) { on ->
+                app.settings.update { it.copy(readAll = on) }
+            }
             // Toyota / Lexus hibrid – napredni podatki in napake drugih krmilnikov (FS-TOY-02, preizkusno)
             // ponudi se le, kar za to vozilo pride v poštev (FS-UI-15)
             val car = LocalVehicle.current

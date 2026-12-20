@@ -182,7 +182,7 @@ fun HybridScreen(app: AppServices) {
     val values by app.obd.values.collectAsStateWithLifecycle()
     DisposableEffect(Unit) {
         app.obd.setHybridDemand("hybrid-screen", true)
-        app.obd.setDemand("hybrid-screen", setOf(PidKeys.RPM, PidKeys.SPEED, PidKeys.ADAPTER_VOLTAGE))
+        app.obd.setDemand("hybrid-screen", setOf(PidKeys.RPM, PidKeys.SPEED, PidKeys.ADAPTER_VOLTAGE, 0x2F))
         onDispose {
             app.obd.setHybridDemand("hybrid-screen", false)
             app.obd.setDemand("hybrid-screen", emptySet())
@@ -211,7 +211,7 @@ fun HybridScreen(app: AppServices) {
         if (d != null && d.responding) {
             val mode = if (ev) HybridFlow.electric(d, kmh) else HybridFlow.mode(d, rpm, kmh)
             SectionCard(title = stringResource(R.string.hyb_flow_title), aside = stringResource(R.string.state_live)) {
-                DriveFigure(d, mode, rpm, kmh, ev, HvChooser.rearMotor(variant, model), values[PidKeys.ADAPTER_VOLTAGE]?.value ?: values[0x42]?.value)
+                DriveFigure(d, mode, rpm, kmh, ev, HvChooser.rearMotor(variant, model), values[PidKeys.ADAPTER_VOLTAGE]?.value ?: values[0x42]?.value, values[0x2F]?.value)
                 MotorPower(d)
             }
             BatteryCard(d, ev, kmh)
@@ -244,7 +244,7 @@ fun HybridMiniCard(app: AppServices, choice: HvChoice, onOpen: () -> Unit) {
     val values by app.obd.values.collectAsStateWithLifecycle()
     DisposableEffect(Unit) {
         app.obd.setHybridDemand("hybrid-card", true)
-        app.obd.setDemand("hybrid-card", setOf(PidKeys.RPM, PidKeys.SPEED, PidKeys.ADAPTER_VOLTAGE))
+        app.obd.setDemand("hybrid-card", setOf(PidKeys.RPM, PidKeys.SPEED, PidKeys.ADAPTER_VOLTAGE, 0x2F))
         onDispose {
             app.obd.setHybridDemand("hybrid-card", false)
             app.obd.setDemand("hybrid-card", emptySet())
@@ -268,7 +268,7 @@ fun HybridMiniCard(app: AppServices, choice: HvChoice, onOpen: () -> Unit) {
     val kmh = values[PidKeys.SPEED]?.value
     SectionCard(Modifier.clickable(onClick = onOpen), title = stringResource(if (ev) R.string.ev_title else R.string.hyb_title), aside = stringResource(R.string.drv_tap)) {
         val mode = if (ev) HybridFlow.electric(d, kmh) else HybridFlow.mode(d, rpm, kmh)
-        DriveFigure(d, mode, rpm, kmh, ev, HvChooser.rearMotor(variant, model), values[PidKeys.ADAPTER_VOLTAGE]?.value ?: values[0x42]?.value)
+        DriveFigure(d, mode, rpm, kmh, ev, HvChooser.rearMotor(variant, model), values[PidKeys.ADAPTER_VOLTAGE]?.value ?: values[0x42]?.value, values[0x2F]?.value)
         MotorPower(d)
         // »dobro« le, ko je izmerjeno tudi pod obremenitvijo: šibka celica se v mirovanju skrije
         d.balance?.takeIf { it.complete || it.grade != CellBalance.Grade.GOOD }?.let { b ->
@@ -285,14 +285,14 @@ fun HybridMiniCard(app: AppServices, choice: HvChoice, onOpen: () -> Unit) {
 
 /** Način z besedo, shema pogona v obrisu avta in moč na lestvici z ničlo na sredini (prva stran in zaslon Hibrid). */
 @Composable
-private fun DriveFigure(d: HybridData, mode: HybridMode, rpm: Double?, kmh: Double?, ev: Boolean, rear: Boolean, volts: Double?) {
+private fun DriveFigure(d: HybridData, mode: HybridMode, rpm: Double?, kmh: Double?, ev: Boolean, rear: Boolean, volts: Double?, fuel: Double? = null) {
     val sub = listOfNotNull(
         kmh?.let { Fmt.num(it, 0) + " km/h" },
         if (!ev && rpm != null && rpm > 400) stringResource(R.string.hyb_engine) + " " + Fmt.num(rpm, 0) + " /min" else null,
         if (ev) d.motorRpm?.let { stringResource(R.string.hyb_motor) + " " + Fmt.num(abs(it), 0) + " /min" } else null,
     ).joinToString(" · ").ifEmpty { null }
     ModeTitle(modeText(mode, ev), sub)
-    if (ev) ElectricDiagram(d, mode, rear, volts) else HybridDiagram(d, mode, rpm, kmh)
+    if (ev) ElectricDiagram(d, mode, rear, volts) else HybridDiagram(d, mode, rpm, kmh, fuel)
     if (d.powerKw != null) PowerScale(d.powerKw, ev)
 }
 
@@ -371,8 +371,8 @@ private fun BatteryCard(d: HybridData, ev: Boolean, kmh: Double?) {
         val p = d.powerKw
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             Figure(stringResource(R.string.hyb_voltage), d.hvVoltage?.let { Fmt.num(it, 0) }, "V")
-            Figure(stringResource(R.string.hyb_current), d.hvCurrent?.let { Fmt.num(it, 1) }, "A")
-            Figure(stringResource(R.string.hyb_power), p?.let { (if (it < -0.5) "−" else "") + Fmt.num(abs(it), 1) }, "kW", Basis.HV_POWER,
+            Figure(stringResource(R.string.hyb_current), d.hvCurrent?.let { Fmt.num(abs(it), 1) }, "A")
+            Figure(stringResource(R.string.hyb_power), p?.let { Fmt.num(abs(it), 1) }, "kW", Basis.HV_POWER,
                 if (p != null && p < -0.5) st.ok else null)
         }
         if (p != null) Text(stringResource(if (p < -0.5) R.string.hyb_charging else if (p > 0.5) R.string.hyb_discharging else R.string.hyb_idle),

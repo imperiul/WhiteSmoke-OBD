@@ -175,7 +175,7 @@
     <string name="disclaimer_text">Prikazani podatki in razlage so informativni. Vrednosti so odvisne od vozila in adapterja; za diagnozo in popravila se obrnite na servis. Aplikacija ni nadomestilo za opozorilne lučke vozila.</string>
     <string name="privacy_text">Zasebnost: nastavitve in rezultati meritev ostanejo samo na tem telefonu. Internet aplikacija uporabi le za dvoje: ko pri podatkih vozila pritisnete iskanje na spletu (pošlje samo VIN ali znamko, model in letnik) in za preverjanje ter prenos nove različice z GitHuba (podatkov o vas ali vozilu ne pošlje; izklopite ga lahko v Nastavitvah).</string>
     <string name="whats_new_title">Kaj je novega v %1$s</string>
-    <string name="whats_new_text">Novo v 2.1.5:\n• Navor in moč motorja v živo na skupnem grafu – skozi čas ali po vrtljajih (kot na dinamometru), z največjo močjo in navorom vožnje\n• Sestavi svoj graf: do 4 poljubni senzorji skupaj, tudi na prvi strani\n• Napake vseh krmilnikov za VW/Audi/Škoda/Seat, Hyundai/Kia, Ford/Mazda in Renault/Dacia (samo branje, preizkusno)\n• Ford/Mazda: tudi krmilniki na vodilu MS-CAN z adapterjem, ki ga podpira (npr. OBDLink MX+)\n• Test baterije hibrida: notranja upornost vsakega bloka med vožnjo\n• Hibrid: delež vožnje z ugasnjenim motorjem\n• Podatki, ki se ne spreminjajo (vrsta goriva, referenčni navor), nimajo več grafa</string>
+    <string name="whats_new_text">Novo v 2.1.6:\n• Beri vse, kar avto pošilja: nova nastavitev bere vse podprte senzorje in hibridne podatke, tudi ko niso na zaslonu – grafi imajo vedno zgodovino\n• Hibrid: moč in tok baterije brez predznaka, smer povesta beseda in barva\n• Hibrid: rezervoar goriva na sliki pogona\n• Servisni opomnik: pojasnilo in gumb za iskanje navodil za vaše vozilo</string>
     <string name="licenses_title">Odprtokodne knjižnice</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) in Kotlin / kotlinx.coroutines – licenca Apache 2.0. Grafi in merilniki so lastna izvedba. Aplikacija je brezplačna in ne vsebuje oglasov ali sledilnikov.</string>
     <string name="category_all">Vse</string>
@@ -836,4 +836,9 @@
     <string name="cc_add">Dodaj senzor</string>
     <string name="cc_scaled">Vsaka krivulja je raztegnjena na svoj razpon (v oklepaju), zato višine niso primerljive med seboj – primerjajte, kdaj se kaj spremeni.</string>
     <string name="cc_remove">Odstrani %1$s iz grafa</string>
+    <string name="read_all">Beri vse, kar avto pošilja</string>
+    <string name="read_all_text">Vsi senzorji, ki jih avto podpira, in podatki hibridnega sistema se berejo ves čas, tudi ko niso na zaslonu. Senzorji in grafi imajo tako vedno sveže podatke. Prikazani senzorji se zato osvežujejo nekoliko počasneje, zlasti pri cenejših adapterjih.</string>
+    <string name="svc_title">Servisni opomnik</string>
+    <string name="svc_text">Aplikacija servisnega opomnika ne ponastavi, ker bi to pomenilo pisanje v instrumentno ploščo. Pri večini vozil ga ponastavite sami: pri vklopljenem kontaktu v meniju nastavitev na instrumentni plošči ali z gumbom za dnevni števec. Točen postopek je v navodilih za uporabo vozila.</string>
+    <string name="svc_search">Poišči navodila za to vozilo</string>
 </resources>

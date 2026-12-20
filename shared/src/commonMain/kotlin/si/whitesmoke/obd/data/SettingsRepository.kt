@@ -115,6 +115,8 @@ data class Settings(
     val gaugeStyle: GaugeStyle = GaugeStyle.BOTH,
     /** branje ključnih senzorjev za opozorila v ozadju (FS-HLT-06) */
     val healthBackground: Boolean = true,
+    /** »Beri vse, kar avto pošilja« (FS-ELM-09, zahteva lastnika 20. 12. 2026) */
+    val readAll: Boolean = false,
     /** samodejno preverjanje nove različice na GitHubu (FS-POS-01) */
     val updateCheck: Boolean = true,
     /** Toyota / Lexus hibrid: napredni podatki in napake drugih krmilnikov (FS-TOY, 8. 12. 2026) */
@@ -150,6 +152,7 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
 
     override val activeSpec: VehicleSpec? get() = activeVehicle.spec
     override val healthBackground: Flow<Boolean> get() = settings.map { it.healthBackground }
+    override val readAll: Flow<Boolean> get() = settings.map { it.readAll }
 
     val activeVehicle: Vehicle get() = _vehicles.value.firstOrNull { it.id == _activeId.value } ?: _vehicles.value.first()
 
@@ -187,6 +190,7 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
             .putInt("termsAccepted", s.termsAccepted)
             .putString("gaugeStyle", s.gaugeStyle.name)
             .putBoolean("healthBackground", s.healthBackground)
+            .putBoolean("readAll", s.readAll)
             .putBoolean("updateCheck", s.updateCheck)
             .putBoolean("toyotaHybrid", s.toyotaHybrid)
             .putBoolean("compact", s.compact)
@@ -214,6 +218,7 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
             termsAccepted = prefs.getInt("termsAccepted", 0),
             gaugeStyle = enumOr(prefs.getString("gaugeStyle", null), d.gaugeStyle),
             healthBackground = prefs.getBoolean("healthBackground", true),
+            readAll = prefs.getBoolean("readAll", false),
             updateCheck = prefs.getBoolean("updateCheck", true),
             toyotaHybrid = prefs.getBoolean("toyotaHybrid", false),
             compact = prefs.getBoolean("compact", false),

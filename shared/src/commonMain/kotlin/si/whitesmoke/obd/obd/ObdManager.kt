@@ -259,6 +259,10 @@ class ObdManager {
         backgroundIntervalMs = intervalMs
     }
 
+    /** »Beri vse« (FS-ELM-09): vsi podprti senzorji se berejo po vrsti, tudi neprikazani; prikazani imajo prednost. */
+    @Volatile private var readAll = false
+    fun setReadAll(on: Boolean) { readAll = on }
+
     /** Senzorji, katerih graf naj teče naprej tudi izven zaslona (kartice prve strani). */
     fun setCharted(keys: Set<Int>) { charted = keys }
 
@@ -713,8 +717,13 @@ class ObdManager {
             val chartDue = if (speedPriority) emptyList() else charted.filter {
                 it !in wanted && it !in due && readable(it) && nowMs - (lastRead[it] ?: 0.0) >= CHARTED_INTERVAL_MS
             }
+            // »Beri vse«: vsak krog nekaj najdlje nebranih podprtih senzorjev (prikazani ostanejo hitri tudi pri poceni klonih)
+            val allDue = if (speedPriority || !readAll) emptyList() else PidCatalog.displayable(sup).map { it.key }.filter {
+                it !in wanted && it !in due && it !in chartDue && !PidKeys.isGps(it) && it != PidKeys.ADAPTER_VOLTAGE && readable(it) &&
+                    !(PidKeys.isStatic(it) && _values.value[it] != null) && nowMs - (lastRead[it] ?: 0.0) >= READ_ALL_INTERVAL_MS
+            }.sortedBy { lastRead[it] ?: 0.0 }.take(READ_ALL_PER_ROUND)
             // en dodaten senzor po vrsti (le, če je branje v ozadju dovoljeno)
-            val extra = if (speedPriority || background.isEmpty() || nowMs - lastRoundRobinMs < ROUND_ROBIN_MS) emptyList() else {
+            val extra = if (speedPriority || readAll || background.isEmpty() || nowMs - lastRoundRobinMs < ROUND_ROBIN_MS) emptyList() else {
                 val rest = PidCatalog.displayable(sup).map { it.key }.filter {
                     it !in wanted && it !in due && it !in chartDue && !PidKeys.isGps(it) && it != PidKeys.ADAPTER_VOLTAGE && readable(it)
                 }
@@ -722,7 +731,7 @@ class ObdManager {
                 if (rest.isEmpty()) emptyList() else listOf(rest[roundRobin++ % rest.size])
             }
             // nespremenljive vrednosti (vrsta goriva, referenčni navor …) se preberejo le enkrat na povezavo
-            val keys = (wanted.filter { readable(it) } + due + chartDue + extra).filter { !(PidKeys.isStatic(it) && _values.value[it] != null) }
+            val keys = (wanted.filter { readable(it) } + due + chartDue + allDue + extra).filter { !(PidKeys.isStatic(it) && _values.value[it] != null) }
             if (PidKeys.ADAPTER_VOLTAGE in keys && nowMs - lastVoltageMs >= effective.voltageEveryMs) {
                 readVoltage(s)
                 lastVoltageMs = nowMs
@@ -730,7 +739,7 @@ class ObdManager {
             }
             // več prikazanih vrednosti istega PID (npr. turbo A in B) = ena poizvedba
             val pids = keys.filter { it != PidKeys.ADAPTER_VOLTAGE }.mapNotNull { PidCatalog[it]?.pid }.distinct().toMutableList()
-            (due + chartDue + extra).forEach { lastRead[it] = nowMs }
+            (due + chartDue + allDue + extra).forEach { lastRead[it] = nowMs }
             // navor in moč (FS-NAV-01): poleg dejanskega navora še vrtljaji, enkrat referenčni navor, redko trenje
             if (keys.any { PidKeys.isDerived(it) }) {
                 if (PidKeys.RPM_PID in sup && PidKeys.RPM_PID !in pids) pids += PidKeys.RPM_PID
@@ -922,6 +931,9 @@ class ObdManager {
         const val NO_DATA_LIMIT = 5
 
         const val CHARTED_INTERVAL_MS = 2_500.0
+        /** »Beri vse«: vsak senzor približno na 3 s, največ 4 dodatni na krog */
+        const val READ_ALL_INTERVAL_MS = 3_000.0
+        const val READ_ALL_PER_ROUND = 4
         const val ROUND_ROBIN_MS = 1_500.0
         const val BATCH_FAILURES_MAX = 3
         const val RECONNECT_MAX = 5

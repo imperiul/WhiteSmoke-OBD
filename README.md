@@ -51,7 +51,8 @@ Screenshots show the built-in demo vehicle (simulated data).
   as the car sends them. Read only ([list](docs/NAVODILA_EN.md#74-vehicle-functions)).
 - **Sensors:** ~200 parameters (the whole SAE J1979 standard) with normal ranges and a page that explains what, how much, why,
   when and how; charts from 60 s to 1 h, your own chart with up to 4 sensors, live engine torque and power (over time or by
-  rpm, like a dynamometer), compass with the path driven, CSV recording and HUD (mirrored) mode.
+  rpm, like a dynamometer), an optional "read everything the car sends" mode, compass with the path driven, CSV recording
+  and HUD (mirrored) mode.
 - **Diagnosis:** overview by vehicle system, warnings and predictions, trouble codes with explanations, causes and fixes,
   conditions at the fault (freeze frame), self-tests (misfires per cylinder), readiness for the roadworthiness test, a report
   for a mechanic. Codes from all control units (ABS/ESP, airbags, cluster, body, climate) for VW group, Hyundai/Kia, Ford/Mazda

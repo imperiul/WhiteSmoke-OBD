@@ -2,6 +2,7 @@ package si.whitesmoke.obd.data
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 import si.whitesmoke.obd.health.DriveSummary
 import si.whitesmoke.obd.measure.AccelResult
 import si.whitesmoke.obd.measure.BrakeEvent
@@ -15,6 +16,8 @@ interface AppStore {
     val activeSpec: VehicleSpec?
     /** ali se ključni senzorji za opozorila berejo tudi v ozadju */
     val healthBackground: Flow<Boolean>
+    /** »Beri vse«: vsi podprti senzorji in hibridni podatki se berejo tudi neprikazani (FS-ELM-09) */
+    val readAll: Flow<Boolean> get() = flowOf(false)
     /** povzetki preteklih voženj (za trende) */
     val drives: StateFlow<List<DriveSummary>>
     fun addDrive(d: DriveSummary)

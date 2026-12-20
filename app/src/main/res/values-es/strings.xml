@@ -167,7 +167,7 @@
     <string name="disclaimer_text">Los datos y explicaciones mostrados son orientativos. Los valores dependen del vehículo y del adaptador; para diagnóstico y reparaciones acuda a un taller. La aplicación no sustituye a los testigos del vehículo.</string>
     <string name="privacy_text">Privacidad: los ajustes y resultados de medición permanecen solo en este teléfono. La aplicación usa internet solo para dos cosas: cuando pulsa la búsqueda en línea en los datos del vehículo (envía solo el VIN o la marca, el modelo y el año) y para comprobar y descargar una nueva versión desde GitHub (sin datos suyos ni del coche; puede desactivarlo en Ajustes).</string>
     <string name="whats_new_title">Novedades de %1$s</string>
-    <string name="whats_new_text">Novedades en 2.1.5:\n• Par y potencia del motor en directo en un mismo gráfico – en el tiempo o según las rpm (como en un banco), con los máximos del viaje\n• Tu propio gráfico: hasta 4 sensores juntos, también en Mi página\n• Códigos de todas las unidades para VW/Audi/Škoda/Seat, Hyundai/Kia, Ford/Mazda y Renault/Dacia (solo lectura, experimental)\n• Ford/Mazda: también unidades del bus MS-CAN con un adaptador compatible (p. ej. OBDLink MX+)\n• Prueba de batería híbrida: resistencia interna de cada bloque al conducir\n• Híbrido: proporción de conducción con el motor apagado\n• Los valores fijos (tipo de combustible, par de referencia) ya no tienen gráfico</string>
+    <string name="whats_new_text">Novedades en 2.1.6:\n• Leer todo lo que envía el coche: un nuevo ajuste lee todos los sensores compatibles y los datos híbridos, aunque no estén en pantalla; los gráficos siempre tienen historial\n• Híbrido: potencia y corriente de la batería sin signo menos; una palabra y un color indican el sentido\n• Híbrido: depósito de combustible en el esquema de la transmisión\n• Indicador de mantenimiento: explicación y botón para buscar instrucciones para su coche</string>
     <string name="licenses_title">Bibliotecas de código abierto</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) y Kotlin / kotlinx.coroutines – licencia Apache 2.0. Los gráficos y relojes son propios. La aplicación es gratuita y no contiene anuncios ni rastreadores.</string>
     <string name="category_all">Todos</string>
@@ -827,4 +827,9 @@
     <string name="cc_add">Añadir sensor</string>
     <string name="cc_scaled">Cada curva se estira a su propio rango (entre paréntesis), así que las alturas no son comparables entre sí: compare cuándo cambia cada cosa.</string>
     <string name="cc_remove">Quitar %1$s del gráfico</string>
+    <string name="read_all">Leer todo lo que envía el coche</string>
+    <string name="read_all_text">Todos los sensores que admite el coche y los datos del sistema híbrido se leen siempre, aunque no estén en pantalla. Así, los sensores y gráficos tienen siempre datos recientes. Los sensores en pantalla se actualizan algo más despacio, sobre todo con adaptadores básicos.</string>
+    <string name="svc_title">Indicador de mantenimiento</string>
+    <string name="svc_text">La aplicación no restablece el indicador de mantenimiento, porque eso supondría escribir en el cuadro de instrumentos. En la mayoría de coches lo restablece usted mismo, con el contacto puesto, en el menú de ajustes del cuadro o con el botón del cuentakilómetros parcial. Los pasos exactos están en el manual del vehículo.</string>
+    <string name="svc_search">Buscar instrucciones para este coche</string>
 </resources>

@@ -1,7 +1,7 @@
 # WhiteSmoke OBD – user guide
 
-> This guide covers version 2.1.5. New in this version: live engine torque and power and your own combined chart (4),
-> codes from all control units of several makes, including the MS-CAN bus on Ford/Mazda (6), and the hybrid battery test (7.1).
+> This guide covers version 2.1.6. New in this version: the "Read everything the car sends" setting (8), a fuel tank and
+> battery power without a minus sign on the hybrid drawing (7.1) and help with the service reminder (6.4).
 > See the release notes on GitHub for the full list.
 
 ## 1. What is WhiteSmoke OBD
@@ -23,7 +23,7 @@ Every value has a short explanation of what it means and which values are normal
 This section describes Android. For the **iPhone**, see chapter 11. Step-by-step instructions for both, with
 screens to expect and troubleshooting, are also in `INSTALL.md` on the project's GitHub page.
 
-1. Download `WhiteSmokeOBD-2.1.5-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
+1. Download `WhiteSmokeOBD-2.1.6-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
    cloud …).
 2. Open it. The phone asks you to allow "Install unknown apps" for the app you opened the file with (e.g. Files) –
    allow it.
@@ -428,6 +428,10 @@ consequences, where you must tick "I understand that clearing does not fix the c
 confirmation** → **Clear now**. Clearing is also possible while driving, but let a passenger do it; many control units
 refuse to clear while moving – then stop, switch the engine off, leave the ignition on and try again.
 
+**Service reminder:** the app does not reset it (that would mean writing to the instrument cluster). At the bottom of the
+tab you find how to reset it yourself and a **Find instructions for this car** button (searches by make, model and year,
+never the VIN).
+
 ### 6.5 Vehicle screen
 
 At the top of the **Vehicle** screen is the bordered **ELM327 ADAPTER** panel (connect, reconnect, disconnect). The
@@ -541,6 +545,9 @@ labelled "SETTING", so you do not confuse it with a reading.
   puts two readings in one row (My view and Sensors).
 - **Warnings and forecasts:** switch background reading of key sensors on/off, the number of saved drive summaries and a
   button to clear this history.
+- **Read everything the car sends** (off by default): all sensors the car supports, and the hybrid system data, are read
+  all the time, even when they are not on screen – charts in Sensors already have history when you open them. Sensors on
+  screen then update a little more slowly, especially with basic adapters.
 - **Refresh speed:** *Economy / compatible* (cheap clones, default), *Standard*, *Fast* (quality adapters; recognised capable
   adapters use it by themselves).
 - **Appearance:** as system, light, dark.
@@ -588,7 +595,7 @@ Storage → Clear data).
 | Can I damage the car? | Reading does not affect the vehicle. Clearing codes (with a double confirmation) turns the light off and resets the self-tests – it does not fix the cause; you use it at your own risk. |
 | Does it work on iPhone? | Yes, with a Bluetooth LE or Wi-Fi adapter; it is installed from GitHub with Sideloadly (chapter 11). |
 | Can I clear an ABS/ESP fault? | On Toyota and Lexus yes, with a double confirmation (6.4). On other makes these systems are not reachable through generic OBD2. Airbag codes are never cleared. |
-| Can I reset the service reminder? | No. That would mean writing to the car, which the app does not do. |
+| Can I reset the service reminder? | Not with the app – that would mean writing to the car. Diagnosis → Clear codes explains how to do it yourself and finds the instructions for your car. |
 | My electric car shows almost nothing. | See 7.3. Over generic OBD2 electric cars share very little. |
 | Is there a demo mode? | No. You need an ELM327 adapter and a vehicle. |
 

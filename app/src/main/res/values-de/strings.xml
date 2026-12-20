@@ -167,7 +167,7 @@
     <string name="disclaimer_text">Angezeigte Daten und Erklärungen dienen nur zur Information. Werte hängen vom Fahrzeug und Adapter ab; für Diagnose und Reparaturen wenden Sie sich an eine Werkstatt. Die App ersetzt nicht die Warnleuchten des Fahrzeugs.</string>
     <string name="privacy_text">Datenschutz: Einstellungen und Messergebnisse bleiben nur auf diesem Telefon. Das Internet nutzt die App nur für zwei Dinge: wenn Sie in den Fahrzeugdaten die Online-Suche drücken (gesendet werden nur die FIN oder Marke, Modell und Baujahr) und um eine neue Version auf GitHub zu prüfen und zu laden (keine Daten über Sie oder das Auto; in den Einstellungen abschaltbar).</string>
     <string name="whats_new_title">Neu in %1$s</string>
-    <string name="whats_new_text">Neu in 2.1.5:\n• Drehmoment und Motorleistung live in einem Diagramm – über die Zeit oder nach Drehzahl (wie auf dem Prüfstand), mit Höchstwerten der Fahrt\n• Eigenes Diagramm: bis zu 4 Sensoren gemeinsam, auch auf Meine Seite\n• Fehler aller Steuergeräte für VW/Audi/Škoda/Seat, Hyundai/Kia, Ford/Mazda und Renault/Dacia (nur Lesen, experimentell)\n• Ford/Mazda: auch Steuergeräte am MS-CAN-Bus mit passendem Adapter (z. B. OBDLink MX+)\n• Hybrid-Batterietest: Innenwiderstand jedes Blocks während der Fahrt\n• Hybrid: Anteil der Fahrt mit abgeschaltetem Motor\n• Unveränderliche Werte (Kraftstoffart, Bezugsdrehmoment) haben kein Diagramm mehr</string>
+    <string name="whats_new_text">Neu in 2.1.6:\n• Alles lesen, was das Auto sendet: eine neue Einstellung liest alle unterstützten Sensoren und Hybriddaten, auch wenn sie nicht angezeigt werden – Diagramme haben immer einen Verlauf\n• Hybrid: Batterieleistung und -strom ohne Minuszeichen; Wort und Farbe zeigen die Richtung\n• Hybrid: Kraftstofftank in der Antriebsgrafik\n• Serviceanzeige: Erklärung und Taste, um die Anleitung für Ihr Auto zu suchen</string>
     <string name="licenses_title">Open-Source-Bibliotheken</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) und Kotlin / kotlinx.coroutines – Apache-2.0-Lizenz. Diagramme und Anzeigen sind selbst entwickelt. Die App ist kostenlos und enthält keine Werbung und keine Tracker.</string>
     <string name="category_all">Alle</string>
@@ -827,4 +827,9 @@
     <string name="cc_add">Sensor hinzufügen</string>
     <string name="cc_scaled">Jede Kurve ist auf ihren eigenen Bereich (in Klammern) gestreckt; die Höhen sind daher nicht untereinander vergleichbar – vergleichen Sie, wann sich etwas ändert.</string>
     <string name="cc_remove">%1$s aus dem Diagramm entfernen</string>
+    <string name="read_all">Alles lesen, was das Auto sendet</string>
+    <string name="read_all_text">Alle Sensoren, die das Auto unterstützt, und die Daten des Hybridsystems werden ständig gelesen, auch wenn sie nicht angezeigt werden. Sensoren und Diagramme haben so immer aktuelle Daten. Angezeigte Sensoren werden dadurch etwas langsamer aktualisiert, besonders mit einfachen Adaptern.</string>
+    <string name="svc_title">Serviceanzeige</string>
+    <string name="svc_text">Die App setzt die Serviceanzeige nicht zurück, da dies ein Schreiben in das Kombiinstrument bedeuten würde. Bei den meisten Autos setzen Sie sie selbst zurück: bei eingeschalteter Zündung im Einstellungsmenü des Kombiinstruments oder mit der Taste des Tageskilometerzählers. Die genauen Schritte stehen in der Betriebsanleitung.</string>
+    <string name="svc_search">Anleitung für dieses Auto suchen</string>
 </resources>

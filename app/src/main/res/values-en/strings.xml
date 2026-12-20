@@ -174,7 +174,7 @@
     <string name="disclaimer_text">Displayed data and explanations are informative. Values depend on the vehicle and adapter; for diagnosis and repairs consult a workshop. The app does not replace the vehicle\'s warning lights.</string>
     <string name="privacy_text">Privacy: settings and measurement results stay on this phone only. The app uses the internet for two things only: when you press an online lookup in the vehicle details (it sends only the VIN or the make, model and year), and to check for and download a new version from GitHub (no data about you or the car is sent; you can turn it off in Settings).</string>
     <string name="whats_new_title">What\'s new in %1$s</string>
-    <string name="whats_new_text">New in 2.1.5:\n• Live engine torque and power on one chart – over time or by engine speed (like a dynamometer), with the highest power and torque of the drive\n• Build your own chart: up to 4 sensors together, also on My view\n• Codes from all control units for VW/Audi/Škoda/Seat, Hyundai/Kia, Ford/Mazda and Renault/Dacia (read only, experimental)\n• Ford/Mazda: also units on the MS-CAN bus with an adapter that supports it (e.g. OBDLink MX+)\n• Hybrid battery test: internal resistance of every block while driving\n• Hybrid: share of driving with the engine off\n• Values that never change (fuel type, reference torque) no longer have a chart</string>
+    <string name="whats_new_text">New in 2.1.6:\n• Read everything the car sends: a new setting reads all supported sensors and hybrid data, even when they are not on screen – charts always have history\n• Hybrid: battery power and current without a minus sign; a word and colour show the direction\n• Hybrid: fuel tank on the drivetrain drawing\n• Service reminder: an explanation and a button to find instructions for your car</string>
     <string name="licenses_title">Open-source libraries</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) and Kotlin / kotlinx.coroutines – Apache 2.0 licence. Charts and gauges are custom-built. The app is free and contains no ads or trackers.</string>
     <string name="category_all">All</string>
@@ -835,4 +835,9 @@
     <string name="cc_add">Add sensor</string>
     <string name="cc_scaled">Each curve is stretched to its own range (in brackets), so heights are not comparable between curves – compare when things change.</string>
     <string name="cc_remove">Remove %1$s from the chart</string>
+    <string name="read_all">Read everything the car sends</string>
+    <string name="read_all_text">All sensors the car supports, and the hybrid system data, are read all the time, even when they are not on screen. Sensors and charts then always have fresh data. Sensors on screen update a little more slowly, especially with basic adapters.</string>
+    <string name="svc_title">Service reminder</string>
+    <string name="svc_text">The app does not reset the service reminder, because that would mean writing to the instrument cluster. On most cars you reset it yourself with the ignition on, in the settings menu of the instrument cluster or with the trip meter button. The exact steps are in the car’s owner’s manual.</string>
+    <string name="svc_search">Find instructions for this car</string>
 </resources>

@@ -38,6 +38,11 @@ class HealthMonitor(private val obd: ObdManager, private val settings: AppStore)
             combine(obd.state, settings.healthBackground) { st, bg -> st is ConnectionState.Connected && bg }
                 .collect { on -> obd.setBackgroundDemand(if (on) HealthKeys.BACKGROUND.toSet() else emptySet(), HealthKeys.BACKGROUND_INTERVAL_MS) }
         }
+        // »Beri vse« (FS-ELM-09): vsi podprti senzorji in hibridni podatki, tudi neprikazani
+        scope.launch {
+            combine(obd.state, settings.readAll) { st, all -> st is ConnectionState.Connected && all }
+                .collect { on -> obd.setReadAll(on); obd.setHybridDemand("read-all", on) }
+        }
         scope.launch {
             var wasConnected = false
             while (true) {

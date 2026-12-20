@@ -167,7 +167,7 @@
     <string name="disclaimer_text">Les données et explications affichées sont indicatives. Les valeurs dépendent du véhicule et de l’adaptateur ; pour le diagnostic et les réparations, adressez-vous à un garage. L’application ne remplace pas les voyants du véhicule.</string>
     <string name="privacy_text">Confidentialité : les réglages et résultats de mesure restent uniquement sur ce téléphone. L’application n’utilise Internet que pour deux choses : la recherche en ligne que vous lancez dans les données du véhicule (elle n’envoie que le VIN ou la marque, le modèle et l’année) et la vérification et le téléchargement d’une nouvelle version depuis GitHub (aucune donnée sur vous ou la voiture ; désactivable dans les Réglages).</string>
     <string name="whats_new_title">Nouveautés de %1$s</string>
-    <string name="whats_new_text">Nouveau dans 2.1.5 :\n• Couple et puissance du moteur en direct sur un même graphique – dans le temps ou selon le régime (comme sur un banc), avec les maxima du trajet\n• Votre graphique : jusqu’à 4 capteurs ensemble, aussi sur Ma page\n• Codes de tous les calculateurs pour VW/Audi/Škoda/Seat, Hyundai/Kia, Ford/Mazda et Renault/Dacia (lecture seule, expérimental)\n• Ford/Mazda : aussi les calculateurs du bus MS-CAN avec un adaptateur compatible (p. ex. OBDLink MX+)\n• Test de batterie hybride : résistance interne de chaque bloc en roulant\n• Hybride : part de conduite moteur arrêté\n• Les valeurs fixes (type de carburant, couple de référence) n’ont plus de graphique</string>
+    <string name="whats_new_text">Nouveau dans la 2.1.6 :\n• Lire tout ce que la voiture envoie : un nouveau réglage lit tous les capteurs pris en charge et les données hybrides, même hors de l’écran – les graphiques ont toujours un historique\n• Hybride : puissance et courant de la batterie sans signe moins ; un mot et une couleur indiquent le sens\n• Hybride : réservoir de carburant sur le schéma de la transmission\n• Indicateur d’entretien : explication et bouton pour trouver la procédure de votre voiture</string>
     <string name="licenses_title">Bibliothèques open source</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) et Kotlin / kotlinx.coroutines – licence Apache 2.0. Les graphiques et cadrans sont développés sur mesure. L’application est gratuite, sans publicité ni traceur.</string>
     <string name="category_all">Tous</string>
@@ -827,4 +827,9 @@
     <string name="cc_add">Ajouter un capteur</string>
     <string name="cc_scaled">Chaque courbe est étirée sur sa propre plage (entre parenthèses) ; les hauteurs ne sont donc pas comparables entre elles – comparez quand les choses changent.</string>
     <string name="cc_remove">Retirer %1$s du graphique</string>
+    <string name="read_all">Lire tout ce que la voiture envoie</string>
+    <string name="read_all_text">Tous les capteurs pris en charge par la voiture et les données du système hybride sont lus en permanence, même hors de l’écran. Les capteurs et graphiques ont ainsi toujours des données récentes. Les capteurs affichés se mettent à jour un peu plus lentement, surtout avec les adaptateurs basiques.</string>
+    <string name="svc_title">Indicateur d’entretien</string>
+    <string name="svc_text">L’application ne réinitialise pas l’indicateur d’entretien, car cela reviendrait à écrire dans le combiné d’instruments. Sur la plupart des voitures, vous le réinitialisez vous-même, contact mis, dans le menu de réglages du combiné ou avec le bouton du compteur journalier. Les étapes exactes figurent dans le manuel du véhicule.</string>
+    <string name="svc_search">Chercher la procédure pour cette voiture</string>
 </resources>

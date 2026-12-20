@@ -187,7 +187,7 @@ private fun flowSpeed(kw: Double?, on: Boolean) = if (!on) 0f else 14f + abs(kw 
  * MG1 in MG2 sta oznaki iz servisnih priročnikov in se ne prevajata.
  */
 @Composable
-fun HybridDiagram(d: HybridData, mode: HybridMode, engineRpm: Double?, kmh: Double?, modifier: Modifier = Modifier) {
+fun HybridDiagram(d: HybridData, mode: HybridMode, engineRpm: Double?, kmh: Double?, fuelPct: Double? = null, modifier: Modifier = Modifier) {
     val c = flowColors()
     val soc by animateFloatAsState(((d.socShown ?: 0.0) / 100).toFloat().coerceIn(0f, 1f), tween(600), label = "soc")
     val engineOn = (engineRpm ?: 0.0) > 400
@@ -196,6 +196,8 @@ fun HybridDiagram(d: HybridData, mode: HybridMode, engineRpm: Double?, kmh: Doub
     val ev = if (charge) c.regen else c.electric
     val names = listOf(stringResource(R.string.hyb_engine), stringResource(R.string.drv_inverter), stringResource(R.string.drv_hv))
     val kw = d.powerKw
+    val st = LocalStatus.current
+    val fuelName = stringResource(R.string.drv_fuel).uppercase()
     val desc = modeText(mode) + ". " + names[2] + " " + (d.socShown?.let { Fmt.num(it, 0) + " %" } ?: "–")
     Sheet(desc, flowSpeed(kw, mode != HybridMode.STOPPED), modifier) {
         val drive = mode == HybridMode.EV || mode == HybridMode.ENGINE_AND_MOTOR
@@ -226,7 +228,15 @@ fun HybridDiagram(d: HybridData, mode: HybridMode, engineRpm: Double?, kmh: Doub
         text("DC/AC", 244f, 143f, 10f, k.text, 40f, spacing = 0.2f)
         text(names[1].uppercase(), 244f, 166f, 9.5f, k.muted, 80f)
         battery(34f, 126f, 70f, 44f, 6, soc, if (soc < 0.35f) c.engine else ev, names[2], terminalRight = true)
-        if (kw != null && abs(kw) >= 0.5 && battery) text((if (kw < 0) "−" else "") + Fmt.num(abs(kw), 1) + " kW", 165f, 140f, 12.5f, ev, 80f, spacing = 0f)
+        // brez predznaka: smer povesta barva (zelena = polnjenje) in puščica na lestvici pod risbo
+        if (kw != null && abs(kw) >= 0.5 && battery) text(Fmt.num(abs(kw), 1) + " kW", 165f, 140f, 12.5f, ev, 80f, spacing = 0f)
+        // rezervoar (PID 2F), le če ga vozilo pošilja
+        fuelPct?.let { f ->
+            box(28f, 54f, 52f, 34f)
+            scope.drawRect(st.info.copy(alpha = 0.3f), o(31f, 57f), Size(46f * (f / 100).toFloat().coerceIn(0f, 1f) * u, 28f * u))
+            text(Fmt.num(f, 0) + " %", 54f, 71f, 12f, k.text, 46f, spacing = 0f)
+            text(fuelName, 54f, 100f, 9.5f, k.muted, 56f)
+        }
     }
 }
 
@@ -258,7 +268,7 @@ fun ElectricDiagram(d: HybridData, mode: HybridMode, rearMotor: Boolean, volts: 
         text("DC/AC", ix + 20f, 115f, 10f, k.text, 36f, spacing = 0.2f)
         text(names[0].uppercase(), ix + 20f, 137f, 9.5f, k.muted, 70f)
         battery(bx, 82f, 178f, 66f, 12, soc, if (soc < 0.15f) c.engine else col, names[1], terminalRight = !rearMotor)
-        if (kw != null && abs(kw) >= 0.5) text((if (kw < 0) "−" else "") + Fmt.num(abs(kw), 1) + " kW", if (rearMotor) mx + 48f else mx - 48f, 62f, 12.5f, col, 60f, spacing = 0f)
+        if (kw != null && abs(kw) >= 0.5) text(Fmt.num(abs(kw), 1) + " kW", if (rearMotor) mx + 48f else mx - 48f, 62f, 12.5f, col, 60f, spacing = 0f)
         twelveVolt(volts)
     }
 }

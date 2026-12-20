@@ -167,7 +167,7 @@
     <string name="disclaimer_text">Os dados e as explicações apresentados são indicativos. Os valores dependem do veículo e do adaptador; para diagnóstico e reparação, recorra a uma oficina. A app não substitui as luzes de aviso do veículo.</string>
     <string name="privacy_text">Privacidade: as definições e os resultados de medição ficam apenas neste telemóvel. A app só usa a internet para duas coisas: quando prime uma pesquisa online nos dados do veículo (envia apenas o VIN ou a marca, o modelo e o ano) e para verificar e transferir uma nova versão do GitHub (sem dados sobre si ou o carro; pode desativar nas Definições).</string>
     <string name="whats_new_title">Novidades na %1$s</string>
-    <string name="whats_new_text">Novidades na 2.1.5:\n• Binário e potência do motor em direto num só gráfico – ao longo do tempo ou por rotações (como num banco), com os máximos da viagem\n• O seu gráfico: até 4 sensores juntos, também na Minha página\n• Códigos de todas as centralinas para VW/Audi/Škoda/Seat, Hyundai/Kia, Ford/Mazda e Renault/Dacia (só leitura, experimental)\n• Ford/Mazda: também centralinas no barramento MS-CAN com um adaptador compatível (p. ex. OBDLink MX+)\n• Teste da bateria híbrida: resistência interna de cada bloco durante a condução\n• Híbrido: percentagem de condução com o motor desligado\n• Valores fixos (tipo de combustível, binário de referência) já não têm gráfico</string>
+    <string name="whats_new_text">Novidades na 2.1.6:\n• Ler tudo o que o carro envia: uma nova definição lê todos os sensores suportados e os dados híbridos, mesmo fora do ecrã – os gráficos têm sempre histórico\n• Híbrido: potência e corrente da bateria sem sinal de menos; uma palavra e uma cor indicam o sentido\n• Híbrido: depósito de combustível no esquema da transmissão\n• Indicador de revisão: explicação e botão para procurar instruções para o seu carro</string>
     <string name="licenses_title">Bibliotecas de código aberto</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) e Kotlin / kotlinx.coroutines – licença Apache 2.0. Gráficos e mostradores são feitos à medida. A app é gratuita e não tem publicidade nem rastreamento.</string>
     <string name="category_all">Todos</string>
@@ -827,4 +827,9 @@
     <string name="cc_add">Adicionar sensor</string>
     <string name="cc_scaled">Cada curva é esticada ao seu próprio intervalo (entre parênteses), por isso as alturas não são comparáveis entre si – compare quando as coisas mudam.</string>
     <string name="cc_remove">Remover %1$s do gráfico</string>
+    <string name="read_all">Ler tudo o que o carro envia</string>
+    <string name="read_all_text">Todos os sensores suportados pelo carro e os dados do sistema híbrido são lidos sempre, mesmo fora do ecrã. Assim, sensores e gráficos têm sempre dados recentes. Os sensores no ecrã atualizam-se um pouco mais devagar, sobretudo com adaptadores básicos.</string>
+    <string name="svc_title">Indicador de revisão</string>
+    <string name="svc_text">A aplicação não repõe o indicador de revisão, porque isso significaria escrever no painel de instrumentos. Na maioria dos carros repõe-no você mesmo, com a ignição ligada, no menu de definições do painel ou com o botão do conta-quilómetros parcial. Os passos exatos estão no manual do veículo.</string>
+    <string name="svc_search">Procurar instruções para este carro</string>
 </resources>

@@ -95,6 +95,8 @@ fun ClearCodesPane(app: AppServices) {
         // Toyota / Lexus: drugi krmilniki (odločitev lastnika 8. 12. 2026)
         if (rememberToyotaEnabled(app) && app.obd.canAddressEcus) EcuClearSection(app, moving)
 
+        ServiceReminderCard()
+
         result?.let { (r, before) ->
             when (r) {
                 ClearResult.Cleared -> Notice(
@@ -143,3 +145,26 @@ fun ClearCodesPane(app: AppServices) {
         dismissButton = { TextButton(onClick = { step = 0 }) { Text(stringResource(R.string.cancel)) } },
     )
 }
+
+/**
+ * Servisni opomnik (odločitev lastnika 20. 12. 2026): aplikacija ga ne ponastavi (to bi bilo pisanje v instrumentno
+ * ploščo), ponudi le pojasnilo in iskanje uradnih navodil za izbrano vozilo – brez izmišljenih korakov po modelih.
+ */
+@Composable
+private fun ServiceReminderCard() {
+    val ctx = si.whitesmoke.obd.ui.LocalPlatform.current
+    val car = si.whitesmoke.obd.ui.components.LocalVehicle.current
+    val sl = si.whitesmoke.obd.i18n.Lang.current == si.whitesmoke.obd.i18n.AppLanguage.SL
+    SectionCard {
+        Text(stringResource(R.string.svc_title), fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.svc_text), style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = { ctx.webSearch(serviceResetQuery(car?.make, car?.spec?.model, car?.year, sl)) }) {
+            Text(stringResource(R.string.svc_search))
+        }
+    }
+}
+
+/** Iskalni niz za navodila (znamka, model, letnik – brez VIN). */
+internal fun serviceResetQuery(make: String?, model: String?, year: Int?, slovenian: Boolean): String =
+    (listOfNotNull(make, model, year?.toString()) + if (slovenian) listOf("ponastavitev servisnega opomnika") else listOf("service reminder reset"))
+        .joinToString(" ")
