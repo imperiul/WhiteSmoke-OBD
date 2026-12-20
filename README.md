@@ -21,8 +21,13 @@ plain language. No ads, no tracking, no account. Licensed under Apache 2.0 – u
 <p align="center">
 <img src="docs/promo/02-diagnosis.png" width="200" alt="Trouble codes with causes and fixes">
 <img src="docs/promo/03-performance.png" width="200" alt="0–100 km/h measurement with split times and chart">
-<img src="docs/promo/04-sensors.png" width="200" alt="Sensors with plain-language explanations">
+<img src="docs/promo/04-sensors.png" width="200" alt="Engine torque and power drawn live on one chart">
 <img src="docs/promo/05-hud.png" width="200" alt="Mirrored head-up display for the windscreen">
+</p>
+<p align="center">
+<img src="docs/promo/09-combined.png" width="200" alt="Build your own chart with up to four sensors">
+<img src="docs/promo/10-control-units.png" width="200" alt="Trouble codes from all control units">
+<img src="docs/promo/11-battery-test.png" width="200" alt="Hybrid battery test with internal resistance per block">
 </p>
 
 Screenshots show the built-in demo vehicle (simulated data).
