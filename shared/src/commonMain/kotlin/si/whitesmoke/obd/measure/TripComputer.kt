@@ -19,7 +19,14 @@ class TripComputer(private val petrolEstimate: Boolean) {
         /** trenutna poraba v L/h (tudi v prostem teku) */
         val instantLph: Double? = null,
         val fuelEstimated: Boolean = false,
+        /** vožnja z ugasnjenim motorjem (hibrid, FS-POT-02): čas in pot, ko se avto pelje, vrtljaji pa so pod 100 */
+        val evS: Double = 0.0,
+        val evKm: Double = 0.0,
+        /** čas vožnje, ko so bili vrtljaji znani (osnova za delež) */
+        val rpmDrivingS: Double = 0.0,
     ) {
+        /** delež časa vožnje brez motorja v %; null, dokler ni vsaj pol minute vožnje z znanimi vrtljaji */
+        val evSharePct: Double? get() = if (rpmDrivingS >= 30) evS / rpmDrivingS * 100 else null
         val avgKmh: Double? get() = if (drivingS > 10) distanceKm / (drivingS / 3600) else null
         val avgL100: Double? get() = if (fuelL != null && distanceKm > 0.5) fuelL / distanceKm * 100 else null
     }
@@ -49,7 +56,7 @@ class TripComputer(private val petrolEstimate: Boolean) {
         else -> null
     }
 
-    fun feed(tMs: Double, kmh: Double?, fuelRate: Double?, mafGs: Double?): State {
+    fun feed(tMs: Double, kmh: Double?, fuelRate: Double?, mafGs: Double?, rpm: Double? = null): State {
         val l = lph(fuelRate, mafGs)
         val prevT = lastT
         var s = state
@@ -57,7 +64,12 @@ class TripComputer(private val petrolEstimate: Boolean) {
             val dt = ((tMs - prevT) / 1000).coerceAtMost(10.0) // vrzel v podatkih ne šteje kot vožnja
             if (kmh != null) {
                 val v0 = lastKmh ?: kmh
-                s = s.copy(distanceKm = s.distanceKm + (v0 + kmh) / 2 * dt / 3600, drivingS = s.drivingS + if (kmh > 1) dt else 0.0)
+                val km = (v0 + kmh) / 2 * dt / 3600
+                s = s.copy(distanceKm = s.distanceKm + km, drivingS = s.drivingS + if (kmh > 1) dt else 0.0)
+                if (rpm != null && kmh > 1) {
+                    val off = rpm < 100
+                    s = s.copy(rpmDrivingS = s.rpmDrivingS + dt, evS = s.evS + if (off) dt else 0.0, evKm = s.evKm + if (off) km else 0.0)
+                }
             }
             if (l != null) {
                 val f0 = lastLph ?: l.first

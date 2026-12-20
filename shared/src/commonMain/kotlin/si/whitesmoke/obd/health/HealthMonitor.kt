@@ -66,7 +66,8 @@ class HealthMonitor(private val obd: ObdManager, private val settings: AppStore)
                     storedCodes = dtc?.byKind?.get(DtcKind.STORED).orEmpty(),
                     pendingCodes = dtc?.byKind?.get(DtcKind.PENDING).orEmpty(),
                     reportedFuel = obd.engine.value.let { f -> FuelType.reported(f.fuelCode, f.diesel) },
-                    otherCodes = obd.ecuCodes.value.values.filterIsInstance<EcuDtc.Codes>().flatMap { it.codes },
+                    otherCodes = obd.ecuCodes.value.values.filterIsInstance<EcuDtc.Codes>().flatMap { it.codes } +
+                        obd.modules.value?.results?.filterKeys { it.kind != si.whitesmoke.obd.obd.modules.ModuleKind.ENGINE }?.values?.flatMap { it.codes }.orEmpty(),
                     monitor = (obd.monitor.value as? MonitorResult.Tests)?.tests.orEmpty(),
                     drives = if (demo) emptyList() else settings.drives.value,
                 ))

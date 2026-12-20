@@ -57,6 +57,6 @@ class SeriesAndWarmUpTest {
 
     @Test fun newReadOnlyCommands() {
         listOf("STI", "STDI", "010C0D05", "010C0D050B0F11", "020000", "020C00").forEach { assertTrue(it, CommandPolicy.isAllowed(it)) }
-        listOf("STP53", "STPX", "STSBR2000000", "STSLCS", "010C0D050B0F110405", "020C01", "02", "0100FFF").forEach { assertFalse(it, CommandPolicy.isAllowed(it)) }
+        listOf("STP33", "STPX", "STSBR2000000", "STSLCS", "010C0D050B0F110405", "020C01", "02", "0100FFF").forEach { assertFalse(it, CommandPolicy.isAllowed(it)) }
     }
 }

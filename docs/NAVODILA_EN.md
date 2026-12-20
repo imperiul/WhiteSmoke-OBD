@@ -1,8 +1,8 @@
 # WhiteSmoke OBD – user guide
 
-> This guide covers version 2.1.3. New in this version: vehicle functions such as lights, doors and climate (7.4), battery
-> health from cells or blocks and electric motor power (7.1), and sending a report to the developer (12). The app no longer offers what your
-> car does not support. See the release notes on GitHub for the full list.
+> This guide covers version 2.1.5. New in this version: live engine torque and power and your own combined chart (4),
+> codes from all control units of several makes, including the MS-CAN bus on Ford/Mazda (6), and the hybrid battery test (7.1).
+> See the release notes on GitHub for the full list.
 
 ## 1. What is WhiteSmoke OBD
 
@@ -23,7 +23,7 @@ Every value has a short explanation of what it means and which values are normal
 This section describes Android. For the **iPhone**, see chapter 11. Step-by-step instructions for both, with
 screens to expect and troubleshooting, are also in `INSTALL.md` on the project's GitHub page.
 
-1. Download `WhiteSmokeOBD-2.1.3-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
+1. Download `WhiteSmokeOBD-2.1.5-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
    cloud …).
 2. Open it. The phone asks you to allow "Install unknown apps" for the app you opened the file with (e.g. Files) –
    allow it.
@@ -193,7 +193,17 @@ When the adapter is connected, some special cards are at the top of the list (yo
   socket is approximate (±0.2 V).
 - **Trip computer:** distance driven, driving time, average speed, current and average fuel consumption. If the car
   does not send fuel consumption, the app estimates it for petrol engines from the air flow (marked "estimate"); if that is not possible either, only distance and time are shown. The
-  **Reset** button starts again.
+  **Reset** button starts again. On a hybrid there is an extra line, **Driving with engine off** – how much of the time
+  (in %) and how many kilometres you drove on electricity alone.
+- **Engine torque and power** (if the car sends them): the current torque (Nm) and power (kW and hp) with a chart on
+  which both are drawn live. **Over time** shows the last minute (or the chosen period), **By engine speed** shows a
+  curve like a dynamometer. Below the chart are the highest power and torque of this drive. The app calculates the
+  values from the engine control unit's data (marked "calculated") – this is engine power; at the wheels it is a bit lower.
+- **Build your own chart:** pick up to 4 sensors (or a suggestion, e.g. speed + rpm) and follow them together. With two,
+  each has its own axis with values; with three or four each curve is stretched to its own range, so you can see what
+  changes at the same time. You can add the chart to My view as well.
+
+Values that do not change (fuel type, reference torque …) are read once and have no chart.
 
 **Recording:** the **Record to CSV** button writes all displayed sensors to a CSV file (time, code, name, value, unit; no
 location). **Stop and share** lets you choose where to send the file (e-mail, Drive …) – you can open it in a
@@ -373,8 +383,13 @@ Diagnosis → **Faults** → **Read codes**. For every code (e.g. P0420) you see
 drove, how hard it worked. Tap **Read** to see it; it helps a mechanic find the cause.
 
 **Other control units (Toyota / Lexus, experimental):** the app can also read codes from ABS/VSC, airbags, the hybrid system,
-the high-voltage battery, the instrument cluster and the air conditioning. On other makes only the codes available through
-generic OBD2 are read.
+the high-voltage battery, the instrument cluster and the air conditioning.
+
+**All control units (other makes, experimental):** **Read all control units** reads the codes of the engine, gearbox and other
+standard OBD units, and for VW/Audi/Škoda/Seat, Hyundai/Kia, Ford/Mazda and Renault/Dacia also ABS/ESP, airbags, instrument
+cluster, body electronics and air conditioning. Only units that answer are shown. On Ford and Mazda some units sit on a second
+bus (MS-CAN) that only an adapter supporting it can reach (e.g. OBDLink MX+); with a basic adapter the app says so and everything
+else works the same. These codes are read only; they cannot be cleared.
 
 You clear codes in the separate **Clear codes** tab (6.4).
 
@@ -451,6 +466,11 @@ or **Hybrid system**:
   **battery blocks** instead of cells; larger blocks are converted to the same size so they can be compared.
 - **Temperatures** of the battery, motor and inverter, and an estimate of the **battery internal resistance** – accelerate and
   brake moderately a few times to get it. Its trend over the years matters, not a single value.
+- **Battery test:** tap **Start test**, then drive normally and accelerate firmly a few times and slow down with regenerative
+  braking – only where it is safe and legal, and without looking at the phone. Once there are enough readings at different
+  currents (usually a few minutes), the app calculates the internal resistance of every block and shows whether one stands out
+  (up to 25 % above the others is good, up to 50 % fair, more is weak). It compares the blocks of your own car; it is not factory
+  data, and all resistances are higher in the cold.
 
 What the car does not send is not shown.
 

@@ -67,6 +67,8 @@ import si.whitesmoke.obd.obd.ev.HvChooser
 import si.whitesmoke.obd.obd.ev.HvFamily
 import si.whitesmoke.obd.obd.pid.PidKeys
 import si.whitesmoke.obd.obd.toyota.CellBalance
+import si.whitesmoke.obd.obd.toyota.BatteryTest
+import si.whitesmoke.obd.ui.components.Button
 import si.whitesmoke.obd.obd.toyota.HybridData
 import si.whitesmoke.obd.obd.toyota.HybridFlow
 import si.whitesmoke.obd.obd.toyota.HybridHealth
@@ -216,6 +218,7 @@ fun HybridScreen(app: AppServices) {
             if (d.hvCurrent != null && (d.comparable.isNotEmpty() || d.cellSpread != null)) CellHealthCard(d)
             if (d.soh != null) SohCard(d.soh)
             if (d.comparable.isNotEmpty() || d.cellSpread != null) CellsCard(d)
+            if (d.hvCurrent != null && d.comparable.size >= 4) BatteryTestCard(app, d)
             HealthCard(d, ev)
             TemperatureCard(d, ev)
             DetailsCard(d, toyota)
@@ -485,6 +488,85 @@ private fun VoltageBars(v: List<Double>, weakColor: Color, @Suppress("UNUSED_PAR
         }
     }
     Text(stringResource(R.string.drv_cells_dev), style = MaterialTheme.typography.bodySmall, color = c.muted)
+}
+
+/**
+ * Test baterije (FS-TOY-10): med vožnjo zbere napetosti blokov ali celic pri različnih tokovih in za vsak blok izračuna
+ * notranjo upornost. Izračun je primerjava blokov istega avta, ne tovarniški podatek (oznaka »izračun«).
+ */
+@Composable
+private fun BatteryTestCard(app: AppServices, d: HybridData) {
+    val test by app.obd.batteryTest.collectAsStateWithLifecycle()
+    val t = test
+    val st = LocalStatus.current
+    val blocks = d.cells.size < 4 && d.blocks.isNotEmpty()
+    SectionCard(title = stringResource(R.string.bt_title), basis = Basis.BATTERY_TEST) {
+        Text(stringResource(R.string.bt_text), style = MaterialTheme.typography.bodySmall)
+        when {
+            t == null -> {
+                Text(stringResource(R.string.bt_safety), style = MaterialTheme.typography.bodySmall, color = st.warn)
+                Button(onClick = { app.obd.startBatteryTest() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.bt_start)) }
+            }
+            t.running && t.result == null -> {
+                Text(stringResource(R.string.bt_steps), style = MaterialTheme.typography.bodyMedium)
+                LinearProgressIndicator(progress = { t.progress.toFloat() }, modifier = Modifier.fillMaxWidth())
+                Text(stringResource(R.string.bt_progress, t.samples, BatteryTest.MIN_SAMPLES, Fmt.num(t.maxA - t.minA, 0), Fmt.num(BatteryTest.MIN_SPREAD_A, 0)),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = { app.obd.stopBatteryTest() }) { Text(stringResource(R.string.bt_stop)) }
+            }
+            t.result == null -> {
+                Notice(stringResource(R.string.bt_not_enough), NoticeKind.WARN)
+                OutlinedButton(onClick = { app.obd.startBatteryTest() }) { Text(stringResource(R.string.bt_again)) }
+            }
+            else -> {
+                val r = t.result
+                GradeScale(CellBalance.Grade.valueOf(r.grade.name))
+                BlockResistance(r, blocks)
+                Text(stringResource(R.string.bt_median, Fmt.num(r.medianMilliOhm, if (r.medianMilliOhm < 10) 2 else 1)), style = MaterialTheme.typography.bodySmall)
+                r.restSpreadMv?.let { Text(stringResource(R.string.bt_rest_spread, Fmt.num(it, 0)), style = MaterialTheme.typography.bodySmall) }
+                r.loadSpreadMv?.let { Text(stringResource(R.string.bt_load_spread, Fmt.num(it, 0)), style = MaterialTheme.typography.bodySmall) }
+                Text(stringResource(R.string.bt_basis, r.samples, Fmt.num(r.currentSpreadA, 0)), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (t.running) OutlinedButton(onClick = { app.obd.stopBatteryTest() }) { Text(stringResource(R.string.bt_stop)) }
+                    else OutlinedButton(onClick = { app.obd.startBatteryTest() }) { Text(stringResource(R.string.bt_again)) }
+                }
+            }
+        }
+    }
+}
+
+/** Upornost vsakega bloka kot vodoravni stolpec; odstopanje od srednje vrednosti z besedo in barvo. */
+@Composable
+private fun BlockResistance(r: BatteryTest.Result, blocks: Boolean) {
+    val st = LocalStatus.current
+    val max = r.units.mapNotNull { it.milliOhm }.maxOrNull() ?: return
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        r.units.forEach { u ->
+            val color = when (u.grade) { BatteryTest.Grade.WEAK -> st.danger; BatteryTest.Grade.FAIR -> st.warn; else -> st.ok }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(if (blocks) R.string.bt_block else R.string.bt_cell, u.index + 1), style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.width(72.dp), maxLines = 1)
+                Box(Modifier.weight(1f).height(10.dp).background(track)) {
+                    val f = ((u.milliOhm ?: 0.0) / max).toFloat().coerceIn(0f, 1f)
+                    if (u.milliOhm != null) Box(Modifier.fillMaxWidth(f).height(10.dp).background(color))
+                }
+                val text = u.milliOhm?.let { m ->
+                    Fmt.num(m, if (m < 10) 2 else 1) + " mΩ" + (u.deviation?.takeIf { it >= BatteryTest.FAIR_FROM }?.let { "  +" + Fmt.num(it * 100, 0) + " %" } ?: "")
+                } ?: "–"
+                Text(text, style = MaterialTheme.typography.bodySmall, color = if ((u.grade ?: BatteryTest.Grade.GOOD) == BatteryTest.Grade.GOOD) MaterialTheme.colorScheme.onSurface else color,
+                    modifier = Modifier.width(112.dp).padding(start = 8.dp), maxLines = 1)
+            }
+        }
+    }
+    r.weakest?.let { w ->
+        val u = r.units[w]
+        if (u.grade != null && u.grade != BatteryTest.Grade.GOOD) Text(
+            stringResource(if (blocks) R.string.bt_weakest_block else R.string.bt_weakest_cell, w + 1, Fmt.num((u.deviation ?: 0.0) * 100, 0)),
+            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = if (u.grade == BatteryTest.Grade.WEAK) st.danger else st.warn,
+        )
+    }
 }
 
 /** Tri stopnje (dobro, zmerno, slabo) kot lestvica z besedami; dosežena je obarvana in ima ikono. */

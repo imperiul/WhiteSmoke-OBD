@@ -45,10 +45,13 @@ Screenshots show the built-in demo vehicle (simulated data).
 - **Vehicle functions (experimental):** lights, indicators, doors, locking, seat belts, heating and climate for many makes, as far
   as the car sends them. Read only ([list](docs/NAVODILA_EN.md#74-vehicle-functions)).
 - **Sensors:** ~200 parameters (the whole SAE J1979 standard) with normal ranges and a page that explains what, how much, why,
-  when and how; charts from 60 s to 1 h, compass with the path driven, CSV recording and HUD (mirrored) mode.
+  when and how; charts from 60 s to 1 h, your own chart with up to 4 sensors, live engine torque and power (over time or by
+  rpm, like a dynamometer), compass with the path driven, CSV recording and HUD (mirrored) mode.
 - **Diagnosis:** overview by vehicle system, warnings and predictions, trouble codes with explanations, causes and fixes,
   conditions at the fault (freeze frame), self-tests (misfires per cylinder), readiness for the roadworthiness test, a report
-  for a mechanic. On Toyota/Lexus also the codes of ABS/VSC, airbags, hybrid system and more.
+  for a mechanic. Codes from all control units (ABS/ESP, airbags, cluster, body, climate) for VW group, Hyundai/Kia, Ford/Mazda
+  (including the MS-CAN bus with an adapter that supports it, e.g. OBDLink MX+) and Renault/Dacia – read only, experimental;
+  on Toyota/Lexus also ABS/VSC, airbags, hybrid system and more. Hybrid battery test with internal resistance per block.
 - **Performance:** 0–100 km/h, 0–402 m, custom ranges and distances, split times, five chart types, braking
   distance and target braking. Compare your cars side by side (up to six runs) in a table and on one chart. Results are for information only.
 - **Vehicles:** recognition from VIN, several vehicle profiles; engine data from free public sources (RDW, EPA, NHTSA)

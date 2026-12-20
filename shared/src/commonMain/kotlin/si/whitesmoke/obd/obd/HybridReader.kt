@@ -15,6 +15,7 @@ import si.whitesmoke.obd.obd.ev.HvDecoder
 import si.whitesmoke.obd.obd.ev.HvKey
 import si.whitesmoke.obd.obd.ev.HvVariant
 import si.whitesmoke.obd.obd.toyota.BatteryResistance
+import si.whitesmoke.obd.obd.toyota.BatteryTest
 import si.whitesmoke.obd.obd.toyota.CellBalance
 import si.whitesmoke.obd.obd.toyota.HybridData
 import si.whitesmoke.obd.obd.toyota.ToyotaEcu
@@ -53,6 +54,35 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
         b.add(a, v.takeIf { fresh })
         return b.result
     }
+    // ------------------------------------------------------------------ test baterije (FS-TOY-10)
+
+    @Volatile private var test: BatteryTest? = null
+    private val _test = MutableStateFlow<BatteryTest.State?>(null)
+    /** stanje testa baterije; null = test ni bil zagnan */
+    val testState: StateFlow<BatteryTest.State?> = _test.asStateFlow()
+
+    fun startTest() { test = BatteryTest(); publishTest(true) }
+
+    /** Ustavi test; izračun (če ga je dovolj) ostane prikazan. */
+    fun stopTest() { publishTest(false); test = null }
+
+    fun clearTest() { test = null; _test.value = null }
+
+    private fun publishTest(running: Boolean) {
+        val t = test ?: return
+        val d = _data.value
+        _test.value = BatteryTest.State(running, t.count, t.minA, t.maxA, t.progress, t.result(),
+            d?.comparable?.size ?: 0, d != null && d.cells.size < 4 && d.blocks.isNotEmpty())
+    }
+
+    /** Vzorec za test; [ampsBefore]/[ampsAfter] = tok pred in po branju napetosti. */
+    private fun feedTest(ampsBefore: Double?, ampsAfter: Double?, d: HybridData) {
+        val t = test ?: return
+        if (ampsBefore == null || ampsAfter == null || !cellsFresh) return
+        t.add(ampsBefore, ampsAfter, d.comparable)
+        publishTest(true)
+    }
+
     /** zaporedni neuspehi po identifikatorju (Toyota) */
     private val misses = concurrentMap<Int, Int>()
 
@@ -82,7 +112,7 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
 
     fun reset() {
         _data.value = null
-        misses.clear(); resistance.clear(); balance = null; hvMisses.clear(); hvSign.clear()
+        misses.clear(); resistance.clear(); balance = null; hvMisses.clear(); hvSign.clear(); test = null; _test.value = null
         hvActive = null; hvNextProbeMs = 0.0; lastSlowMs = 0.0
     }
 
@@ -144,7 +174,8 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
         val slow = now - lastSlowMs >= SLOW_MS
         if (slow) lastSlowMs = now
         val before = (_data.value ?: HybridData()).let { if (hvSign.inverted && it.hvCurrent != null) it.copy(hvCurrent = -it.hvCurrent) else it }
-        var d = readHv(bus, v, if (slow) v.commands else v.fast, before)
+        // med testom baterije se celice berejo vsak krog
+        var d = readHv(bus, v, if (slow || test != null) v.commands else v.fast, before)
         val u = d.hvVoltage; val a = d.hvCurrent
         if (u != null && a != null) {
             val was = hvSign.inverted
@@ -160,6 +191,7 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
             return
         }
         if (hvChoice == choice) _data.value = d.copy(variant = v.id, responding = true, resistanceMilliOhm = resistance.milliOhm, balance = rate(d))
+        if (hvChoice == choice) feedTest(d.hvCurrent, d.hvCurrent, d)
     }
 
     /** Zajem za razvijalca pri drugih znamkah (FS-EV-06): surovi odgovori vseh znanih zapisov izbrane znamke. */
@@ -221,14 +253,30 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
                 bus.log(tr("Toyota ${ecu.tx} ${did.hex(4)}: ni podatka – ne berem več", "Toyota ${ecu.tx} ${did.hex(4)}: no data – no longer read"))
             }
         }
+        // test baterije: napetosti blokov ali celic vsak krog, tok tik pred in tik po njih (FS-TOY-10)
+        var before: Double? = null; var after: Double? = null
+        val testing = test != null && !slow
         bus.withEcu(ToyotaEcu.HYBRID) { s ->
             ToyotaHybridCatalog.fastHybrid.forEach { read(s, ToyotaEcu.HYBRID, it, 1_000) }
+            if (testing && d.blocks.isNotEmpty()) {
+                before = d.hvCurrent
+                read(s, ToyotaEcu.HYBRID, ToyotaHybridCatalog.BLOCK_VOLTAGES, 2_000)
+                read(s, ToyotaEcu.HYBRID, ToyotaHybridCatalog.HV_POWER, 1_000)
+                after = d.hvCurrent
+            }
             if (slow) ToyotaHybridCatalog.slowHybrid.forEach { read(s, ToyotaEcu.HYBRID, it, if (it == ToyotaHybridCatalog.BLOCK_VOLTAGES) 2_000 else 1_000) }
         }
         if (slow) bus.withEcu(ToyotaEcu.BATTERY) { s -> ToyotaHybridCatalog.slowBattery.forEach { read(s, ToyotaEcu.BATTERY, it, 2_000) } }
+        if (testing && d.blocks.isEmpty() && d.cells.isNotEmpty()) {
+            before = d.hvCurrent
+            bus.withEcu(ToyotaEcu.BATTERY) { s -> read(s, ToyotaEcu.BATTERY, ToyotaHybridCatalog.CELL_VOLTAGES, 2_000) }
+            bus.withEcu(ToyotaEcu.HYBRID) { s -> read(s, ToyotaEcu.HYBRID, ToyotaHybridCatalog.HV_POWER, 1_000) }
+            after = d.hvCurrent
+        }
         val u = d.hvVoltage; val a = d.hvCurrent
         if (u != null && a != null) resistance.add(u, a)
         _data.value = d.copy(unsupported = unsupported, responding = responding, resistanceMilliOhm = resistance.milliOhm, balance = rate(d))
+        if (before != null) feedTest(before, after, d)
     }
 
     /**

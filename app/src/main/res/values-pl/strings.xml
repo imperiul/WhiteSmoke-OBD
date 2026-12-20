@@ -167,7 +167,7 @@
     <string name="disclaimer_text">Wyświetlane dane i wyjaśnienia są orientacyjne. Wartości zależą od pojazdu i adaptera; w sprawie diagnozy i naprawy zwróć się do warsztatu. Aplikacja nie zastępuje kontrolek pojazdu.</string>
     <string name="privacy_text">Prywatność: ustawienia i wyniki pomiarów pozostają tylko na tym telefonie. Aplikacja korzysta z internetu tylko w dwóch celach: gdy naciśniesz wyszukiwanie online w danych pojazdu (wysyła tylko VIN lub markę, model i rok) oraz aby sprawdzić i pobrać nową wersję z GitHuba (bez danych o Tobie i aucie; można wyłączyć w Ustawieniach).</string>
     <string name="whats_new_title">Nowości w %1$s</string>
-    <string name="whats_new_text">Nowości 2.1.4:\n• Nowy wygląd: napęd jako schemat w obrysie auta (benzyna, diesel, hybryda, elektryk); wartości ze skalą i zielonym pasem normy\n• Aplikacja łączy dane jak mechanik: kody z kilku sterowników i odczyty na żywo prowadzą do jednego wniosku (np. wtryskiwacz w dieslu, kontrolki VSC/ABS z powodu usterki silnika, nieszczelność dolotu lub zasilanie paliwem, zatkany filtr cząstek stałych, przewód turbo)\n• Diesel: wypalanie i zapełnienie filtra cząstek stałych, kontrolka świec żarowych\n• Rodzaj paliwa i turbo są odczytywane z samego auta; wpis jest sprawdzany z autem\n• Zapisane kody błędów nie chowają się już za „wszystko w porządku”\n• Kafelek akumulatora pokazuje „nie ładuje” przy pracującym silniku\n• Ostrzeżenie o obrotach zimnego silnika dopiero po przekroczeniu limitu o ponad 10 %\n• Przetestowano na ponad 1600 symulowanych przypadkach (wiele marek, diesel, benzyna, hybrydy, elektryki)</string>
+    <string name="whats_new_text">Nowości w 2.1.5:\n• Moment obrotowy i moc silnika na żywo na jednym wykresie – w czasie lub według obrotów (jak na hamowni), z maksimami jazdy\n• Własny wykres: do 4 czujników razem, także na Mojej stronie\n• Kody ze wszystkich sterowników dla VW/Audi/Škoda/Seat, Hyundai/Kia, Ford/Mazda i Renault/Dacia (tylko odczyt, eksperymentalnie)\n• Ford/Mazda: także sterowniki na magistrali MS-CAN z obsługującym ją adapterem (np. OBDLink MX+)\n• Test baterii hybrydy: opór wewnętrzny każdego bloku podczas jazdy\n• Hybryda: udział jazdy z wyłączonym silnikiem\n• Wartości stałe (rodzaj paliwa, moment odniesienia) nie mają już wykresu</string>
     <string name="licenses_title">Biblioteki open source</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) oraz Kotlin / kotlinx.coroutines – licencja Apache 2.0. Wykresy i wskaźniki są wykonane samodzielnie. Aplikacja jest darmowa, bez reklam i śledzenia.</string>
     <string name="category_all">Wszystkie</string>
@@ -782,4 +782,49 @@
     <string name="drv_coast">Hamowanie silnikiem</string>
     <string name="home_band">zielony pas = norma</string>
     <string name="drv_cells_dev">Odchylenie od średniej (mV); w dół = słabsze</string>
+    <string name="mod_title">Kody ze wszystkich sterowników</string>
+    <string name="mod_text">Odczytuje kody błędów silnika, skrzyni biegów i innych sterowników znanych dla tej marki (ABS/ESP, poduszki, zestaw wskaźników, nadwozie, klimatyzacja). Tylko odczyt, eksperymentalnie; pokazywane są tylko sterowniki, które odpowiedzą.</string>
+    <string name="mod_obd_only">Dla tej marki aplikacja zna tylko standardowe sterowniki OBD (silnik, skrzynia biegów itp.).</string>
+    <string name="mod_read">Odczytaj wszystkie sterowniki</string>
+    <string name="mod_count">Odpowiedziało %1$d z %2$d znanych sterowników.</string>
+    <string name="mod_ms_missing">Niektóre sterowniki tego auta mogą być na drugiej magistrali (MS-CAN), do której ten adapter nie sięga. Potrzebny jest adapter z MS-CAN (np. z przełącznikiem HS/MS lub układem STN).</string>
+    <string name="mod_ms_tag">magistrala MS-CAN</string>
+    <string name="bt_title">Test baterii</string>
+    <string name="bt_text">Podczas jazdy porównuje bloki baterii przy różnym obciążeniu i oblicza opór wewnętrzny każdego z nich. Blok o wyraźnie większym oporze bardziej siada pod obciążeniem – to wczesny znak, że słabnie.</string>
+    <string name="bt_safety">Przyspieszaj i hamuj tylko tam, gdzie jest to bezpieczne i dozwolone. Nie patrz na telefon w czasie jazdy – test kończy się sam.</string>
+    <string name="bt_start">Rozpocznij test</string>
+    <string name="bt_stop">Zatrzymaj test</string>
+    <string name="bt_again">Powtórz test</string>
+    <string name="bt_steps">Jedź normalnie i kilka razy zdecydowanie przyspiesz, potem zwolnij z rekuperacją. Test wymaga różnych prądów – na biegu jałowym ani przy stałej prędkości nie postępuje.</string>
+    <string name="bt_progress">Pomiary: %1$d z %2$d · zakres prądu %3$s A (potrzeba co najmniej %4$s A)</string>
+    <string name="bt_not_enough">Za mało różnych obciążeń do obliczenia. Powtórz test z kilkoma zdecydowanymi przyspieszeniami i hamowaniami.</string>
+    <string name="bt_median">Typowy opór bloku: %1$s mΩ</string>
+    <string name="bt_rest_spread">Różnica napięć w spoczynku: %1$s mV</string>
+    <string name="bt_load_spread">Różnica napięć pod obciążeniem: %1$s mV</string>
+    <string name="bt_basis">Obliczono z %1$d pomiarów przy zakresie prądu %2$s A.</string>
+    <string name="bt_block">Blok %1$d</string>
+    <string name="bt_cell">Ogniwo %1$d</string>
+    <string name="bt_weakest_block">Blok %1$d ma o %2$s %% większy opór niż pozostałe</string>
+    <string name="bt_weakest_cell">Ogniwo %1$d ma o %2$s %% większy opór niż pozostałe</string>
+    <string name="est_battery_test">Napięcia bloków (lub ogniw) i prąd baterii wysyła samochód. Dla każdego bloku z co najmniej 30 pomiarów przy zakresie prądu co najmniej 40 A obliczamy, ile napięcia traci na każdy amper (opór wewnętrzny). Pomiary, w których prąd zbyt mocno zmienił się podczas odczytu, są odrzucane.\n\nOcena dobry / średni / słaby porównuje bloki tego samego auta: do 25 % powyżej typowej wartości – dobry, do 50 % – średni, więcej – słaby. To orientacyjne granice, nie dane fabryczne. W zimnie wszystkie opory są wyższe.</string>
+    <string name="tp_title">Moment obrotowy i moc silnika</string>
+    <string name="tp_torque">Moment</string>
+    <string name="tp_power">Moc</string>
+    <string name="tp_hp">KM</string>
+    <string name="tp_by_time">W czasie</string>
+    <string name="tp_by_rpm">Według obrotów</string>
+    <string name="tp_rpm_axis">obroty silnika (obr/min)</string>
+    <string name="tp_peak">Najwięcej w tej jeździe: %1$s kW (%2$s) przy %3$s obr/min · %4$s Nm przy %5$s obr/min</string>
+    <string name="tp_reset">Resetuj</string>
+    <string name="tp_hint">Aby uzyskać krzywą według obrotów, raz przyspiesz z pełnym gazem od niskich do wysokich obrotów na tym samym biegu – tylko na zamkniętym lub pustym odcinku, gdzie jest to bezpieczne i dozwolone. Podczas jazdy nie patrz na telefon.</string>
+    <string name="est_engine_power">Moment = (rzeczywisty moment % − tarcie %) × moment odniesienia ÷ 100; moc = moment × obroty ÷ 9549 = kW. Procenty, moment odniesienia i obroty wysyła sterownik silnika (SAE J1979, PID 62, 8E, 63 i 0C); jeśli nie wysyła tarcia, nic nie jest odejmowane.\n\nTo moment i moc na wale korbowym, obliczone przez sterownik; na kołach moc jest o około 10–15 % mniejsza. Dokładność zależy od sterownika – dobra do porównania tego samego auta w czasie, wobec hamowni tylko orientacyjna.</string>
+    <string name="src_app_calc">Żaden czujnik nie mierzy tej wartości: aplikacja oblicza ją z danych sterownika (dotknij „obliczenie”, aby zobaczyć jak).</string>
+    <string name="trip_ev">Jazda z wyłączonym silnikiem</string>
+    <string name="trip_ev_value">%1$s czasu · %2$s km</string>
+    <string name="est_ev_share">Czas i dystans liczymy, gdy auto jedzie (powyżej 1 km/h), a obroty silnika są poniżej 100 obr/min – silnik spalinowy jest wtedy wyłączony, auto jedzie na prądzie lub toczy się. Udział dotyczy czasu jazdy ze znanymi obrotami.\n\nObroty i prędkość wysyła samochód; dystans to prędkość × czas, więc może nieco różnić się od licznika.</string>
+    <string name="cc_title">Własny wykres</string>
+    <string name="cc_text">Wybierz do 4 czujników i obserwuj je razem na jednym wykresie – np. gaz, obroty i doładowanie, aby zobaczyć, jak reagują. Wybór zostaje zapisany; wykres można też dodać do Mojej strony.</string>
+    <string name="cc_add">Dodaj czujnik</string>
+    <string name="cc_scaled">Każda krzywa jest rozciągnięta na własny zakres (w nawiasie), więc wysokości nie są porównywalne – porównuj, kiedy coś się zmienia.</string>
+    <string name="cc_remove">Usuń %1$s z wykresu</string>
 </resources>

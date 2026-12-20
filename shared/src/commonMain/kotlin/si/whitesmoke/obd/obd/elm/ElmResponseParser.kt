@@ -54,7 +54,7 @@ object ElmResponseParser {
         }
         val dataLines = all.filter { line ->
             val u = line.uppercase()
-            noise.none { u.startsWith(it) } || (u == "OK" && cmdNorm.startsWith("AT"))
+            noise.none { u.startsWith(it) } || (u == "OK" && (cmdNorm.startsWith("AT") || cmdNorm.startsWith("ST")))
         }
         return ElmReply(command, raw, dataLines, status, elapsedMs, sampleTimeNanos)
     }

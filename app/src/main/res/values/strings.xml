@@ -175,7 +175,7 @@
     <string name="disclaimer_text">Prikazani podatki in razlage so informativni. Vrednosti so odvisne od vozila in adapterja; za diagnozo in popravila se obrnite na servis. Aplikacija ni nadomestilo za opozorilne lučke vozila.</string>
     <string name="privacy_text">Zasebnost: nastavitve in rezultati meritev ostanejo samo na tem telefonu. Internet aplikacija uporabi le za dvoje: ko pri podatkih vozila pritisnete iskanje na spletu (pošlje samo VIN ali znamko, model in letnik) in za preverjanje ter prenos nove različice z GitHuba (podatkov o vas ali vozilu ne pošlje; izklopite ga lahko v Nastavitvah).</string>
     <string name="whats_new_title">Kaj je novega v %1$s</string>
-    <string name="whats_new_text">Novo v 2.1.4:\n• Nova podoba: pogon je narisan kot shema v obrisu avta (bencin, dizel, hibrid, električni avto), vrednosti imajo lestvico z zelenim pasom običajnih vrednosti\n• Aplikacija povezuje podatke kot mehanik: kode več krmilnikov in žive meritve združi v en sklep (npr. šoba pri dizlu, lučki VSC/ABS zaradi napake motorja, puščanje zraka ali dovod goriva, zamašen filter delcev, cev turbine)\n• Dizel: čiščenje in zapolnjenost filtra delcev, lučka grelnih svečk\n• Gorivo in turbo aplikacija razbere iz vozila samega; vaš vpis preveri z vozilom\n• Shranjene napake se ne skrijejo več za »vse je v redu«\n• Ploščica akumulatorja pri delujočem motorju pokaže »ne polni«\n• Opozorilo o obratih hladnega motorja šele nad mejo za več kot 10 %\n• Preizkušeno na več kot 1.600 simuliranih primerih (različne znamke, dizel, bencin, hibridi, električna vozila)</string>
+    <string name="whats_new_text">Novo v 2.1.5:\n• Navor in moč motorja v živo na skupnem grafu – skozi čas ali po vrtljajih (kot na dinamometru), z največjo močjo in navorom vožnje\n• Sestavi svoj graf: do 4 poljubni senzorji skupaj, tudi na prvi strani\n• Napake vseh krmilnikov za VW/Audi/Škoda/Seat, Hyundai/Kia, Ford/Mazda in Renault/Dacia (samo branje, preizkusno)\n• Ford/Mazda: tudi krmilniki na vodilu MS-CAN z adapterjem, ki ga podpira (npr. OBDLink MX+)\n• Test baterije hibrida: notranja upornost vsakega bloka med vožnjo\n• Hibrid: delež vožnje z ugasnjenim motorjem\n• Podatki, ki se ne spreminjajo (vrsta goriva, referenčni navor), nimajo več grafa</string>
     <string name="licenses_title">Odprtokodne knjižnice</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) in Kotlin / kotlinx.coroutines – licenca Apache 2.0. Grafi in merilniki so lastna izvedba. Aplikacija je brezplačna in ne vsebuje oglasov ali sledilnikov.</string>
     <string name="category_all">Vse</string>
@@ -791,4 +791,49 @@
     <string name="drv_coast">Vožnja brez plina</string>
     <string name="home_band">zelen pas = običajno</string>
     <string name="drv_cells_dev">Odmik od povprečja (mV); navzdol = šibkejše</string>
+    <string name="mod_title">Napake vseh krmilnikov</string>
+    <string name="mod_text">Prebere kode napak iz motorja, menjalnika in drugih krmilnikov, ki jih aplikacija pozna za to znamko (ABS/ESP, zračne blazine, instrumentna plošča, karoserija, klima). Samo branje, preizkusno; prikažejo se le krmilniki, ki odgovorijo.</string>
+    <string name="mod_obd_only">Za to znamko aplikacija pozna le krmilnike standarda OBD (motor, menjalnik in podobni).</string>
+    <string name="mod_read">Preberi vse krmilnike</string>
+    <string name="mod_count">Odgovorilo je %1$d od %2$d znanih krmilnikov.</string>
+    <string name="mod_ms_missing">Nekateri krmilniki tega avtomobila so lahko na drugem vodilu (MS-CAN), ki ga ta adapter ne doseže. Za njih potrebujete adapter z MS-CAN (npr. z izbirnikom HS/MS ali čipom STN).</string>
+    <string name="mod_ms_tag">vodilo MS-CAN</string>
+    <string name="bt_title">Test baterije</string>
+    <string name="bt_text">Med vožnjo primerja bloke baterije pri različnih obremenitvah in za vsakega izračuna notranjo upornost. Blok z opazno večjo upornostjo se pod obremenitvijo bolj sesede – to je zgodnji znak, da slabi.</string>
+    <string name="bt_safety">Pospešujte in zavirajte le, kjer je to varno in dovoljeno. Na telefon med vožnjo ne glejte – test se konča sam.</string>
+    <string name="bt_start">Začni test</string>
+    <string name="bt_stop">Ustavi test</string>
+    <string name="bt_again">Ponovi test</string>
+    <string name="bt_steps">Vozite normalno in nekajkrat odločno pospešite, nato zavirajte z motorjem ali zavoro (rekuperacija). Test potrebuje različne tokove – v praznem teku ali pri stalni hitrosti ne napreduje.</string>
+    <string name="bt_progress">Meritev: %1$d od %2$d · razpon toka %3$s A (potrebno vsaj %4$s A)</string>
+    <string name="bt_not_enough">Premalo različnih obremenitev za izračun. Ponovite test z nekaj odločnimi pospeški in zaviranji.</string>
+    <string name="bt_median">Srednja upornost bloka: %1$s mΩ</string>
+    <string name="bt_rest_spread">Razlika napetosti v mirovanju: %1$s mV</string>
+    <string name="bt_load_spread">Razlika napetosti pod obremenitvijo: %1$s mV</string>
+    <string name="bt_basis">Izračunano iz %1$d meritev pri razponu toka %2$s A.</string>
+    <string name="bt_block">Blok %1$d</string>
+    <string name="bt_cell">Celica %1$d</string>
+    <string name="bt_weakest_block">Blok %1$d ima %2$s %% večjo upornost od ostalih</string>
+    <string name="bt_weakest_cell">Celica %1$d ima %2$s %% večjo upornost od ostalih</string>
+    <string name="est_battery_test">Napetosti blokov (ali celic) in tok baterije pošlje vozilo. Za vsak blok iz vsaj 30 meritev pri razponu toka vsaj 40 A izračunamo, koliko napetosti izgubi na vsak amper (notranja upornost). Meritev, pri kateri se je tok med branjem preveč spremenil, zavržemo.\n\nOcena »dobro / zmerno / slabo« primerja bloke istega avta med seboj: do 25 % nad srednjo vrednostjo je dobro, do 50 % zmerno, več slabo. To so okvirne meje, ne tovarniški podatki. V mrazu so vse upornosti višje.</string>
+    <string name="tp_title">Navor in moč motorja</string>
+    <string name="tp_torque">Navor</string>
+    <string name="tp_power">Moč</string>
+    <string name="tp_hp">KM</string>
+    <string name="tp_by_time">Skozi čas</string>
+    <string name="tp_by_rpm">Po vrtljajih</string>
+    <string name="tp_rpm_axis">vrtljaji motorja (vrt/min)</string>
+    <string name="tp_peak">Največ v tej vožnji: %1$s kW (%2$s) pri %3$s vrt/min · %4$s Nm pri %5$s vrt/min</string>
+    <string name="tp_reset">Ponastavi</string>
+    <string name="tp_hint">Za krivuljo po vrtljajih enkrat pospešite s polnim plinom od nizkih do visokih vrtljajev v isti prestavi – le na zaprtem ali praznem odseku, kjer je to varno in dovoljeno. Med vožnjo ne glejte telefona.</string>
+    <string name="est_engine_power">Navor = (dejanski navor v % − trenje v %) × referenčni navor ÷ 100; moč = navor × vrtljaji ÷ 9549 = kW. Odstotke, referenčni navor in vrtljaje pošlje krmilnik motorja (SAE J1979, PID 62, 8E, 63 in 0C); če trenja ne pošlje, ga ne odštejemo.\n\nTo je navor in moč na ročični gredi, kot ju izračuna krmilnik; na kolesih je moč za približno 10–15 % manjša. Natančnost je odvisna od krmilnika – za primerjavo istega avta skozi čas je dobra, za primerjavo z dinamometrom le okvirna.</string>
+    <string name="src_app_calc">Te vrednosti ne meri tipalo: izračuna jo aplikacija iz podatkov, ki jih pošlje krmilnik vozila (dotik oznake »izračun« pove, kako).</string>
+    <string name="trip_ev">Vožnja z ugasnjenim motorjem</string>
+    <string name="trip_ev_value">%1$s časa · %2$s km</string>
+    <string name="est_ev_share">Čas in pot štejemo, ko se avto pelje (nad 1 km/h), vrtljaji motorja pa so pod 100 – motor z notranjim izgorevanjem takrat ne dela, avto poganja elektrika ali se kotali. Delež je glede na čas vožnje, ko so bili vrtljaji znani.\n\nVrtljaje in hitrost pošlje vozilo; pot je hitrost × čas, zato se lahko malo razlikuje od števca.</string>
+    <string name="cc_title">Sestavi svoj graf</string>
+    <string name="cc_text">Izberite do 4 senzorje in jih spremljajte skupaj na enem grafu – npr. plin, vrtljaje in turbo, da vidite, kako se odzivajo. Izbira ostane shranjena; graf lahko dodate tudi na Mojo stran.</string>
+    <string name="cc_add">Dodaj senzor</string>
+    <string name="cc_scaled">Vsaka krivulja je raztegnjena na svoj razpon (v oklepaju), zato višine niso primerljive med seboj – primerjajte, kdaj se kaj spremeni.</string>
+    <string name="cc_remove">Odstrani %1$s iz grafa</string>
 </resources>

@@ -128,6 +128,11 @@ fun SensorsScreen(app: AppServices) {
         }
         if (connected && category == null && query.isBlank()) item(key = "battery") { SectionCard { si.whitesmoke.obd.ui.components.BatteryCard(app) } }
         if (connected && category == null && query.isBlank()) item(key = "trip") { SectionCard { TripCard(app) } }
+        // navor in moč motorja v živo (FS-NAV-01) – le, če vozilo pošlje dejanski in referenčni navor
+        if (connected && category == null && query.isBlank() && available.any { it.key == PidKeys.ENGINE_POWER || it.key == PidKeys.ENGINE_TORQUE })
+            item(key = "torque") { SectionCard { si.whitesmoke.obd.ui.components.TorquePowerCard(app) } }
+        // sestavljeni graf: poljubni senzorji skupaj (FS-GRF-05)
+        if (connected && category == null && query.isBlank()) item(key = "combined") { SectionCard { si.whitesmoke.obd.ui.components.CombinedChartCard(app) } }
         item(key = "estimated") { EstimatedRangesNotice() }
         if (defs.any { PidKeys.isGps(it.key) }) item(key = "gps") { GpsPermissionNotice(app) }
         if (s.compact) {

@@ -41,7 +41,7 @@ class HvVehiclesTest {
         assertFalse(CommandPolicy.isAllowed("220101"))                  // ne na privzetem naslovu
         assertFalse(CommandPolicy.isAllowed("22F190", null, "7E4"))     // ni v katalogu
         assertFalse(CommandPolicy.isAllowed("22B042", null, "7E4"))     // ukaz drugega krmilnika
-        listOf("ATSH7E0", "ATSH18DA10F1", "ATCP00", "ATCP1F", "ATFCSH7E0", "ATFCSD300001", "ATFCSM2", "ATSP1", "ATSPA6", "ATCRA7E8").forEach {
+        listOf("ATSH7F0", "ATSH18DA10F1", "ATCP00", "ATCP1F", "ATFCSH7E0", "ATFCSD300001", "ATFCSM2", "ATSP1", "ATSPA6", "ATCRA7F8").forEach {
             assertFalse(it, CommandPolicy.isAllowed(it))
         }
     }
@@ -50,8 +50,12 @@ class HvVehiclesTest {
         val permit = si.whitesmoke.obd.obd.elm.ClearPermit()
         for (h in HvCatalog.allowed.keys) {
             assertNull("naslov se ne sme prekrivati s Toyoto: $h", ToyotaEcu.byTx(h))
-            listOf("04", "14FFFFFF", "14FF00", "2E010100", "2701", "1003", "1101", "3101FF00", "2F010103", "3E00", "8502", "2800", "19020D", "03", "0100", "3B01").forEach {
+            listOf("04", "14FFFFFF", "14FF00", "2E010100", "2701", "1003", "1101", "3101FF00", "2F010103", "3E00", "8502", "2800", "0100", "3B01").forEach {
                 assertFalse("$h $it", CommandPolicy.isAllowed(it, permit, h))
+            }
+            // branje napak le na naslovih iz ModuleCatalog (odločitev 20. 12. 2026)
+            listOf("19020D", "03").forEach {
+                assertEquals("$h $it", si.whitesmoke.obd.obd.modules.ModuleCatalog.allows(h, it), CommandPolicy.isAllowed(it, permit, h))
             }
         }
     }

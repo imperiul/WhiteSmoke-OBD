@@ -61,6 +61,9 @@ enum class Basis(val estimate: Boolean, val text: Int) {
     ACCELERATION(false, R.string.est_accel),
     BRAKING(false, R.string.est_brake),
     TURBO(true, R.string.est_turbo),
+    BATTERY_TEST(false, R.string.est_battery_test),
+    ENGINE_POWER(false, R.string.est_engine_power),
+    EV_SHARE(false, R.string.est_ev_share),
     ;
 
     companion object {

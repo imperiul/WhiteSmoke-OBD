@@ -347,11 +347,34 @@ object PidCatalog {
             PidCategory.GPS, 0.0, 100.0, zones = listOf(ZoneLimit(10.0, Zone.NORMAL), ZoneLimit(30.0, Zone.ELEVATED), ZoneLimit(Double.POSITIVE_INFINITY, Zone.HIGH))) { 0.0 },
     )
 
+    /**
+     * Izračunano v aplikaciji (FS-NAV-01): navor in moč motorja iz PID 62/63 (+8E) in vrtljajev. [PidDef.pid] = 0x62,
+     * da se ob prikazu bere dejanski navor; ostale (vrtljaji, referenčni navor, trenje) doda ObdManager.
+     */
+    private val derived = listOf(
+        PidDef(PidKeys.ENGINE_TORQUE, L("Navor motorja (izračun)", "Engine torque (calculated)"), "Nm",
+            L("Navor, ki ga motor ta trenutek daje: odstotek dejanskega navora (PID 62), zmanjšan za trenje (PID 8E, če ga " +
+                "vozilo pošlje), krat referenčni navor (PID 63). Negativen pri zaviranju z motorjem.",
+                "Torque the engine is producing right now: actual torque percent (PID 62), minus friction (PID 8E if sent), " +
+                    "times the reference torque (PID 63). Negative when engine braking."),
+            ENGINE, -300.0, 1500.0, pid = PidKeys.ACTUAL_TORQUE) { 0.0 },
+        PidDef(PidKeys.ENGINE_POWER, L("Moč motorja (izračun)", "Engine power (calculated)"), "kW",
+            L("Moč, ki jo motor ta trenutek daje: navor × vrtljaji / 9549,3. To je moč na ročični gredi; na kolesih je " +
+                "nekoliko manjša. 1 kW = 1,36 KM.",
+                "Power the engine is producing right now: torque × rpm / 9549.3. This is crankshaft power; slightly less reaches " +
+                    "the wheels. 1 kW = 1.36 hp."),
+            ENGINE, -100.0, 600.0, pid = PidKeys.ACTUAL_TORQUE) { 0.0 },
+    )
+
     /** osnovni katalog + preostali standardni parametri (turbo, izpuh, DPF, NOx, lambda sonde …) */
-    val all: List<PidDef> = base + PidCatalogExtended.all + gps
+    val all: List<PidDef> = base + PidCatalogExtended.all + derived + gps
 
     private val byKey = all.associateBy { it.key }
-    private val byPid = all.filter { it.isVehiclePid }.groupBy { it.pid }
+    private val byPid = all.filter { it.isVehiclePid && !PidKeys.isDerived(it.key) }.groupBy { it.pid }
+
+    /** izračunana vrednost potrebuje dejanski in referenčni navor ter (za moč) vrtljaje */
+    private fun derivedOk(key: Int, supported: Set<Int>) = PidKeys.ACTUAL_TORQUE in supported && PidKeys.REFERENCE_TORQUE in supported &&
+        (key != PidKeys.ENGINE_POWER || PidKeys.RPM_PID in supported)
 
     operator fun get(key: Int): PidDef? = byKey[key]
 
@@ -361,8 +384,10 @@ object PidCatalog {
     /** Ključi, ki jih aplikacija zna prikazati, med podprtimi v vozilu (+ ATRV, ki ga podpira vsak adapter, in GPS telefona). */
     /** Ali vozilo to vrednost pošilja; [supported] prazno = še ni znano, zato se ne skriva nič. */
     fun available(key: Int, supported: Set<Int>, unavailable: Set<Int>): Boolean =
-        key !in unavailable && (supported.isEmpty() || key == PidKeys.ADAPTER_VOLTAGE || PidKeys.isGps(key) || PidCatalog[key]?.pid in supported)
+        key !in unavailable && (supported.isEmpty() || key == PidKeys.ADAPTER_VOLTAGE || PidKeys.isGps(key) ||
+            (if (PidKeys.isDerived(key)) derivedOk(key, supported) && PidKeys.ACTUAL_TORQUE !in unavailable && PidKeys.REFERENCE_TORQUE !in unavailable
+            else PidCatalog[key]?.pid in supported))
 
     fun displayable(supported: Set<Int>): List<PidDef> =
-        all.filter { !it.isVehiclePid || it.pid in supported }
+        all.filter { if (PidKeys.isDerived(it.key)) derivedOk(it.key, supported) else !it.isVehiclePid || it.pid in supported }
 }

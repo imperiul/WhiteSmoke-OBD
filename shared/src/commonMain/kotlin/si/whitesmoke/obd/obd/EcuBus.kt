@@ -12,6 +12,9 @@ import si.whitesmoke.obd.obd.elm.Elm327Session
 import si.whitesmoke.obd.obd.elm.ElmInfo
 import si.whitesmoke.obd.obd.elm.ElmReply
 import si.whitesmoke.obd.obd.ev.HvEcu
+import si.whitesmoke.obd.obd.modules.DiagModule
+import si.whitesmoke.obd.obd.modules.ModuleBus
+import si.whitesmoke.obd.obd.modules.ModuleCatalog
 import si.whitesmoke.obd.obd.toyota.ToyotaEcu
 
 /**
@@ -56,6 +59,38 @@ internal class EcuBus(private val session: Elm327Session, val info: ElmInfo, val
             runCatching { s.execute("ATZ", 3_000) }
             delay(300)
             for (c in listOf("ATE0", "ATL0", "ATS0", "ATH0", "ATSP0")) runCatching { s.execute(c, 1_500) }
+        }
+    }
+
+    /** Ali je adapter že zavrnil drugo vodilo (MS-CAN) – poceni kloni ga ne poznajo; ne poskuša se znova. */
+    @kotlin.concurrent.Volatile var msCanRefused = false
+        private set
+
+    /**
+     * Krmilnik iz [ModuleCatalog] (napake drugih znamk): po potrebi preklop na vodilo MS-CAN (STP53, le čip STN), nato
+     * ATSH + ATCRA, [block] in vrnitev na prejšnji protokol in privzeti naslov. Null = adapter naslova ali vodila ne potrdi.
+     */
+    suspend fun <T> withModule(m: DiagModule, block: suspend (Elm327Session) -> T): T? = lock.withLock {
+        val s = session
+        val code = info.protocolCode
+        val ms = m.bus == ModuleBus.MS
+        if (ms && (msCanRefused || !info.capable || code == null)) return@withLock null
+        var switched = false
+        try {
+            if (ms) {
+                val r = s.execute(ModuleCatalog.MS_CAN, 1_500)
+                if (r.lines.none { it.trim().equals("OK", true) }) { msCanRefused = true; return@withLock null }
+                switched = true
+            }
+            s.execute("ATSH" + m.tx, 1_500)
+            if (s.header != m.tx) return@withLock null
+            s.execute("ATCRA" + m.rx, 1_500)
+            block(s)
+        } finally {
+            withContext(NonCancellable) {
+                if (switched) runCatching { s.execute("ATSP$code", 1_500) }
+                restoreHeader()
+            }
         }
     }
 

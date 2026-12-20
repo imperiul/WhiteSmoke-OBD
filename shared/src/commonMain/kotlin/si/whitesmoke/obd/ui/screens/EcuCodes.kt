@@ -42,6 +42,9 @@ import si.whitesmoke.obd.obd.EcuDtc
 import si.whitesmoke.obd.obd.ObdManager.ClearResult
 import si.whitesmoke.obd.obd.dtc.DtcLibrary
 import si.whitesmoke.obd.obd.toyota.ToyotaEcu
+import si.whitesmoke.obd.obd.modules.DiagModule
+import si.whitesmoke.obd.obd.modules.ModuleBus
+import si.whitesmoke.obd.obd.modules.ModuleFamily
 import si.whitesmoke.obd.ui.ProtectFromOverlays
 import si.whitesmoke.obd.ui.components.Button
 import si.whitesmoke.obd.ui.components.Notice
@@ -72,6 +75,59 @@ fun EcuCodesSection(app: AppServices) {
         codes.forEach { (ecu, r) -> if (r is EcuDtc.Codes) EcuRow(ecu, r) }
         codes.filter { it.value is EcuDtc.NoResponse }.keys.takeIf { it.isNotEmpty() }?.let { none ->
             Text(stringResource(R.string.ecux_no_response, none.map { it.label.get() }.joinToString(", ")), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/**
+ * Napake vseh krmilnikov drugih znamk (FS-MOD-01, zahteva lastnika 20. 12. 2026): standardni krmilniki OBD in znani
+ * krmilniki znamke (ABS, zračne blazine, instrumentna plošča …), pri Fordu in Mazdi z zmogljivim adapterjem tudi na
+ * vodilu MS-CAN. Samo branje; prikažejo se le krmilniki, ki so se odzvali (FS-UI-15).
+ */
+@Composable
+fun ModuleCodesSection(app: AppServices, make: String?) {
+    val state by app.obd.state.collectAsStateWithLifecycle()
+    val scan by app.obd.modules.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var reading by remember { mutableStateOf<DiagModule?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val connected = state is ConnectionState.Connected
+    val family = ModuleFamily.of(make)
+    SectionCard(title = stringResource(R.string.mod_title)) {
+        Text(stringResource(R.string.mod_text), style = MaterialTheme.typography.bodySmall)
+        if (family == null) Text(stringResource(R.string.mod_obd_only), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(enabled = connected && !busy, onClick = {
+            busy = true
+            scope.launch { app.obd.readModuleCodes(make) { reading = it }; reading = null; busy = false }
+        }) { Text(stringResource(R.string.mod_read)) }
+        reading?.let { Text(stringResource(R.string.ecux_reading, moduleName(it)), style = MaterialTheme.typography.bodySmall) }
+        scan?.let { s ->
+            s.results.forEach { (m, r) -> CodesRow(moduleName(m), r, make) }
+            if (s.done) Text(stringResource(R.string.mod_count, s.results.size, s.asked), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (s.msUnreachable) Notice(stringResource(R.string.mod_ms_missing), NoticeKind.INFO)
+        }
+    }
+}
+
+@Composable
+private fun moduleName(m: DiagModule): String = m.label.get() + if (m.bus == ModuleBus.MS) " · " + stringResource(R.string.mod_ms_tag) else ""
+
+@Composable
+private fun CodesRow(name: String, r: EcuDtc.Codes, make: String?) {
+    val st = LocalStatus.current
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    val (color, icon, status) = if (r.codes.isEmpty()) Triple(st.ok, Icons.Filled.CheckCircle, stringResource(R.string.ecux_none))
+        else Triple(st.warn, Icons.Filled.Warning, stringResource(R.string.ecux_codes, r.codes.size))
+    Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 4.dp)) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+            Text(status, color = color, style = MaterialTheme.typography.bodySmall)
+            r.codes.forEach { code ->
+                val info = DtcLibrary.explain(code.substringBefore('-'), make)
+                Text("$code – ${info.title.get()}", style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }

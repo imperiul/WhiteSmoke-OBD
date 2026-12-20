@@ -37,7 +37,7 @@ enum class GaugeStyle(val mode: DisplayMode) { DIGITAL(DisplayMode.NUMBER), ANAL
 
 /** Dejanski prikaz kartice: AUTO sledi splošni nastavitvi. */
 fun DisplayMode.resolve(style: GaugeStyle): DisplayMode = if (this == DisplayMode.AUTO) style.mode else this
-enum class WidgetKind { SENSOR, BEST_ACCEL, LAST_BRAKE, BATTERY, TRIP, KEY_BARS }
+enum class WidgetKind { SENSOR, BEST_ACCEL, LAST_BRAKE, BATTERY, TRIP, KEY_BARS, COMBINED, TORQUE_POWER }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** Velikost kartice na prvi strani: pol širine (dve v vrsti), cela širina, velika (velike številke). */
@@ -125,6 +125,8 @@ data class Settings(
     val perfChart: PerfChartType = PerfChartType.SPEED_TIME,
     /** obdobje grafov na zaslonu Senzorji v sekundah (FS-GRF-02) */
     val chartWindowS: Int = 60,
+    /** sestavljeni graf (FS-GRF-05): ključi senzorjev, izrisanih skupaj, največ 4 */
+    val combinedKeys: List<Int> = emptyList(),
     /** videz prve strani (FS-DSH-13) */
     val homeStyle: HomeStyle = HomeStyle.CLEAR,
 )
@@ -189,6 +191,7 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
             .putBoolean("toyotaHybrid", s.toyotaHybrid)
             .putBoolean("compact", s.compact)
             .putInt("chartWindowS", s.chartWindowS)
+            .putString("combinedKeys", s.combinedKeys.joinToString(","))
             .putString("homeStyle", s.homeStyle.name)
             .apply()
     }
@@ -215,6 +218,7 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
             toyotaHybrid = prefs.getBoolean("toyotaHybrid", false),
             compact = prefs.getBoolean("compact", false),
             chartWindowS = prefs.getInt("chartWindowS", d.chartWindowS),
+            combinedKeys = prefs.getString("combinedKeys", null).orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() }.take(4),
             homeStyle = enumOr(prefs.getString("homeStyle", null), d.homeStyle),
             perfChart = enumOr(prefs.getString("perfChart", null), d.perfChart),
         )

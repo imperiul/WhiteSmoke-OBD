@@ -213,8 +213,25 @@ class VehicleSimulator(
         0x5C -> oil
         0x5E -> fuelRateLh()
         0xA6 -> 87654.3 + travelledKm
+        // navor (izmišljena krivulja): 61 = zahteva voznika, 62 = dejanski (z notranjim trenjem), 63 = referenčni, 8E = trenje
+        0x61 -> netTorquePct()
+        0x62 -> if (throttle <= 0.02 && speedMps > 1 && rpm > 1200) 0.0 else netTorquePct() + frictionPct() + noise(0.6)
+        0x63 -> if (car.diesel) 300.0 else 250.0
+        0x8E -> frictionPct()
         else -> null
     } }
+
+    private fun frictionPct() = 6.0 + rpm / 1000 * 1.5
+    private fun torqueCurve(): Double = if (car.diesel) when {
+        rpm < 1750 -> 0.5 + 0.5 * max(0.0, rpm - 900) / 850
+        rpm <= 2750 -> 1.0
+        else -> max(0.55, 1.0 - (rpm - 2750) / 4000)
+    } else when {
+        rpm < 1600 -> 0.55 + 0.45 * max(0.0, rpm - 1000) / 600
+        rpm <= 3500 -> 1.0
+        else -> max(0.7, 1.0 - (rpm - 3500) / 9000)
+    }
+    private fun netTorquePct(): Double = if (throttle > 0.02) min(100.0, throttle * 100 * torqueCurve() * 1.4) else 2.0
 
     private fun boost() = mapKpa() + noise(0.5)
     private fun chargeAir() = 22.0 + max(0.0, mapKpa() - 100) * 0.12 + max(0.0, 6 - speedMps / 4)

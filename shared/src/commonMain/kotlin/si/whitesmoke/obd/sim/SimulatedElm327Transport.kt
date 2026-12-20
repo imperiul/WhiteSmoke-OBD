@@ -56,6 +56,10 @@ class SimulatedElm327Transport(
     val body = SimBody()
     /** izbrani krmilnik (ATSH); null = privzeto 7DF */
     private var header: String? = null
+    /** krmilniki drugih znamk (napake vseh krmilnikov) */
+    private val modules = SimModules(car, vehicle)
+    /** adapter je preklopljen na vodilo MS-CAN (STP53, le čip STN) */
+    private var ms = false
 
     override suspend fun open() {}
 
@@ -96,7 +100,9 @@ class SimulatedElm327Transport(
     private fun answer(cmd: String): List<String> {
         when {
             cmd.startsWith("ATSH") -> { header = cmd.removePrefix("ATSH").takeIf { it != "7DF" && it != "DB33F1" }; return listOf("OK") }
-            cmd.startsWith("ATCRA") || cmd == "ATAR" || cmd.startsWith("ATFCS") || cmd.startsWith("ATCP") || cmd in listOf("ATSP6", "ATSP7") -> return listOf("OK")
+            cmd in listOf("ATSP6", "ATSP7", "ATSP8") -> { ms = false; return listOf("OK") }
+            cmd == "STP53" -> return if (stn) { ms = true; listOf("OK") } else listOf("?")
+            cmd.startsWith("ATCRA") || cmd == "ATAR" || cmd.startsWith("ATFCS") || cmd.startsWith("ATCP") -> return listOf("OK")
         }
         header?.let { h -> return answerEcu(h, cmd) }
         if (car.protocol != "A6" && cmd == "ATDPN") return listOf(car.protocol)
@@ -105,7 +111,7 @@ class SimulatedElm327Transport(
             return SimDiagnostics.answer(cmd)?.let { multi(it) } ?: listOf("NO DATA")
         }
         when {
-            cmd == "ATZ" -> { header = null; echo = true; spaces = true; headers = false; searched = false; return listOf("", "ELM327 v2.1") }
+            cmd == "ATZ" -> { header = null; ms = false; echo = true; spaces = true; headers = false; searched = false; return listOf("", "ELM327 v2.1") }
             stn && cmd == "STI" -> return listOf("STN2255 v5.6.19")
             stn && cmd == "STDI" -> return listOf("OBDLink MX+ r3.1.1")
             stn && cmd.startsWith("ATAT") -> return listOf("OK")
@@ -170,6 +176,8 @@ class SimulatedElm327Transport(
     private fun answerEcu(h: String, cmd: String): List<String> {
         if (!car.toyota || h !in TOYOTA_HEADERS) {
             if (!car.protocol.startsWith("A6")) return listOf("NO DATA")
+            if (!car.toyota) modules.answer(h, cmd, ms)?.let { return multi(it) }
+            if (ms) return listOf("NO DATA")
             return ((if (car.body) body.answer(h, cmd) else null) ?: (if (car.ev) ev.answer(h, cmd) else null) ?: return listOf("NO DATA")).let(::multi)
         }
         val bytes: List<Int>? = when {
@@ -223,6 +231,8 @@ class SimulatedElm327Transport(
             0x42 -> b2(v * 1000)
             0x44 -> b2(v * 65536 / 2)
             0x5E -> b2(v * 20)
+            0x61, 0x62, 0x8E -> b1(v + 125)
+            0x63 -> b2(v)
             0xA6 -> (v * 10).roundToLong().let { x -> listOf((x shr 24).toInt() and 0xFF, (x shr 16).toInt() and 0xFF, (x shr 8).toInt() and 0xFF, x.toInt() and 0xFF) }
             else -> null
         }

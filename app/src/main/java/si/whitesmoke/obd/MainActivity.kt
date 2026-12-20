@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
         Lang.current = app.settings.settings.value.language
         // demo način ni del vmesnika (odločitev lastnika 7. 12. 2026); za preizkuse na emulatorju le v razvojni gradnji
         if (BuildConfig.DEBUG && intent?.getBooleanExtra("demo", false) == true) app.obd.connectDemo(nimh = intent.getBooleanExtra("nimh", false), car = si.whitesmoke.obd.sim.DemoCar.of(intent.getStringExtra("car")),
-            fault = si.whitesmoke.obd.sim.Fault.of(intent.getStringExtra("fault")))
+            fault = si.whitesmoke.obd.sim.Fault.of(intent.getStringExtra("fault")), stn = intent.getBooleanExtra("stn", false))
         setContent { AppRoot(app) }
     }
 }

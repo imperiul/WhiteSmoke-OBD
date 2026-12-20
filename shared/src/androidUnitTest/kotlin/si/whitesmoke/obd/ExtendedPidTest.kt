@@ -68,7 +68,9 @@ class ExtendedPidTest {
     @Test fun everyKeyMapsToAnAllowedReadOnlyCommand() {
         PidCatalog.all.filter { it.isVehiclePid }.forEach {
             assertTrue(it.command, CommandPolicy.isAllowed(it.command))
-            assertTrue(it in PidCatalog.forPid(it.pid))
+            // izračunane vrednosti (navor, moč) se ne dekodirajo iz odgovora – izračuna jih ObdManager
+            if (si.whitesmoke.obd.obd.pid.PidKeys.isDerived(it.key)) assertTrue(it !in PidCatalog.forPid(it.pid))
+            else assertTrue(it in PidCatalog.forPid(it.pid))
         }
         assertTrue("katalog pokriva ves standard", PidCatalog.all.size > 150)
     }

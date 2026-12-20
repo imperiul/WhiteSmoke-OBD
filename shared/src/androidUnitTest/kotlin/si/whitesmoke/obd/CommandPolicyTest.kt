@@ -18,7 +18,7 @@ class CommandPolicyTest {
 
     @Test fun blocksAnythingThatCouldChangeTheVehicle() {
         listOf("04", "0400", "14", "08", "0801", "2E F1 90", "31", "3E", "10 03", "27 01", "11 01", "09", "0901", "0903", "0905", "090C", "09021", "06", "060", "06A2B", "0602 01", "0G00",
-            "ATSH7E0", "ATWS", "ATD", "ATPP0CSV0A", "ATMA", "ATCRA7E8", "", "01", "010", "01ZZ", "0300", "0700", "0A00", "47", "4A", "0B", "AT").forEach {
+            "ATSH7F0", "ATWS", "ATD", "ATPP0CSV0A", "ATMA", "ATCRA7F8", "", "01", "010", "01ZZ", "0300", "0700", "0A00", "47", "4A", "0B", "AT").forEach {
             assertFalse("mora biti zavrnjen: '$it'", CommandPolicy.isAllowed(it))
         }
     }
@@ -30,7 +30,7 @@ class CommandPolicyTest {
         assertFalse(CommandPolicy.isAllowed("04", null))
         assertTrue(CommandPolicy.isAllowed("04", permit))
         assertTrue(CommandPolicy.isAllowed(" 04 ", permit))
-        listOf("0400", "14", "14FFFFFF", "08", "ATSH7E0", "2E", "31", "0401").forEach {
+        listOf("0400", "14", "14FFFFFF", "08", "ATSH7F0", "2E", "31", "0401").forEach {
             assertFalse("mora biti zavrnjen tudi z dovoljenjem: $it", CommandPolicy.isAllowed(it, permit))
         }
     }
@@ -44,7 +44,7 @@ class ToyotaPolicyTest {
         listOf("ATSH7D2", "ATSH747", "ATSH7B0", "ATSH780", "ATSH7C0", "ATSH7C4", "ATSH7DF", "ATCRA7DA", "ATCRA74F", "ATCRA7B8", "ATAR").forEach {
             assertTrue("mora biti dovoljen: $it", CommandPolicy.isAllowed(it))
         }
-        listOf("ATSH7E0", "ATSH7E1", "ATSH750", "ATSH18DA10F1", "ATSH", "ATCRA", "ATCRA7E8", "ATCEA2A", "ATFCSH7D2", "ATWS").forEach {
+        listOf("ATSH7F0", "ATSH7F1", "ATSH750", "ATSH18DA10F1", "ATSH", "ATCRA", "ATCRA7F8", "ATCEA2A", "ATFCSH7D2", "ATWS").forEach {
             assertFalse("mora biti zavrnjen: $it", CommandPolicy.isAllowed(it))
         }
     }

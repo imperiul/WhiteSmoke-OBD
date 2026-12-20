@@ -151,7 +151,8 @@ private fun ReportCard(app: AppServices, insights: List<Insight>) {
                     if (app.obd.dtc.value !is DtcResult.Codes) app.obd.readCodes()
                     if (app.obd.readiness.value == null) app.obd.readReadiness()
                     if (app.obd.freezeFrame.value == null) app.obd.readFreezeFrame()
-                    val ecus = app.obd.ecuCodes.value.mapNotNull { (e, r) -> (r as? EcuDtc.Codes)?.let { e.label.get() to it.codes } }.toMap()
+                    val ecus = app.obd.ecuCodes.value.mapNotNull { (e, r) -> (r as? EcuDtc.Codes)?.let { e.label.get() to it.codes } }.toMap() +
+                        app.obd.modules.value?.results.orEmpty().map { (m, r) -> m.label.get() to r.codes }
                     text = VehicleReport.build(app.settings.activeVehicle, app.obd.dtc.value, app.obd.freezeFrame.value,
                         app.obd.readiness.value, insights, app.obd.values.value, ecus,
                         si.whitesmoke.obd.platform.formatDateTimeShort(si.whitesmoke.obd.platform.currentTimeMillis(), Lang.current.name.lowercase()))

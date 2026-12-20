@@ -47,8 +47,12 @@ class BodyFunctionsTest {
             listOf("2FBC0103", "2F10A20301", "3000", "30010720", "3101FF00", "2E010100", "3B01", "2701", "1003", "1101", "3E00", "8502", "2800", "0100", "0800").forEach {
                 assertFalse("$h $it", CommandPolicy.isAllowed(it, permit, h))
             }
-            if (ToyotaEcu.byTx(h) == null) listOf("04", "14FFFFFF", "14FF00", "19020D", "03").forEach {
+            if (ToyotaEcu.byTx(h) == null) listOf("04", "14FFFFFF", "14FF00").forEach {
                 assertFalse("$h $it", CommandPolicy.isAllowed(it, permit, h))
+            }
+            // branje napak le na naslovih iz ModuleCatalog (odločitev 20. 12. 2026)
+            if (ToyotaEcu.byTx(h) == null) listOf("19020D", "03").forEach {
+                assertEquals("$h $it", si.whitesmoke.obd.obd.modules.ModuleCatalog.allows(h, it), CommandPolicy.isAllowed(it, permit, h))
             }
         }
     }

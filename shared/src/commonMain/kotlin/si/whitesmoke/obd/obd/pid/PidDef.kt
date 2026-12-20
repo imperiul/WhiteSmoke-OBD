@@ -89,6 +89,25 @@ object PidKeys {
 
     fun isGps(key: Int) = key in 0x2000..0x20FF
 
+    /**
+     * Vrednosti, ki jih izračuna aplikacija iz podatkov vozila (FS-NAV-01, zahteva lastnika 20. 12. 2026):
+     * navor v Nm = (dejanski % − trenje %) × referenčni navor; moč v kW = navor × vrtljaji / 9549,3.
+     */
+    const val ENGINE_TORQUE = 0x1100
+    const val ENGINE_POWER = 0x1101
+    const val RPM_PID = 0x0C
+    const val ACTUAL_TORQUE = 0x62
+    const val REFERENCE_TORQUE = 0x63
+    const val FRICTION_TORQUE = 0x8E
+    fun isDerived(key: Int) = key in 0x1100..0x11FF
+
+    /**
+     * Nespremenljivi podatki (vrsta goriva, referenčni navor, razponi, krivulja navora): preberejo se enkrat na povezavo
+     * in nimajo grafa – graf ravne črte nima smisla (zahteva lastnika 20. 12. 2026).
+     */
+    fun isStatic(key: Int): Boolean = (if (key >= 0x10000) (key - 0x10000) shr 4 else key) in STATIC
+    private val STATIC = setOf(0x1C, 0x4F, 0x50, 0x51, 0x63, 0x64)
+
     /** ključ [index]-te vrednosti večvrednostnega PID (npr. 0x75: temperature turbine) */
     fun sub(pid: Int, index: Int) = 0x10000 + (pid shl 4) + index
 }

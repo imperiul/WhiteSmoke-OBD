@@ -95,6 +95,7 @@ fun SensorDetailDialog(app: AppServices, def: PidDef, onDismiss: () -> Unit) {
                         PidKeys.isGps(def.key) -> R.string.src_phone
                         def.key == PidKeys.ADAPTER_VOLTAGE -> R.string.src_adapter
                         PidKeys.isCalculatedByCar(def.key) -> R.string.src_car_calc
+                        PidKeys.isDerived(def.key) -> R.string.src_app_calc
                         else -> R.string.src_car
                     }))
                     range?.let {

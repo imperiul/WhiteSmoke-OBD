@@ -54,6 +54,9 @@ fun TripCard(app: AppServices, compact: Boolean = false) {
             KeyValue(stringResource(R.string.trip_time), formatDuration(s.drivingS))
             KeyValue(stringResource(R.string.trip_avg_speed), s.avgKmh?.let { Fmt.num(it, 0) + " km/h" } ?: "–")
             if (fuel) KeyValue(stringResource(R.string.trip_fuel), s.fuelL?.let { Fmt.num(it, 2) + " L" } ?: "–", est)
+            // hibrid: delež vožnje z ugasnjenim motorjem (le, če se je to zgodilo – pri navadnem motorju ostane skrito)
+            if (s.evS > 0) KeyValue(stringResource(R.string.trip_ev), stringResource(R.string.trip_ev_value,
+                s.evSharePct?.let { Fmt.num(it, 0) + " %" } ?: "–", Fmt.num(s.evKm, 1)), Basis.EV_SHARE)
         }
     }
     if (!compact && fuel) Text(

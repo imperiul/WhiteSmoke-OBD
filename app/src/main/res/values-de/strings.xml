@@ -167,7 +167,7 @@
     <string name="disclaimer_text">Angezeigte Daten und Erklärungen dienen nur zur Information. Werte hängen vom Fahrzeug und Adapter ab; für Diagnose und Reparaturen wenden Sie sich an eine Werkstatt. Die App ersetzt nicht die Warnleuchten des Fahrzeugs.</string>
     <string name="privacy_text">Datenschutz: Einstellungen und Messergebnisse bleiben nur auf diesem Telefon. Das Internet nutzt die App nur für zwei Dinge: wenn Sie in den Fahrzeugdaten die Online-Suche drücken (gesendet werden nur die FIN oder Marke, Modell und Baujahr) und um eine neue Version auf GitHub zu prüfen und zu laden (keine Daten über Sie oder das Auto; in den Einstellungen abschaltbar).</string>
     <string name="whats_new_title">Neu in %1$s</string>
-    <string name="whats_new_text">Neu in 2.1.4:\n• Neues Aussehen: der Antrieb als Schema im Umriss des Autos (Benzin, Diesel, Hybrid, Elektro); Werte mit Skala und grünem Bereich für Normalwerte\n• Die App verknüpft Daten wie ein Mechaniker: Fehlercodes mehrerer Steuergeräte und Live-Werte führen zu einem Befund (z. B. Diesel-Injektor, VSC/ABS-Leuchten wegen eines Motorfehlers, Falschluft oder Kraftstoffversorgung, verstopfter Partikelfilter, Turboschlauch)\n• Diesel: Partikelfilter-Regeneration und Beladung, Glühkerzenleuchte\n• Kraftstoff und Turbo werden aus dem Fahrzeug selbst gelesen; Ihre Eingabe wird mit dem Fahrzeug abgeglichen\n• Gespeicherte Fehler verstecken sich nicht mehr hinter „alles in Ordnung“\n• Die Batteriekachel zeigt bei laufendem Motor „lädt nicht“\n• Drehzahlwarnung bei kaltem Motor erst, wenn die Grenze um mehr als 10 % überschritten wird\n• Getestet mit über 1.600 simulierten Fällen (viele Marken, Diesel, Benzin, Hybride, Elektroautos)</string>
+    <string name="whats_new_text">Neu in 2.1.5:\n• Drehmoment und Motorleistung live in einem Diagramm – über die Zeit oder nach Drehzahl (wie auf dem Prüfstand), mit Höchstwerten der Fahrt\n• Eigenes Diagramm: bis zu 4 Sensoren gemeinsam, auch auf Meine Seite\n• Fehler aller Steuergeräte für VW/Audi/Škoda/Seat, Hyundai/Kia, Ford/Mazda und Renault/Dacia (nur Lesen, experimentell)\n• Ford/Mazda: auch Steuergeräte am MS-CAN-Bus mit passendem Adapter (z. B. OBDLink MX+)\n• Hybrid-Batterietest: Innenwiderstand jedes Blocks während der Fahrt\n• Hybrid: Anteil der Fahrt mit abgeschaltetem Motor\n• Unveränderliche Werte (Kraftstoffart, Bezugsdrehmoment) haben kein Diagramm mehr</string>
     <string name="licenses_title">Open-Source-Bibliotheken</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) und Kotlin / kotlinx.coroutines – Apache-2.0-Lizenz. Diagramme und Anzeigen sind selbst entwickelt. Die App ist kostenlos und enthält keine Werbung und keine Tracker.</string>
     <string name="category_all">Alle</string>
@@ -782,4 +782,49 @@
     <string name="drv_coast">Schubbetrieb</string>
     <string name="home_band">grüner Bereich = normal</string>
     <string name="drv_cells_dev">Abweichung vom Mittelwert (mV); nach unten = schwächer</string>
+    <string name="mod_title">Fehler aller Steuergeräte</string>
+    <string name="mod_text">Liest Fehlercodes aus Motor, Getriebe und den anderen Steuergeräten, die die App für diese Marke kennt (ABS/ESP, Airbags, Kombiinstrument, Karosserie, Klima). Nur Lesen, experimentell; nur antwortende Steuergeräte werden angezeigt.</string>
+    <string name="mod_obd_only">Für diese Marke kennt die App nur die Standard-OBD-Steuergeräte (Motor, Getriebe u. ä.).</string>
+    <string name="mod_read">Alle Steuergeräte lesen</string>
+    <string name="mod_count">%1$d von %2$d bekannten Steuergeräten haben geantwortet.</string>
+    <string name="mod_ms_missing">Einige Steuergeräte dieses Autos können an einem zweiten Bus (MS-CAN) hängen, den dieser Adapter nicht erreicht. Dafür ist ein Adapter mit MS-CAN nötig (z. B. mit HS/MS-Schalter oder STN-Chip).</string>
+    <string name="mod_ms_tag">MS-CAN-Bus</string>
+    <string name="bt_title">Batterietest</string>
+    <string name="bt_text">Vergleicht während der Fahrt die Batterieblöcke bei unterschiedlicher Last und berechnet für jeden den Innenwiderstand. Ein Block mit deutlich höherem Widerstand bricht unter Last stärker ein – ein frühes Zeichen von Schwäche.</string>
+    <string name="bt_safety">Beschleunigen und bremsen Sie nur, wo es sicher und erlaubt ist. Während der Fahrt nicht aufs Handy schauen – der Test endet von selbst.</string>
+    <string name="bt_start">Test starten</string>
+    <string name="bt_stop">Test beenden</string>
+    <string name="bt_again">Test wiederholen</string>
+    <string name="bt_steps">Fahren Sie normal und beschleunigen Sie einige Male kräftig, dann bremsen Sie mit Rekuperation. Der Test braucht unterschiedliche Ströme – im Leerlauf oder bei konstanter Geschwindigkeit geht er nicht voran.</string>
+    <string name="bt_progress">Messungen: %1$d von %2$d · Strombereich %3$s A (mindestens %4$s A nötig)</string>
+    <string name="bt_not_enough">Zu wenig unterschiedliche Lasten für eine Berechnung. Wiederholen Sie den Test mit einigen kräftigen Beschleunigungen und Verzögerungen.</string>
+    <string name="bt_median">Typischer Blockwiderstand: %1$s mΩ</string>
+    <string name="bt_rest_spread">Spannungsunterschied in Ruhe: %1$s mV</string>
+    <string name="bt_load_spread">Spannungsunterschied unter Last: %1$s mV</string>
+    <string name="bt_basis">Berechnet aus %1$d Messungen bei einem Strombereich von %2$s A.</string>
+    <string name="bt_block">Block %1$d</string>
+    <string name="bt_cell">Zelle %1$d</string>
+    <string name="bt_weakest_block">Block %1$d hat %2$s %% mehr Widerstand als die anderen</string>
+    <string name="bt_weakest_cell">Zelle %1$d hat %2$s %% mehr Widerstand als die anderen</string>
+    <string name="est_battery_test">Blockspannungen (oder Zellspannungen) und Batteriestrom sendet das Auto. Für jeden Block berechnen wir aus mindestens 30 Messungen bei mindestens 40 A Strombereich, wie viel Spannung er pro Ampere verliert (Innenwiderstand). Messungen, bei denen sich der Strom beim Lesen zu stark änderte, werden verworfen.\n\nDie Bewertung gut / mittel / schwach vergleicht die Blöcke desselben Autos: bis 25 % über dem typischen Wert gut, bis 50 % mittel, darüber schwach. Das sind Richtwerte, keine Werksdaten. Bei Kälte sind alle Widerstände höher.</string>
+    <string name="tp_title">Drehmoment und Leistung</string>
+    <string name="tp_torque">Drehmoment</string>
+    <string name="tp_power">Leistung</string>
+    <string name="tp_hp">PS</string>
+    <string name="tp_by_time">Über die Zeit</string>
+    <string name="tp_by_rpm">Nach Drehzahl</string>
+    <string name="tp_rpm_axis">Motordrehzahl (1/min)</string>
+    <string name="tp_peak">Höchstwerte dieser Fahrt: %1$s kW (%2$s) bei %3$s 1/min · %4$s Nm bei %5$s 1/min</string>
+    <string name="tp_reset">Zurücksetzen</string>
+    <string name="tp_hint">Für die Kurve nach Drehzahl einmal im selben Gang mit Vollgas von niedriger bis hoher Drehzahl beschleunigen – nur auf einer gesperrten oder leeren Strecke, wo es sicher und erlaubt ist. Während der Fahrt nicht aufs Handy schauen.</string>
+    <string name="est_engine_power">Drehmoment = (Ist-Drehmoment % − Reibung %) × Bezugsdrehmoment ÷ 100; Leistung = Drehmoment × Drehzahl ÷ 9549 = kW. Prozentwerte, Bezugsdrehmoment und Drehzahl sendet das Motorsteuergerät (SAE J1979, PID 62, 8E, 63 und 0C); ohne Reibungswert wird nichts abgezogen.\n\nDas sind Drehmoment und Leistung an der Kurbelwelle, wie sie das Steuergerät berechnet; an den Rädern ist die Leistung etwa 10–15 % geringer. Die Genauigkeit hängt vom Steuergerät ab – gut für den Vergleich desselben Autos über die Zeit, gegenüber einem Prüfstand nur ungefähr.</string>
+    <string name="src_app_calc">Kein Sensor misst diesen Wert: Die App berechnet ihn aus Daten des Steuergeräts (Tippen auf „Berechnung“ zeigt, wie).</string>
+    <string name="trip_ev">Fahrt mit abgeschaltetem Motor</string>
+    <string name="trip_ev_value">%1$s der Zeit · %2$s km</string>
+    <string name="est_ev_share">Zeit und Strecke zählen, solange das Auto fährt (über 1 km/h) und die Motordrehzahl unter 100 U/min liegt – der Verbrenner ist dann aus, das Auto fährt elektrisch oder rollt. Der Anteil bezieht sich auf die Fahrzeit mit bekannter Drehzahl.\n\nDrehzahl und Geschwindigkeit sendet das Auto; die Strecke ist Geschwindigkeit × Zeit und kann leicht vom Kilometerzähler abweichen.</string>
+    <string name="cc_title">Eigenes Diagramm</string>
+    <string name="cc_text">Wählen Sie bis zu 4 Sensoren und verfolgen Sie sie gemeinsam in einem Diagramm – z. B. Gaspedal, Drehzahl und Ladedruck, um zu sehen, wie sie reagieren. Die Auswahl bleibt gespeichert; das Diagramm lässt sich auch zu Meine Seite hinzufügen.</string>
+    <string name="cc_add">Sensor hinzufügen</string>
+    <string name="cc_scaled">Jede Kurve ist auf ihren eigenen Bereich (in Klammern) gestreckt; die Höhen sind daher nicht untereinander vergleichbar – vergleichen Sie, wann sich etwas ändert.</string>
+    <string name="cc_remove">%1$s aus dem Diagramm entfernen</string>
 </resources>

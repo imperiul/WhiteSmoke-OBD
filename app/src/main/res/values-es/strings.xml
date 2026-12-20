@@ -167,7 +167,7 @@
     <string name="disclaimer_text">Los datos y explicaciones mostrados son orientativos. Los valores dependen del vehículo y del adaptador; para diagnóstico y reparaciones acuda a un taller. La aplicación no sustituye a los testigos del vehículo.</string>
     <string name="privacy_text">Privacidad: los ajustes y resultados de medición permanecen solo en este teléfono. La aplicación usa internet solo para dos cosas: cuando pulsa la búsqueda en línea en los datos del vehículo (envía solo el VIN o la marca, el modelo y el año) y para comprobar y descargar una nueva versión desde GitHub (sin datos suyos ni del coche; puede desactivarlo en Ajustes).</string>
     <string name="whats_new_title">Novedades de %1$s</string>
-    <string name="whats_new_text">Novedades 2.1.4:\n• Nuevo aspecto: la propulsión como esquema dentro de la silueta del coche (gasolina, diésel, híbrido, eléctrico); valores con escala y franja verde de lo normal\n• La aplicación relaciona los datos como un mecánico: los códigos de varias centralitas y los valores en directo llevan a una conclusión (p. ej. inyector diésel, testigos VSC/ABS por una avería del motor, toma de aire o alimentación de combustible, filtro de partículas obstruido, manguito del turbo)\n• Diésel: regeneración y carga del filtro de partículas, testigo de calentadores\n• El combustible y el turbo se leen del propio coche; se comprueba lo que usted introdujo\n• Los códigos guardados ya no se esconden tras «todo en orden»\n• La tarjeta de la batería indica «no carga» con el motor en marcha\n• Aviso de revoluciones con el motor frío solo si se supera el límite en más de un 10 %\n• Probado con más de 1600 casos simulados (muchas marcas, diésel, gasolina, híbridos, eléctricos)</string>
+    <string name="whats_new_text">Novedades en 2.1.5:\n• Par y potencia del motor en directo en un mismo gráfico – en el tiempo o según las rpm (como en un banco), con los máximos del viaje\n• Tu propio gráfico: hasta 4 sensores juntos, también en Mi página\n• Códigos de todas las unidades para VW/Audi/Škoda/Seat, Hyundai/Kia, Ford/Mazda y Renault/Dacia (solo lectura, experimental)\n• Ford/Mazda: también unidades del bus MS-CAN con un adaptador compatible (p. ej. OBDLink MX+)\n• Prueba de batería híbrida: resistencia interna de cada bloque al conducir\n• Híbrido: proporción de conducción con el motor apagado\n• Los valores fijos (tipo de combustible, par de referencia) ya no tienen gráfico</string>
     <string name="licenses_title">Bibliotecas de código abierto</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) y Kotlin / kotlinx.coroutines – licencia Apache 2.0. Los gráficos y relojes son propios. La aplicación es gratuita y no contiene anuncios ni rastreadores.</string>
     <string name="category_all">Todos</string>
@@ -782,4 +782,49 @@
     <string name="drv_coast">Retención</string>
     <string name="home_band">franja verde = normal</string>
     <string name="drv_cells_dev">Desviación de la media (mV); hacia abajo = más débil</string>
+    <string name="mod_title">Códigos de todas las unidades de control</string>
+    <string name="mod_text">Lee los códigos de avería del motor, la caja de cambios y las demás unidades que la app conoce para esta marca (ABS/ESP, airbags, cuadro, carrocería, climatización). Solo lectura, experimental; solo se muestran las unidades que responden.</string>
+    <string name="mod_obd_only">Para esta marca la app solo conoce las unidades OBD estándar (motor, caja de cambios y similares).</string>
+    <string name="mod_read">Leer todas las unidades</string>
+    <string name="mod_count">Respondieron %1$d de %2$d unidades conocidas.</string>
+    <string name="mod_ms_missing">Algunas unidades de este coche pueden estar en un segundo bus (MS-CAN) que este adaptador no alcanza. Para ellas necesita un adaptador con MS-CAN (p. ej. con selector HS/MS o chip STN).</string>
+    <string name="mod_ms_tag">bus MS-CAN</string>
+    <string name="bt_title">Prueba de batería</string>
+    <string name="bt_text">Durante la conducción compara los bloques de la batería con distintas cargas y calcula la resistencia interna de cada uno. Un bloque con resistencia claramente mayor cae más bajo carga: señal temprana de que se debilita.</string>
+    <string name="bt_safety">Acelere y frene solo donde sea seguro y legal. No mire el teléfono mientras conduce: la prueba termina sola.</string>
+    <string name="bt_start">Iniciar prueba</string>
+    <string name="bt_stop">Detener prueba</string>
+    <string name="bt_again">Repetir prueba</string>
+    <string name="bt_steps">Conduzca con normalidad y acelere con decisión varias veces; luego frene con regeneración. La prueba necesita corrientes distintas: no avanza al ralentí ni a velocidad constante.</string>
+    <string name="bt_progress">Lecturas: %1$d de %2$d · rango de corriente %3$s A (mínimo %4$s A)</string>
+    <string name="bt_not_enough">No hay suficientes cargas distintas para calcular. Repita la prueba con algunas aceleraciones y deceleraciones decididas.</string>
+    <string name="bt_median">Resistencia típica del bloque: %1$s mΩ</string>
+    <string name="bt_rest_spread">Diferencia de tensión en reposo: %1$s mV</string>
+    <string name="bt_load_spread">Diferencia de tensión con carga: %1$s mV</string>
+    <string name="bt_basis">Calculado a partir de %1$d lecturas con un rango de corriente de %2$s A.</string>
+    <string name="bt_block">Bloque %1$d</string>
+    <string name="bt_cell">Celda %1$d</string>
+    <string name="bt_weakest_block">El bloque %1$d tiene un %2$s %% más de resistencia que los demás</string>
+    <string name="bt_weakest_cell">La celda %1$d tiene un %2$s %% más de resistencia que las demás</string>
+    <string name="est_battery_test">El coche envía las tensiones de los bloques (o celdas) y la corriente de la batería. Para cada bloque, con al menos 30 lecturas en un rango de al menos 40 A, calculamos cuánta tensión pierde por amperio (resistencia interna). Se descartan las lecturas en las que la corriente cambió demasiado durante la lectura.\n\nLa valoración bueno / regular / débil compara los bloques del mismo coche: hasta un 25 % por encima del valor típico es bueno, hasta un 50 % regular, más es débil. Son límites orientativos, no datos de fábrica. Con frío todas las resistencias son mayores.</string>
+    <string name="tp_title">Par y potencia del motor</string>
+    <string name="tp_torque">Par</string>
+    <string name="tp_power">Potencia</string>
+    <string name="tp_hp">CV</string>
+    <string name="tp_by_time">En el tiempo</string>
+    <string name="tp_by_rpm">Según las rpm</string>
+    <string name="tp_rpm_axis">régimen del motor (rpm)</string>
+    <string name="tp_peak">Máximo en este viaje: %1$s kW (%2$s) a %3$s rpm · %4$s Nm a %5$s rpm</string>
+    <string name="tp_reset">Restablecer</string>
+    <string name="tp_hint">Para la curva según las rpm, acelere una vez a fondo desde bajas a altas rpm en la misma marcha – solo en un tramo cerrado o vacío donde sea seguro y legal. No mire el teléfono mientras conduce.</string>
+    <string name="est_engine_power">Par = (par real % − fricción %) × par de referencia ÷ 100; potencia = par × rpm ÷ 9549 = kW. Los porcentajes, el par de referencia y las rpm los envía la unidad del motor (SAE J1979, PID 62, 8E, 63 y 0C); si no envía la fricción, no se resta.\n\nEs el par y la potencia en el cigüeñal tal como los calcula la unidad; en las ruedas la potencia es aproximadamente un 10–15 % menor. La precisión depende de la unidad: buena para comparar el mismo coche con el tiempo, solo orientativa frente a un banco de potencia.</string>
+    <string name="src_app_calc">Ningún sensor mide este valor: la app lo calcula con datos de la unidad de control (toque «cálculo» para ver cómo).</string>
+    <string name="trip_ev">Conducción con motor apagado</string>
+    <string name="trip_ev_value">%1$s del tiempo · %2$s km</string>
+    <string name="est_ev_share">El tiempo y la distancia se cuentan mientras el coche se mueve (más de 1 km/h) y el motor está por debajo de 100 rpm: el motor de combustión está apagado y el coche va con electricidad o por inercia. La proporción es respecto al tiempo de conducción con rpm conocidas.\n\nLas rpm y la velocidad las envía el coche; la distancia es velocidad × tiempo y puede diferir algo del cuentakilómetros.</string>
+    <string name="cc_title">Tu propio gráfico</string>
+    <string name="cc_text">Elija hasta 4 sensores y sígalos juntos en un gráfico – p. ej. acelerador, rpm y presión del turbo, para ver cómo responden. La selección se guarda; también puede añadir el gráfico a Mi página.</string>
+    <string name="cc_add">Añadir sensor</string>
+    <string name="cc_scaled">Cada curva se estira a su propio rango (entre paréntesis), así que las alturas no son comparables entre sí: compare cuándo cambia cada cosa.</string>
+    <string name="cc_remove">Quitar %1$s del gráfico</string>
 </resources>

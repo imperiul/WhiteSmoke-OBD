@@ -34,6 +34,8 @@ fun windowLabel(seconds: Int): String = stringResource(when (seconds) {
 /** Živ graf senzorja z izbiro obdobja; osveži se ob novi vrednosti in vsako sekundo, tudi če vrednosti ni. */
 @Composable
 fun SensorGraph(app: AppServices, def: PidDef, live: LiveValue?, windowS: Int, onWindow: ((Int) -> Unit)?, height: Dp = 130.dp, band: ClosedFloatingPointRange<Double>? = null) {
+    // nespremenljiva vrednost (vrsta goriva, referenčni navor …): graf ravne črte nima smisla
+    if (si.whitesmoke.obd.obd.pid.PidKeys.isStatic(def.key)) return
     val tick by produceState(0, def.key) { while (true) { delay(1_000); value++ } }
     val samples = remember(live, tick, windowS) { app.obd.chartHistory(def.key, windowS * 1000.0) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

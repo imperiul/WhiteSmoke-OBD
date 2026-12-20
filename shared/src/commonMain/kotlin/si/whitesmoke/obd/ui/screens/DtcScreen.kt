@@ -120,7 +120,11 @@ fun DtcScreen(app: AppServices) {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         // Toyota / Lexus: napake drugih krmilnikov (FS-TOY-05)
-        if (rememberToyotaEnabled(app) && (!connected || app.obd.canAddressEcus)) EcuCodesSection(app)
+        if (rememberToyotaEnabled(app)) { if (!connected || app.obd.canAddressEcus) EcuCodesSection(app) }
+        // druge znamke: napake vseh krmilnikov (FS-MOD-01)
+        else if (!connected || app.obd.canAddressEcus) {
+            ModuleCodesSection(app, vehicle?.make ?: si.whitesmoke.obd.ui.components.LocalVehicle.current?.make)
+        }
     }
 }
 

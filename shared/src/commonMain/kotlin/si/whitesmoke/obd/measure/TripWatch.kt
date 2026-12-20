@@ -35,7 +35,7 @@ class TripWatch(private val obd: ObdManager, private val settings: AppStore) {
                 if (t <= lastT) return@collect
                 lastT = t
                 fun fresh(k: Int) = values[k]?.takeIf { t - it.timeMs < 10_000 }?.value
-                _state.value = trip.feed(t, fresh(PidKeys.SPEED), fresh(FUEL_RATE), fresh(MAF))
+                _state.value = trip.feed(t, fresh(PidKeys.SPEED), fresh(FUEL_RATE), fresh(MAF), values[PidKeys.RPM]?.takeIf { t - it.timeMs < 3_000 }?.value)
             }
         }
     }

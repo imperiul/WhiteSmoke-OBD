@@ -238,6 +238,8 @@ private fun DashboardCard(
             WidgetKind.BATTERY -> si.whitesmoke.obd.ui.components.BatteryCard(app, compact = item.size == TileSize.HALF || (dashSettingsCompact(app) && item.size == TileSize.FULL))
             WidgetKind.TRIP -> TripCard(app, compact = item.size == TileSize.HALF || (dashSettingsCompact(app) && item.size == TileSize.FULL))
             WidgetKind.KEY_BARS -> KeyBarsCard(app)
+            WidgetKind.COMBINED -> si.whitesmoke.obd.ui.components.CombinedChartCard(app)
+            WidgetKind.TORQUE_POWER -> si.whitesmoke.obd.ui.components.TorquePowerCard(app)
         }
         if (editing) EditPanel {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -468,6 +470,14 @@ private fun AddWidgetDialog(app: AppServices, existing: List<DashboardItem>, onD
                 if (existing.none { it.kind == WidgetKind.TRIP }) item {
                     Text(stringResource(R.string.trip_title),
                         Modifier.fillMaxWidth().clickable { onAdd(DashboardItem(kind = WidgetKind.TRIP)) }.padding(vertical = 12.dp))
+                }
+                if (existing.none { it.kind == WidgetKind.COMBINED }) item {
+                    Text(stringResource(R.string.cc_title),
+                        Modifier.fillMaxWidth().clickable { onAdd(DashboardItem(kind = WidgetKind.COMBINED)) }.padding(vertical = 12.dp))
+                }
+                if (existing.none { it.kind == WidgetKind.TORQUE_POWER } && defs.any { it.key == si.whitesmoke.obd.obd.pid.PidKeys.ENGINE_POWER }) item {
+                    Text(stringResource(R.string.tp_title),
+                        Modifier.fillMaxWidth().clickable { onAdd(DashboardItem(kind = WidgetKind.TORQUE_POWER)) }.padding(vertical = 12.dp))
                 }
                 item { Text(stringResource(R.string.add_sensors), fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp)) }
                 items(defs.filter { it.key !in used }) { def ->

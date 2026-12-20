@@ -174,7 +174,7 @@
     <string name="disclaimer_text">Displayed data and explanations are informative. Values depend on the vehicle and adapter; for diagnosis and repairs consult a workshop. The app does not replace the vehicle\'s warning lights.</string>
     <string name="privacy_text">Privacy: settings and measurement results stay on this phone only. The app uses the internet for two things only: when you press an online lookup in the vehicle details (it sends only the VIN or the make, model and year), and to check for and download a new version from GitHub (no data about you or the car is sent; you can turn it off in Settings).</string>
     <string name="whats_new_title">What\'s new in %1$s</string>
-    <string name="whats_new_text">New in 2.1.4:\n• New look: the drivetrain is drawn as a diagram inside the outline of the car (petrol, diesel, hybrid, electric), and values have a scale with a green band for normal readings\n• The app connects the dots like a mechanic: codes from several control units and live readings lead to one conclusion (e.g. a diesel injector, VSC/ABS lights caused by an engine fault, an air leak versus fuel supply, a clogged particulate filter, a turbo hose)\n• Diesel: particulate filter cleaning and soot load, glow plug lamp\n• Fuel type and turbo are read from the car itself; your entry is checked against the car\n• Stored trouble codes no longer hide behind “all fine”\n• The battery tile shows “not charging” when the engine runs\n• Cold-engine rev warning only when the limit is exceeded by more than 10 %\n• Tested on more than 1,600 simulated cases (many makes, diesel, petrol, hybrids, electric cars)</string>
+    <string name="whats_new_text">New in 2.1.5:\n• Live engine torque and power on one chart – over time or by engine speed (like a dynamometer), with the highest power and torque of the drive\n• Build your own chart: up to 4 sensors together, also on My view\n• Codes from all control units for VW/Audi/Škoda/Seat, Hyundai/Kia, Ford/Mazda and Renault/Dacia (read only, experimental)\n• Ford/Mazda: also units on the MS-CAN bus with an adapter that supports it (e.g. OBDLink MX+)\n• Hybrid battery test: internal resistance of every block while driving\n• Hybrid: share of driving with the engine off\n• Values that never change (fuel type, reference torque) no longer have a chart</string>
     <string name="licenses_title">Open-source libraries</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) and Kotlin / kotlinx.coroutines – Apache 2.0 licence. Charts and gauges are custom-built. The app is free and contains no ads or trackers.</string>
     <string name="category_all">All</string>
@@ -790,4 +790,49 @@
     <string name="drv_coast">Coasting</string>
     <string name="home_band">green band = normal</string>
     <string name="drv_cells_dev">Deviation from the average (mV); down = weaker</string>
+    <string name="mod_title">Codes from all control units</string>
+    <string name="mod_text">Reads fault codes from the engine, gearbox and the other control units the app knows for this make (ABS/ESP, airbags, instrument cluster, body, air conditioning). Read only, experimental; only units that answer are shown.</string>
+    <string name="mod_obd_only">For this make the app knows only the standard OBD units (engine, gearbox and similar).</string>
+    <string name="mod_read">Read all control units</string>
+    <string name="mod_count">%1$d of %2$d known control units answered.</string>
+    <string name="mod_ms_missing">Some control units of this car may be on a second bus (MS-CAN) that this adapter cannot reach. For them you need an adapter with MS-CAN (e.g. with an HS/MS switch or an STN chip).</string>
+    <string name="mod_ms_tag">MS-CAN bus</string>
+    <string name="bt_title">Battery test</string>
+    <string name="bt_text">While you drive, it compares the battery blocks under different loads and calculates the internal resistance of each. A block with clearly higher resistance sags more under load – an early sign that it is weakening.</string>
+    <string name="bt_safety">Accelerate and brake only where it is safe and legal. Do not look at the phone while driving – the test finishes on its own.</string>
+    <string name="bt_start">Start test</string>
+    <string name="bt_stop">Stop test</string>
+    <string name="bt_again">Repeat test</string>
+    <string name="bt_steps">Drive normally and accelerate firmly a few times, then slow down with regenerative braking. The test needs different currents – it does not progress at idle or at a steady speed.</string>
+    <string name="bt_progress">Readings: %1$d of %2$d · current range %3$s A (at least %4$s A needed)</string>
+    <string name="bt_not_enough">Not enough different loads for a calculation. Repeat the test with a few firm accelerations and decelerations.</string>
+    <string name="bt_median">Typical block resistance: %1$s mΩ</string>
+    <string name="bt_rest_spread">Voltage difference at rest: %1$s mV</string>
+    <string name="bt_load_spread">Voltage difference under load: %1$s mV</string>
+    <string name="bt_basis">Calculated from %1$d readings over a current range of %2$s A.</string>
+    <string name="bt_block">Block %1$d</string>
+    <string name="bt_cell">Cell %1$d</string>
+    <string name="bt_weakest_block">Block %1$d has %2$s %% higher resistance than the others</string>
+    <string name="bt_weakest_cell">Cell %1$d has %2$s %% higher resistance than the others</string>
+    <string name="est_battery_test">The car sends the block (or cell) voltages and the battery current. For each block, from at least 30 readings over a current range of at least 40 A, we calculate how much voltage it loses per ampere (internal resistance). Readings where the current changed too much while reading are discarded.\n\nThe rating good / fair / weak compares the blocks of the same car with each other: up to 25 % above the typical value is good, up to 50 % fair, more is weak. These are approximate limits, not factory data. All resistances are higher in the cold.</string>
+    <string name="tp_title">Engine torque and power</string>
+    <string name="tp_torque">Torque</string>
+    <string name="tp_power">Power</string>
+    <string name="tp_hp">hp</string>
+    <string name="tp_by_time">Over time</string>
+    <string name="tp_by_rpm">By engine speed</string>
+    <string name="tp_rpm_axis">engine speed (rpm)</string>
+    <string name="tp_peak">Highest this drive: %1$s kW (%2$s) at %3$s rpm · %4$s Nm at %5$s rpm</string>
+    <string name="tp_reset">Reset</string>
+    <string name="tp_hint">For the curve by engine speed, accelerate once at full throttle from low to high rpm in the same gear – only on a closed or empty stretch where it is safe and legal. Do not look at the phone while driving.</string>
+    <string name="est_engine_power">Torque = (actual torque % − friction %) × reference torque ÷ 100; power = torque × rpm ÷ 9549 = kW. The percentages, reference torque and rpm are sent by the engine control unit (SAE J1979, PIDs 62, 8E, 63 and 0C); if it does not send friction, none is subtracted.\n\nThis is crankshaft torque and power as calculated by the control unit; at the wheels power is roughly 10–15 % lower. Accuracy depends on the control unit – good for comparing the same car over time, only approximate against a dynamometer.</string>
+    <string name="src_app_calc">No sensor measures this value: the app calculates it from data sent by the car’s control unit (tap the “calculated” tag to see how).</string>
+    <string name="trip_ev">Driving with engine off</string>
+    <string name="trip_ev_value">%1$s of the time · %2$s km</string>
+    <string name="est_ev_share">Time and distance are counted while the car moves (above 1 km/h) and engine speed is below 100 rpm – the combustion engine is then off and the car runs on electricity or coasts. The share is relative to driving time with known engine speed.\n\nEngine speed and road speed are sent by the car; distance is speed × time, so it can differ slightly from the odometer.</string>
+    <string name="cc_title">Build your own chart</string>
+    <string name="cc_text">Pick up to 4 sensors and follow them together on one chart – e.g. throttle, rpm and boost, to see how they respond. The choice is saved; you can also add the chart to My page.</string>
+    <string name="cc_add">Add sensor</string>
+    <string name="cc_scaled">Each curve is stretched to its own range (in brackets), so heights are not comparable between curves – compare when things change.</string>
+    <string name="cc_remove">Remove %1$s from the chart</string>
 </resources>

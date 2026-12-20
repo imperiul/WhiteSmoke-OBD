@@ -60,7 +60,12 @@ import si.whitesmoke.obd.ui.theme.Numerals
 /** Številke v lokalnem zapisu (GR-UX-10): 1.234,5 v slovenščini. */
 object Fmt {
     fun num(v: Double, decimals: Int): String = si.whitesmoke.obd.platform.formatLocalized(v, decimals, Lang.current.code)
-    fun value(def: PidDef, v: Double?) = if (v == null) "–" else num(v, def.decimals)
+    fun value(def: PidDef, v: Double?) = when {
+        v == null -> "–"
+        // vrsta goriva z besedo namesto številke kode (koda ostane v oklepaju)
+        def.key == 0x51 -> si.whitesmoke.obd.data.FuelType.ofPid51(v.toInt()).label.get() + " (" + v.toInt() + ")"
+        else -> num(v, def.decimals)
+    }
 }
 
 /** Stanje = barva + ikona + besedilo (nikoli samo barva, GR-UX-02). */

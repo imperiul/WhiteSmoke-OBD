@@ -167,7 +167,7 @@
     <string name="disclaimer_text">Les données et explications affichées sont indicatives. Les valeurs dépendent du véhicule et de l’adaptateur ; pour le diagnostic et les réparations, adressez-vous à un garage. L’application ne remplace pas les voyants du véhicule.</string>
     <string name="privacy_text">Confidentialité : les réglages et résultats de mesure restent uniquement sur ce téléphone. L’application n’utilise Internet que pour deux choses : la recherche en ligne que vous lancez dans les données du véhicule (elle n’envoie que le VIN ou la marque, le modèle et l’année) et la vérification et le téléchargement d’une nouvelle version depuis GitHub (aucune donnée sur vous ou la voiture ; désactivable dans les Réglages).</string>
     <string name="whats_new_title">Nouveautés de %1$s</string>
-    <string name="whats_new_text">Nouveautés 2.1.4 :\n• Nouveau look : la transmission dessinée comme un schéma dans la silhouette de la voiture (essence, diesel, hybride, électrique) ; valeurs avec une échelle et une bande verte pour la normale\n• L’application relie les données comme un mécanicien : les codes de plusieurs calculateurs et les valeurs en direct mènent à une conclusion (p. ex. injecteur diesel, voyants VSC/ABS dus à un défaut moteur, prise d’air ou alimentation en carburant, filtre à particules colmaté, durite de turbo)\n• Diesel : régénération et charge du filtre à particules, voyant de préchauffage\n• Le carburant et le turbo sont lus dans la voiture elle-même ; votre saisie est vérifiée\n• Les codes enregistrés ne se cachent plus derrière « tout va bien »\n• La tuile batterie indique « ne charge pas » moteur en marche\n• Alerte de régime moteur froid seulement au-delà de 10 % de la limite\n• Testé sur plus de 1 600 cas simulés (nombreuses marques, diesel, essence, hybrides, électriques)</string>
+    <string name="whats_new_text">Nouveau dans 2.1.5 :\n• Couple et puissance du moteur en direct sur un même graphique – dans le temps ou selon le régime (comme sur un banc), avec les maxima du trajet\n• Votre graphique : jusqu’à 4 capteurs ensemble, aussi sur Ma page\n• Codes de tous les calculateurs pour VW/Audi/Škoda/Seat, Hyundai/Kia, Ford/Mazda et Renault/Dacia (lecture seule, expérimental)\n• Ford/Mazda : aussi les calculateurs du bus MS-CAN avec un adaptateur compatible (p. ex. OBDLink MX+)\n• Test de batterie hybride : résistance interne de chaque bloc en roulant\n• Hybride : part de conduite moteur arrêté\n• Les valeurs fixes (type de carburant, couple de référence) n’ont plus de graphique</string>
     <string name="licenses_title">Bibliothèques open source</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) et Kotlin / kotlinx.coroutines – licence Apache 2.0. Les graphiques et cadrans sont développés sur mesure. L’application est gratuite, sans publicité ni traceur.</string>
     <string name="category_all">Tous</string>
@@ -782,4 +782,49 @@
     <string name="drv_coast">Frein moteur</string>
     <string name="home_band">bande verte = normal</string>
     <string name="drv_cells_dev">Écart à la moyenne (mV) ; vers le bas = plus faible</string>
+    <string name="mod_title">Codes de tous les calculateurs</string>
+    <string name="mod_text">Lit les codes défaut du moteur, de la boîte et des autres calculateurs connus pour cette marque (ABS/ESP, airbags, combiné, carrosserie, climatisation). Lecture seule, expérimental ; seuls les calculateurs qui répondent sont affichés.</string>
+    <string name="mod_obd_only">Pour cette marque, l’app ne connaît que les calculateurs OBD standard (moteur, boîte, etc.).</string>
+    <string name="mod_read">Lire tous les calculateurs</string>
+    <string name="mod_count">%1$d calculateurs connus sur %2$d ont répondu.</string>
+    <string name="mod_ms_missing">Certains calculateurs de cette voiture peuvent être sur un second bus (MS-CAN) que cet adaptateur ne peut pas atteindre. Il faut alors un adaptateur MS-CAN (par ex. avec commutateur HS/MS ou puce STN).</string>
+    <string name="mod_ms_tag">bus MS-CAN</string>
+    <string name="bt_title">Test de batterie</string>
+    <string name="bt_text">Pendant la conduite, compare les blocs de la batterie sous différentes charges et calcule la résistance interne de chacun. Un bloc nettement plus résistant s’effondre davantage sous charge – signe précoce d’affaiblissement.</string>
+    <string name="bt_safety">N’accélérez et ne freinez que là où c’est sûr et autorisé. Ne regardez pas le téléphone en conduisant – le test se termine seul.</string>
+    <string name="bt_start">Démarrer le test</string>
+    <string name="bt_stop">Arrêter le test</string>
+    <string name="bt_again">Refaire le test</string>
+    <string name="bt_steps">Roulez normalement et accélérez franchement quelques fois, puis ralentissez avec la récupération. Le test a besoin de courants différents – il n’avance pas au ralenti ni à vitesse constante.</string>
+    <string name="bt_progress">Mesures : %1$d sur %2$d · plage de courant %3$s A (au moins %4$s A)</string>
+    <string name="bt_not_enough">Pas assez de charges différentes pour un calcul. Refaites le test avec quelques accélérations et décélérations franches.</string>
+    <string name="bt_median">Résistance typique d’un bloc : %1$s mΩ</string>
+    <string name="bt_rest_spread">Écart de tension au repos : %1$s mV</string>
+    <string name="bt_load_spread">Écart de tension sous charge : %1$s mV</string>
+    <string name="bt_basis">Calculé à partir de %1$d mesures sur une plage de courant de %2$s A.</string>
+    <string name="bt_block">Bloc %1$d</string>
+    <string name="bt_cell">Cellule %1$d</string>
+    <string name="bt_weakest_block">Le bloc %1$d a une résistance supérieure de %2$s %% aux autres</string>
+    <string name="bt_weakest_cell">La cellule %1$d a une résistance supérieure de %2$s %% aux autres</string>
+    <string name="est_battery_test">Les tensions des blocs (ou cellules) et le courant de la batterie sont envoyés par la voiture. Pour chaque bloc, à partir d’au moins 30 mesures sur une plage d’au moins 40 A, nous calculons la tension perdue par ampère (résistance interne). Les mesures où le courant a trop varié pendant la lecture sont écartées.\n\nLa note bon / moyen / faible compare les blocs d’une même voiture : jusqu’à 25 % au-dessus de la valeur typique c’est bon, jusqu’à 50 % moyen, au-delà faible. Ce sont des limites indicatives, pas des données d’usine. Par temps froid, toutes les résistances sont plus élevées.</string>
+    <string name="tp_title">Couple et puissance du moteur</string>
+    <string name="tp_torque">Couple</string>
+    <string name="tp_power">Puissance</string>
+    <string name="tp_hp">ch</string>
+    <string name="tp_by_time">Dans le temps</string>
+    <string name="tp_by_rpm">Selon le régime</string>
+    <string name="tp_rpm_axis">régime moteur (tr/min)</string>
+    <string name="tp_peak">Maximum de ce trajet : %1$s kW (%2$s) à %3$s tr/min · %4$s Nm à %5$s tr/min</string>
+    <string name="tp_reset">Réinitialiser</string>
+    <string name="tp_hint">Pour la courbe selon le régime, accélérez une fois à fond du bas au haut des tours sur le même rapport – uniquement sur un tronçon fermé ou vide, où c’est sûr et autorisé. Ne regardez pas le téléphone en conduisant.</string>
+    <string name="est_engine_power">Couple = (couple réel % − frottement %) × couple de référence ÷ 100 ; puissance = couple × régime ÷ 9549 = kW. Les pourcentages, le couple de référence et le régime sont envoyés par le calculateur moteur (SAE J1979, PID 62, 8E, 63 et 0C) ; sans valeur de frottement, rien n’est soustrait.\n\nC’est le couple et la puissance au vilebrequin, tels que calculés par le calculateur ; aux roues, la puissance est d’environ 10–15 % plus faible. La précision dépend du calculateur – bonne pour comparer la même voiture dans le temps, seulement indicative face à un banc.</string>
+    <string name="src_app_calc">Aucun capteur ne mesure cette valeur : l’app la calcule à partir des données du calculateur (touchez « calcul » pour savoir comment).</string>
+    <string name="trip_ev">Conduite moteur arrêté</string>
+    <string name="trip_ev_value">%1$s du temps · %2$s km</string>
+    <string name="est_ev_share">Le temps et la distance sont comptés quand la voiture roule (plus de 1 km/h) et que le régime est inférieur à 100 tr/min – le moteur thermique est alors arrêté, la voiture roule à l’électricité ou en roue libre. La part se rapporte au temps de conduite avec régime connu.\n\nLe régime et la vitesse sont envoyés par la voiture ; la distance est vitesse × temps et peut différer légèrement du compteur.</string>
+    <string name="cc_title">Votre graphique</string>
+    <string name="cc_text">Choisissez jusqu’à 4 capteurs et suivez-les ensemble sur un graphique – par ex. accélérateur, régime et suralimentation, pour voir leur réaction. Le choix est enregistré ; vous pouvez aussi ajouter le graphique à Ma page.</string>
+    <string name="cc_add">Ajouter un capteur</string>
+    <string name="cc_scaled">Chaque courbe est étirée sur sa propre plage (entre parenthèses) ; les hauteurs ne sont donc pas comparables entre elles – comparez quand les choses changent.</string>
+    <string name="cc_remove">Retirer %1$s du graphique</string>
 </resources>
