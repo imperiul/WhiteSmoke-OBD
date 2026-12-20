@@ -30,7 +30,7 @@ class SimToyota(private val vehicle: VehicleSimulator, private val clock: () -> 
     private var batteryT = 27.0
     private var inverterT = 34.0
 
-    var absCodes = listOf(listOf(0x52, 0x41, 0x00, 0x09)); private set
+    var absCodes = listOf(listOf(0x52, 0x41, 0x00, 0x09)); internal set
     var climateCodes = listOf(0x94 to 0x21); private set
 
     /** ali je bil v zadnjih 3 s poizvedovan (takrat demo motor ob vožnji na elektriko kaže 0 obratov) */

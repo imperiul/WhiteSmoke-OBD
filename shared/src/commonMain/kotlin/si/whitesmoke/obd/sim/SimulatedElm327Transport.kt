@@ -24,6 +24,8 @@ import si.whitesmoke.obd.platform.hex
  */
 class SimulatedElm327Transport(
     val vehicle: VehicleSimulator = VehicleSimulator(),
+    /** katero izmišljeno vozilo odgovarja (FS-DEM-03); privzeto vse naenkrat */
+    private val car: DemoCar = vehicle.car,
     private val latencyMs: LongRange = 35L..70L,
     private val stubbornFormatting: Boolean = true,
     override val label: String = "Demo ELM327",
@@ -39,7 +41,15 @@ class SimulatedElm327Transport(
     private var searched = false
 
     /** izmišljen hibridni sklop Toyota (odgovori na Mode 22 in napake drugih krmilnikov) */
-    val toyota = SimToyota(vehicle)
+    val toyota = SimToyota(vehicle).also { t ->
+        // Toyota ob okvari motorja izklopi VSC/TRC (C1201), ob nizki napetosti zapiše C1241; brez okvare ostane demo koda
+        when (vehicle.fault) {
+            Fault.NONE -> Unit
+            Fault.ALTERNATOR -> t.absCodes = listOf(listOf(0x52, 0x41, 0x00, 0x09))
+            Fault.INJECTOR, Fault.BOOST_LEAK, Fault.DPF_CLOGGED, Fault.VACUUM_LEAK -> t.absCodes = listOf(listOf(0x52, 0x01, 0x00, 0x09))
+            else -> t.absCodes = emptyList()
+        }
+    }
     /** izmišljeno električno vozilo (zapis Hyundai / Kia) */
     val ev = SimEv(vehicle)
     /** izmišljeno stanje naprav (luči, vrata, klima) */
@@ -89,6 +99,7 @@ class SimulatedElm327Transport(
             cmd.startsWith("ATCRA") || cmd == "ATAR" || cmd.startsWith("ATFCS") || cmd.startsWith("ATCP") || cmd in listOf("ATSP6", "ATSP7") -> return listOf("OK")
         }
         header?.let { h -> return answerEcu(h, cmd) }
+        if (car.protocol != "A6" && cmd == "ATDPN") return listOf(car.protocol)
         // Mode 09 (podatki o krmilniku) in Mode 06 (samopreverjanja) – SimDiagnostics
         if (cmd.startsWith("06") || (cmd.startsWith("09") && cmd != "0902")) {
             return SimDiagnostics.answer(cmd)?.let { multi(it) } ?: listOf("NO DATA")
@@ -115,9 +126,10 @@ class SimulatedElm327Transport(
                 }
                 return listOf(fmt(listOf(resp, codes.size) + codes.flatMap { listOf(it.first, it.second) }))
             }
+            cmd == "0902" && car.vin == null -> return listOf("NO DATA")
             cmd == "0902" -> {
                 // izmišljen VIN, večokvirni odgovor CAN kot pri pravem vozilu
-                val b = listOf(0x49, 0x02, 0x01) + VehicleSimulator.DEMO_VIN.map { it.code }
+                val b = listOf(0x49, 0x02, 0x01) + car.vin!!.map { it.code }
                 return listOf(b.size.hex(3)) + b.chunked(7).mapIndexed { i, c -> (i % 16).hex(1) + ":" + (if (spaces) " " else "") + fmtRaw(c) }
             }
             cmd.length == 6 && cmd.startsWith("02") && cmd.endsWith("00") -> return freeze(cmd.substring(2, 4).toInt(16))
@@ -131,8 +143,8 @@ class SimulatedElm327Transport(
                 vehicle.advanceToNow()
                 val pid = cmd.substring(2, 4).toIntOrNull(16) ?: return listOf("?")
                 val prefix = if (!searched) { searched = true; listOf("SEARCHING...") } else emptyList()
-                if (pid == 0x0C && ev.active()) return prefix + fmt(listOf(0x41, pid, 0, 0))
-                val data = (if (pid == 0x0C && toyota.active()) toyota.engineRpmOverride()?.let { listOf(0, 0) } else null)
+                if (pid == 0x0C && car.ev && ev.active()) return prefix + fmt(listOf(0x41, pid, 0, 0))
+                val data = (if (pid == 0x0C && car.toyota && toyota.active()) toyota.engineRpmOverride()?.let { listOf(0, 0) } else null)
                     ?: encode(pid) ?: return prefix + "NO DATA"
                 return prefix + fmt(listOf(0x41, pid) + data)
             }
@@ -156,7 +168,10 @@ class SimulatedElm327Transport(
 
     /** Odgovori izbranega krmilnika (Toyota): Mode 22, napake, brisanje. */
     private fun answerEcu(h: String, cmd: String): List<String> {
-        if (h !in TOYOTA_HEADERS) return (body.answer(h, cmd) ?: ev.answer(h, cmd) ?: return listOf("NO DATA")).let(::multi)
+        if (!car.toyota || h !in TOYOTA_HEADERS) {
+            if (!car.protocol.startsWith("A6")) return listOf("NO DATA")
+            return ((if (car.body) body.answer(h, cmd) else null) ?: (if (car.ev) ev.answer(h, cmd) else null) ?: return listOf("NO DATA")).let(::multi)
+        }
         val bytes: List<Int>? = when {
             cmd.length == 6 && cmd.startsWith("22") -> {
                 val did = cmd.substring(2).toIntOrNull(16) ?: return listOf("?")
@@ -185,16 +200,21 @@ class SimulatedElm327Transport(
     /** Obratne formule SAE J1979 za simulirane PID-e. */
     private fun encode(pid: Int): List<Int>? {
         if (pid % 0x20 == 0) return mask(pid)
+        if (pid !in vehicle.supported) return null
+        if (pid == 0x5B) return listOf(((if (car.ev) ev.soc else toyota.soc) * 255 / 100).roundToInt())
         vehicle.raw(pid)?.let { return it }
         val v = vehicle.value(pid) ?: return null
         fun b1(x: Double) = listOf(x.roundToInt().coerceIn(0, 255))
         fun b2(x: Double) = x.roundToLong().coerceIn(0, 65535).toInt().let { listOf(it shr 8, it and 0xFF) }
         return when (pid) {
-            0x01 -> listOf(v.toInt() and 0x7F, 0x07, 0xE5, 0x04) // demo: izhlapevanje (EVAP) še ni dokončano
+            // ob okvari sveti lučka napake (bit 7)
+            0x01 -> listOf((v.toInt() and 0x7F) or (if (vehicle.fault != Fault.NONE) 0x80 else 0), if (car.diesel) 0x0F else 0x07, 0xE5, 0x04) // demo: izhlapevanje (EVAP) še ni dokončano
             0x04, 0x11, 0x2F, 0x49 -> b1(v * 255 / 100)
             0x05, 0x0F, 0x46, 0x5C -> b1(v + 40)
             0x06, 0x07 -> b1(v * 128 / 100 + 128)
-            0x0B, 0x0D, 0x33 -> b1(v)
+            0x0B, 0x0D, 0x33, 0x51 -> b1(v)
+            0x23 -> b2(v / 10)
+            0x2C -> b1(v * 255 / 100)
             0x0C -> b2(v * 4)
             0x0E -> b1((v + 64) * 2)
             0x10 -> b2(v * 100)

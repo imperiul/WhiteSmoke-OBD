@@ -83,8 +83,9 @@ fun KeyBarsCard(app: AppServices) {
     val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
     val values by app.obd.values.collectAsStateWithLifecycle()
     val vehicle = LocalVehicle.current
-    val hybrid = vehicle?.spec?.fuel == FuelType.HYBRID || (0x5B in supported && (vehicle?.spec?.fuel ?: FuelType.UNKNOWN) == FuelType.UNKNOWN)
-    val electric = vehicle?.spec?.fuel == FuelType.ELECTRIC
+    val fuel = si.whitesmoke.obd.ui.screens.rememberFuel(app, vehicle)
+    val hybrid = fuel == FuelType.HYBRID || (0x5B in supported && fuel == FuelType.UNKNOWN)
+    val electric = fuel == FuelType.ELECTRIC
     val keys = remember(supported, unavailable, hybrid, electric) { KeyBars.pick(hybrid, supported, electric = electric, unavailable = unavailable) }
     val token = remember { Any() }
     DisposableEffect(keys) {
@@ -94,7 +95,7 @@ fun KeyBarsCard(app: AppServices) {
     }
     Text(stringResource(R.string.bars_title).uppercase(), style = Overline, color = MaterialTheme.colorScheme.primary)
     if (electric) Text(stringResource(R.string.ev_notice), style = MaterialTheme.typography.bodySmall)
-    WarmUp.of(values[0x5C]?.value, values[PidKeys.COOLANT]?.value, vehicle?.spec?.fuel)?.let { WarmUpBanner(it, values[PidKeys.RPM]?.value) }
+    WarmUp.of(values[0x5C]?.value, values[PidKeys.COOLANT]?.value, fuel)?.let { WarmUpBanner(it, values[PidKeys.RPM]?.value) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         keys.mapNotNull { PidCatalog[it] }.forEach { def -> KeyBar(def, values[def.key]?.value, vehicle) }
     }
@@ -112,7 +113,7 @@ fun KeyBarsCard(app: AppServices) {
 private fun WarmUpBanner(s: WarmUp.State, rpm: Double?) {
     val st = LocalStatus.current
     // previsoki vrtljaji pri hladnem olju: najpomembnejše opozorilo za voznika
-    val over = s.maxRpm != null && rpm != null && rpm > s.maxRpm
+    val over = WarmUp.isOver(rpm, s.maxRpm)
     val (fg, bg) = if (over) st.danger to st.dangerSoft else when (s.phase) {
         WarmUp.Phase.COLD -> st.info to st.infoSoft
         WarmUp.Phase.WARMING -> st.warn to st.warnSoft
@@ -137,7 +138,7 @@ private fun WarmUpBanner(s: WarmUp.State, rpm: Double?) {
 }
 
 /** Stanje vrednosti z barvo, besedo in ikono – enako na stolpcih, ploščicah in merilnikih. */
-class ValueState(val color: Color, val label: String, val icon: ImageVector?)
+class ValueState(val color: Color, val label: String, val icon: ImageVector?, val quiet: Boolean = false)
 
 /** vrednosti, ki se med vožnjo stalno spreminjajo: meja »pod/nad« bi voznika le begala */
 private val LIVE_KEYS = setOf(PidKeys.RPM, PidKeys.SPEED, PidKeys.ENGINE_LOAD, 0x0B, 0x10, 0x11, 0x0E, 0x5E, 0x46, PidKeys.sub(0x70, 1), PidKeys.GPS_SPEED)
@@ -151,15 +152,17 @@ fun valueState(def: PidDef, value: Double?, engineOn: Boolean): ValueState {
     val zone = def.zoneOf(value)
     if (def.key == PidKeys.RPM && value < 400) return ValueState(st.muted, stringResource(R.string.state_engine_off), null)
     if (zone == Zone.HIGH) return ValueState(st.danger, stringResource(R.string.range_above), Icons.Filled.Warning)
-    if (def.key in LIVE_KEYS) return ValueState(MaterialTheme.colorScheme.primary, stringResource(R.string.state_live), null)
-    if (def.key == PidKeys.ADAPTER_VOLTAGE && engineOn && value in 13.2..14.9) return ValueState(st.ok, stringResource(R.string.state_charging), Icons.Filled.CheckCircle)
+    if (def.key in LIVE_KEYS) return ValueState(MaterialTheme.colorScheme.primary, stringResource(R.string.state_live), null, quiet = true)
+    if (def.key == PidKeys.ADAPTER_VOLTAGE && engineOn && value in 13.2..14.9) return ValueState(st.ok, stringResource(R.string.state_charging), Icons.Filled.CheckCircle, quiet = true)
+    // pri delujočem motorju je napetost pod 13,2 V znak, da alternator ne polni (enako pravilo kot opozorilo »charging«)
+    if ((def.key == PidKeys.ADAPTER_VOLTAGE || def.key == 0x42) && engineOn && value < 13.2) return ValueState(if (value < 12.8) st.danger else st.warn, stringResource(R.string.state_not_charging), Icons.Filled.Warning)
     val range = TypicalRanges.of(def, vehicle?.spec, vehicle?.year)
     return when (range?.let { TypicalRanges.status(value, it) }) {
-        RangeStatus.IN -> ValueState(st.ok, stringResource(R.string.range_in), Icons.Filled.CheckCircle)
+        RangeStatus.IN -> ValueState(st.ok, stringResource(R.string.range_in), Icons.Filled.CheckCircle, quiet = true)
         RangeStatus.BELOW -> ValueState(st.warn, stringResource(R.string.range_below), Icons.Filled.Info)
         RangeStatus.ABOVE -> ValueState(st.warn, stringResource(R.string.range_above), Icons.Filled.Warning)
-        null -> if (zone == Zone.NORMAL) ValueState(st.ok, stringResource(R.string.range_in), Icons.Filled.CheckCircle)
-            else ValueState(MaterialTheme.colorScheme.primary, stringResource(R.string.state_live), null)
+        null -> if (zone == Zone.NORMAL) ValueState(st.ok, stringResource(R.string.range_in), Icons.Filled.CheckCircle, quiet = true)
+            else ValueState(MaterialTheme.colorScheme.primary, stringResource(R.string.state_live), null, quiet = true)
     }
 }
 

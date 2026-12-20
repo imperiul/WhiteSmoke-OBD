@@ -68,14 +68,14 @@ import si.whitesmoke.obd.obd.toyota.HybridMode
 import si.whitesmoke.obd.ui.theme.LocalStatus
 import si.whitesmoke.obd.ui.theme.Numerals
 
-/** Barve pretoka energije: motor z notranjim izgorevanjem = signalno oranžna, elektrika = modra, polnjenje = zelena. */
+/** Barve pretoka energije: motor z notranjim izgorevanjem = rjava (gorivo), elektrika = modra, polnjenje = zelena. */
 internal data class FlowColors(val engine: Color, val electric: Color, val regen: Color, val idle: Color, val ink: Color, val muted: Color)
 
 @Composable
 internal fun flowColors(): FlowColors {
     val st = LocalStatus.current
     val cs = MaterialTheme.colorScheme
-    return FlowColors(st.accent, st.info, st.ok, cs.outlineVariant, cs.onSurface, cs.onSurfaceVariant)
+    return FlowColors(st.fuel, st.info, st.ok, cs.outlineVariant, cs.onSurface, cs.onSurfaceVariant)
 }
 
 internal fun FlowColors.of(mode: HybridMode): Color = when (mode) {

@@ -167,7 +167,7 @@
     <string name="disclaimer_text">Wyświetlane dane i wyjaśnienia są orientacyjne. Wartości zależą od pojazdu i adaptera; w sprawie diagnozy i naprawy zwróć się do warsztatu. Aplikacja nie zastępuje kontrolek pojazdu.</string>
     <string name="privacy_text">Prywatność: ustawienia i wyniki pomiarów pozostają tylko na tym telefonie. Aplikacja korzysta z internetu tylko w dwóch celach: gdy naciśniesz wyszukiwanie online w danych pojazdu (wysyła tylko VIN lub markę, model i rok) oraz aby sprawdzić i pobrać nową wersję z GitHuba (bez danych o Tobie i aucie; można wyłączyć w Ustawieniach).</string>
     <string name="whats_new_title">Nowości w %1$s</string>
-    <string name="whats_new_text">Nowości w 2.1.3:\n• Funkcje pojazdu: światła, kierunkowskazy, drzwi, zamki, pasy, ogrzewanie i klimatyzacja dla wielu marek (o ile auto je wysyła; tylko odczyt)\n• Hybrydy Toyota z akumulatorem NiMH (np. Corolla 2019): napięcia bloków, wyrównanie i temperatury\n• Zgłoszenie do twórcy można teraz wysłać prosto z aplikacji; „Zgłoś problem” jest też w Ustawieniach\n• Kondycja baterii na podstawie różnic między ogniwami lub blokami oraz moc silnika elektrycznego\n• Aplikacja ukrywa to, czego auto nie wysyła; obliczenia sprawdzone i poprawione\n• Każdy szacunek i obliczenie jest oznaczone; dotknij oznaczenia, aby zobaczyć, skąd wzięła się liczba</string>
+    <string name="whats_new_text">Nowości 2.1.4:\n• Nowy wygląd: napęd jako schemat w obrysie auta (benzyna, diesel, hybryda, elektryk); wartości ze skalą i zielonym pasem normy\n• Aplikacja łączy dane jak mechanik: kody z kilku sterowników i odczyty na żywo prowadzą do jednego wniosku (np. wtryskiwacz w dieslu, kontrolki VSC/ABS z powodu usterki silnika, nieszczelność dolotu lub zasilanie paliwem, zatkany filtr cząstek stałych, przewód turbo)\n• Diesel: wypalanie i zapełnienie filtra cząstek stałych, kontrolka świec żarowych\n• Rodzaj paliwa i turbo są odczytywane z samego auta; wpis jest sprawdzany z autem\n• Zapisane kody błędów nie chowają się już za „wszystko w porządku”\n• Kafelek akumulatora pokazuje „nie ładuje” przy pracującym silniku\n• Ostrzeżenie o obrotach zimnego silnika dopiero po przekroczeniu limitu o ponad 10 %\n• Przetestowano na ponad 1600 symulowanych przypadkach (wiele marek, diesel, benzyna, hybrydy, elektryki)</string>
     <string name="licenses_title">Biblioteki open source</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) oraz Kotlin / kotlinx.coroutines – licencja Apache 2.0. Wykresy i wskaźniki są wykonane samodzielnie. Aplikacja jest darmowa, bez reklam i śledzenia.</string>
     <string name="category_all">Wszystkie</string>
@@ -356,6 +356,8 @@
     <string name="records_accel">Przyspieszenie (najkrótszy czas)</string>
     <string name="records_brake">Hamowanie (najkrótsza droga)</string>
     <string name="veh_src_ai">Odpowiedź AI (wklejona)</string>
+    <string name="veh_src_car">odczytane automatycznie z auta</string>
+    <string name="veh_fuel_conflict">Auto zgłasza: %1$s. Diagnoza używa wartości z auta – sprawdź wpis.</string>
     <string name="ai_title">Pomoc AI (ChatGPT, Gemini …)</string>
     <string name="ai_steps">1) Wybierz narzędzie AI – otworzy się w telefonie (w aplikacji, jeśli jest zainstalowana, inaczej w przeglądarce) na twoim koncie; pytanie zostanie skopiowane. Dla innej aplikacji AI naciśnij «Inne narzędzie» i wklej tam pytanie. 2) Jeśli nie jest już wpisane, wklej je i wyślij. 3) Skopiuj odpowiedź, wróć tutaj, wklej ją i naciśnij «Odczytaj i uzupełnij». Sprawdź dane – AI może się mylić.</string>
     <string name="ai_privacy">Wysyłane są tylko marka, model, rok i paliwo (bez VIN). Aplikacja nic nie wysyła – robisz to w przeglądarce.</string>
@@ -604,6 +606,7 @@
     <string name="home_auto">Automatyczny wybór według napędu</string>
     <string name="state_live">na żywo</string>
     <string name="state_charging">ładuje się</string>
+    <string name="state_not_charging">nie ładuje</string>
     <string name="state_engine_off">silnik wyłączony</string>
     <string name="unit_rpm">obr./min</string>
     <string name="cockpit_limit">%1$s °C – do rozgrzania poniżej %2$s obr./min</string>
@@ -749,7 +752,7 @@
     <string name="est_fuel_maf">Auto nie wysyła przepływu paliwa, więc obliczamy go ze zmierzonego przepływu powietrza: silnik benzynowy zużywa około 1 kg paliwa na 14,7 kg powietrza, a litr benzyny waży około 0,745 kg.\n\nMoże odbiegać o 10–15 %, najbardziej przy zimnym silniku, pełnym gazie i hamowaniu silnikiem. Przy dieslach nie używamy tego szacunku. Sprawdź przy tankowaniu: litry ÷ przejechane kilometry × 100.</string>
     <string name="est_trip">Droga to prędkość × czas, zsumowane ze wszystkich odczytów. Paliwo sumujemy z przepływu wysyłanego przez auto. Zużycie to paliwo ÷ droga.\n\nAuto wysyła prędkość w pełnych km/h i nie w sposób ciągły, dlatego droga nie jest dokładnie taka jak na liczniku. Dłuższe przerwy w połączeniu się nie liczą.</string>
     <string name="est_range">Zwykły zakres to ogólna wartość dla rozgrzanego silnika auta osobowego, od biegu jałowego do spokojnej jazdy. Gdy dane auta są znane, dostosowujemy go do paliwa, turbo, pojemności i obrotów.\n\nTo nie są dane producenta auta. Auto może pracować poza zakresem i być całkowicie sprawne. Traktuj go jako wskazówkę, co sprawdzić, a nie dowód usterki.</string>
-    <string name="est_warm">Według zmierzonej temperatury oleju: poniżej 50 °C zimny, od 80 °C rozgrzany. Jeśli auto nie wysyła temperatury oleju, liczy się płyn chłodzący: 60 °C i 85 °C. Zalecana granica to 2500 obr./min dla zimnego silnika i 3500 podczas rozgrzewania; diesel 2000 i 2500.\n\nTemperatura jest zmierzona, a granica obrotów to ogólna rada dla ochrony silnika, nie wymóg producenta. Jeśli instrukcja auta mówi inaczej, stosuj się do niej.</string>
+    <string name="est_warm">Według zmierzonej temperatury oleju: poniżej 50 °C zimny, od 80 °C rozgrzany. Jeśli auto nie wysyła temperatury oleju, liczy się płyn chłodzący: 60 °C i 85 °C. Zalecana granica to 2500 obr./min dla zimnego silnika i 3500 podczas rozgrzewania; diesel 2000 i 2500. Ostrzeżenie pojawia się, gdy obroty przekraczają limit o ponad 10 %.\n\nTemperatura jest zmierzona, a granica obrotów to ogólna rada dla ochrony silnika, nie wymóg producenta. Jeśli instrukcja auta mówi inaczej, stosuj się do niej.</string>
     <string name="est_redline">Auto nie podaje, gdzie zaczyna się czerwone pole. Dopóki go nie wpiszesz, wskaźnik pokazuje wartość ogólną: 6000 obr./min, a dla diesla 4500.\n\nMoże odbiegać o ponad 1000 obr./min. Odczytaj prawdziwą wartość z obrotomierza w aucie i wpisz ją w danych pojazdu.</string>
     <string name="est_cells">Napięcie każdego ogniwa lub bloku to średnia z co najmniej 3 odczytów, osobno w spoczynku (do 5 A) i przy przyspieszaniu (hybryda od 20 A, auto elektryczne od 60 A). Potem porównujemy najmocniejszą i najsłabszą część. Granice dla „dobrze” i „średnio”: bloki 0,3 i 0,6 V w spoczynku, 0,5 i 1,0 V przy przyspieszaniu; ogniwa 50 i 100 mV oraz 80 i 150 mV. Liczy się gorszy wynik.\n\nNapięcia mierzy auto, ale granice wynikają z doświadczenia, bo producenci ich nie publikują. Ocena pokazuje pojedynczą słabą część, a nie równomierne zużycie całej baterii. Do potwierdzenia potrzebny jest test pojemności w warsztacie.</string>
     <string name="est_resistance">Gdy prąd rośnie, napięcie baterii spada. Z co najmniej 20 par napięcia i prądu, które auto wysyła razem, obliczamy, ile woltów tracimy na każdy amper.\n\nWartość pojawia się tylko, gdy prąd zmieni się o co najmniej 40 A i zależność jest wyraźna; inaczej pole zostaje puste. Na mrozie opór jest znacznie wyższy, więc porównuj tylko pomiary w podobnej temperaturze. Nie mamy wartości fabrycznej do porównania.</string>
@@ -764,4 +767,19 @@
     <string name="est_accel">Prędkość wysyła auto, czas mierzy telefon. Moment osiągnięcia prędkości docelowej leży między dwoma odczytami i jest z nich obliczany; moment ruszenia szacujemy z pierwszych dwóch odczytów. Droga to suma prędkość × czas.\n\nPrzy 5 odczytach na sekundę spodziewany błąd to około ±0,1–0,2 s, przy wolniejszym adapterze większy. Liczba odczytów na sekundę jest podana przy wyniku (Hz). Prędkość z auta może też nieco odbiegać od rzeczywistej.</string>
     <string name="est_brake">Droga to suma prędkość × czas od początku do końca pomiaru hamowania. Średnie opóźnienie to spadek prędkości ÷ czas, a największe liczymy z co najmniej pół sekundy.\n\nPrędkość przychodzi w pełnych km/h i tylko kilka razy na sekundę, więc przy większych prędkościach droga może odbiegać o kilka metrów. Przy hamowaniu z ABS koła chwilami obracają się wolniej, niż jedzie auto, co dodatkowo zakłóca pomiar.</string>
     <string name="est_turbo">Europejski rejestr nie podaje, czy silnik ma turbo, więc wnioskujemy z mocy: silnik benzynowy o mocy co najmniej 66 kW na litr i każdy diesel uznajemy za turbodoładowany.\n\nZwykle się zgadza, ale może się mylić przy mocnych silnikach sportowych bez turbo i słabszych z turbo. Jeśli wiesz, co masz, wybierz właściwą odpowiedź samodzielnie.</string>
+    <string name="drv_inverter">Falownik</string>
+    <string name="drv_gearbox">Skrzynia</string>
+    <string name="drv_turbo">Turbo</string>
+    <string name="drv_cat">KAT</string>
+    <string name="drv_dpf">DPF</string>
+    <string name="drv_fuel">Paliwo</string>
+    <string name="drv_hv">Akumulator WN</string>
+    <string name="drv_ice_title">Silnik i napęd</string>
+    <string name="drv_tap">dotknij po szczegóły</string>
+    <string name="drv_idle">Bieg jałowy</string>
+    <string name="drv_drive">Jazda</string>
+    <string name="drv_load">Jazda pod obciążeniem</string>
+    <string name="drv_coast">Hamowanie silnikiem</string>
+    <string name="home_band">zielony pas = norma</string>
+    <string name="drv_cells_dev">Odchylenie od średniej (mV); w dół = słabsze</string>
 </resources>

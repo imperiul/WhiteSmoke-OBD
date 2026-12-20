@@ -1,10 +1,14 @@
 package si.whitesmoke.obd
 
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import si.whitesmoke.obd.data.Coffee
 import si.whitesmoke.obd.data.Recorder
 import si.whitesmoke.obd.data.SettingsRepository
+import si.whitesmoke.obd.data.SpecFromCar
+import si.whitesmoke.obd.obd.ConnectionState
+import si.whitesmoke.obd.obd.monitor.MonitorResult
 import si.whitesmoke.obd.gps.GpsSource
 import si.whitesmoke.obd.health.BatteryWatch
 import si.whitesmoke.obd.health.HealthMonitor
@@ -43,6 +47,22 @@ class AppServices(val platform: AppPlatform, val ui: PlatformUi) {
         trip = TripWatch(obd, settings)
         recorder = Recorder(obd, platform.records)
         MainScope().launch { obd.vehicle.collect { info -> if (info != null && obd.demoVehicle == null) matchVehicle(settings, info) } }
+        // podatki vozila iz vozila samega (FS-VOZ-10): izpolnijo se le prazna polja, nič se ne prepiše
+        MainScope().launch {
+            var maxBoost: Double? = null
+            while (true) {
+                delay(5_000)
+                if (obd.state.value !is ConnectionState.Connected || obd.demoVehicle != null) { maxBoost = null; continue }
+                val v = obd.values.value
+                val map = v[0x0B]?.value
+                if (map != null) maxBoost = maxOf(maxBoost ?: 0.0, map - (v[0x33]?.value ?: 101.0))
+                val e = obd.engine.value
+                val facts = SpecFromCar.Facts(e.fuelCode, e.diesel, obd.supported.value,
+                    (obd.monitor.value as? MonitorResult.Tests)?.tests.orEmpty(), maxBoost)
+                val active = settings.activeVehicle
+                SpecFromCar.merge(active.spec, facts)?.let { spec -> settings.updateVehicle(active.id) { it.copy(spec = spec) } }
+            }
+        }
     }
 
     companion object {

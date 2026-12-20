@@ -22,6 +22,32 @@ enum class FuelType(val label: L) {
             in 15..22 -> HYBRID
             else -> UNKNOWN
         }
+
+        /**
+         * Gorivo za diagnozo: vpis uporabnika, razen kadar nasprotuje temu, kar sporoča vozilo samo (dizel proti
+         * bencinu ali električno proti motorju) – takrat obvelja vozilo, saj je napačen vpis pogostejši od napačnega
+         * podatka krmilnika. Vpis ostane, kadar je natančnejši (npr. hibrid ali plin, ko krmilnik sporoča bencin).
+         */
+        /**
+         * Gorivo, kot ga sporoča vozilo: PID 0x51, sicer vrsta vžiga iz PID 0x01 (bajt B, bit 3): kompresijski = dizel,
+         * s svečko = bencin (za diagnozo enako kot plin ali hibrid – vpis uporabnika ga v [resolve] natančneje določi).
+         */
+        fun reported(fuelCode: Int?, diesel: Boolean?): FuelType = ofPid51(fuelCode).takeIf { it != UNKNOWN }
+            ?: when (diesel) { true -> DIESEL; false -> PETROL; null -> UNKNOWN }
+
+        fun resolve(entered: FuelType, reported: FuelType): FuelType = when {
+            entered == UNKNOWN -> reported
+            reported == UNKNOWN -> entered
+            conflicts(entered, reported) -> reported
+            else -> entered
+        }
+
+        /** true, če vpis in podatek vozila govorita o različnih vrstah pogona */
+        fun conflicts(entered: FuelType, reported: FuelType): Boolean {
+            if (entered == UNKNOWN || reported == UNKNOWN) return false
+            fun kind(f: FuelType) = when (f) { DIESEL -> 1; ELECTRIC -> 2; else -> 0 }
+            return kind(entered) != kind(reported)
+        }
     }
 }
 

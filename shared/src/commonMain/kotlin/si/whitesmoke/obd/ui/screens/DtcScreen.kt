@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.data.FuelType
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -109,7 +110,8 @@ fun DtcScreen(app: AppServices) {
         }
 
         (dtc as? DtcResult.Codes)?.let { r ->
-            r.codes.forEach { code -> DtcCard(DtcLibrary.explain(code), r.kindsOf(code), vehicle?.make) }
+            val diesel = rememberFuel(app) == FuelType.DIESEL
+            r.codes.forEach { code -> DtcCard(DtcLibrary.explain(code, vehicle?.make, diesel), r.kindsOf(code), vehicle?.make) }
         }
 
         if ((dtc as? DtcResult.Codes)?.byKind?.get(DtcKind.STORED)?.isNotEmpty() == true) FreezeFrameCard(app)

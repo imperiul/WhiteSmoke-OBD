@@ -175,7 +175,7 @@
     <string name="disclaimer_text">Prikazani podatki in razlage so informativni. Vrednosti so odvisne od vozila in adapterja; za diagnozo in popravila se obrnite na servis. Aplikacija ni nadomestilo za opozorilne lučke vozila.</string>
     <string name="privacy_text">Zasebnost: nastavitve in rezultati meritev ostanejo samo na tem telefonu. Internet aplikacija uporabi le za dvoje: ko pri podatkih vozila pritisnete iskanje na spletu (pošlje samo VIN ali znamko, model in letnik) in za preverjanje ter prenos nove različice z GitHuba (podatkov o vas ali vozilu ne pošlje; izklopite ga lahko v Nastavitvah).</string>
     <string name="whats_new_title">Kaj je novega v %1$s</string>
-    <string name="whats_new_text">Novo v 2.1.3:\n• Naprave v vozilu: luči, smerniki, vrata, zaklepanje, pasovi, ogrevanje in klima za številne znamke (kolikor vozilo pošlje; samo branje)\n• Toyota Hybrid z baterijo NiMH (npr. Corolla 2019): napetosti blokov, ocena izenačenosti in temperature baterije\n• Poročilo za razvijalca lahko zdaj pošljete neposredno iz aplikacije; prijava težave je tudi v Nastavitvah\n• Zdravje baterije po celicah ali blokih ter moč elektromotorja\n• Aplikacija skrije vse, česar vaše vozilo ne pošilja; preverjeni in popravljeni izračuni\n• Vsaka ocena ali izračun je označen; dotaknite se oznake in preberite, kako je številka nastala</string>
+    <string name="whats_new_text">Novo v 2.1.4:\n• Nova podoba: pogon je narisan kot shema v obrisu avta (bencin, dizel, hibrid, električni avto), vrednosti imajo lestvico z zelenim pasom običajnih vrednosti\n• Aplikacija povezuje podatke kot mehanik: kode več krmilnikov in žive meritve združi v en sklep (npr. šoba pri dizlu, lučki VSC/ABS zaradi napake motorja, puščanje zraka ali dovod goriva, zamašen filter delcev, cev turbine)\n• Dizel: čiščenje in zapolnjenost filtra delcev, lučka grelnih svečk\n• Gorivo in turbo aplikacija razbere iz vozila samega; vaš vpis preveri z vozilom\n• Shranjene napake se ne skrijejo več za »vse je v redu«\n• Ploščica akumulatorja pri delujočem motorju pokaže »ne polni«\n• Opozorilo o obratih hladnega motorja šele nad mejo za več kot 10 %\n• Preizkušeno na več kot 1.600 simuliranih primerih (različne znamke, dizel, bencin, hibridi, električna vozila)</string>
     <string name="licenses_title">Odprtokodne knjižnice</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) in Kotlin / kotlinx.coroutines – licenca Apache 2.0. Grafi in merilniki so lastna izvedba. Aplikacija je brezplačna in ne vsebuje oglasov ali sledilnikov.</string>
     <string name="category_all">Vse</string>
@@ -365,6 +365,8 @@
     <string name="records_accel">Pospeški (najkrajši čas)</string>
     <string name="records_brake">Zaviranje (najkrajša pot)</string>
     <string name="veh_src_ai">odgovor AI (prilepljen)</string>
+    <string name="veh_src_car">samodejno iz vozila</string>
+    <string name="veh_fuel_conflict">Vozilo sporoča: %1$s. Za diagnozo velja podatek vozila – preverite vpis.</string>
     <string name="ai_title">Pomoč z AI (ChatGPT, Gemini …)</string>
     <string name="ai_steps">1) Izberite svoje AI orodje – odpre se na vašem telefonu (v aplikaciji, če jo imate, sicer v brskalniku), z vašim računom; vprašanje se kopira. Za drugo AI aplikacijo pritisnite »Drugo orodje« in vprašanje prilepite tja. 2) Če vprašanje ni že vpisano, ga prilepite in pošljite. 3) Odgovor kopirajte, se vrnite sem, prilepite in pritisnite »Razberi in izpolni«. Podatke preverite – AI se lahko zmoti.</string>
     <string name="ai_privacy">Pošlje se le znamka, model, letnik in gorivo (brez VIN). Aplikacija sama ničesar ne pošlje – vse naredite v brskalniku.</string>
@@ -613,6 +615,7 @@
     <string name="home_auto">Samodejni izbor glede na pogon</string>
     <string name="state_live">v živo</string>
     <string name="state_charging">se polni</string>
+    <string name="state_not_charging">ne polni</string>
     <string name="state_engine_off">motor miruje</string>
     <string name="unit_rpm">vrt/min</string>
     <string name="cockpit_limit">%1$s °C – do ogretja pod %2$s vrt/min</string>
@@ -758,7 +761,7 @@
     <string name="est_fuel_maf">Vozilo pretoka goriva ne pošilja, zato ga izračunamo iz izmerjenega pretoka zraka: bencinski motor porabi približno 1 kg goriva na 14,7 kg zraka, liter bencina pa tehta približno 0,745 kg.\n\nOdstopa lahko 10–15 %, največ pri hladnem motorju, polnem plinu in zaviranju z motorjem. Pri dizlu te ocene ne uporabljamo. Preverite jo s točenjem: litri ÷ prevoženi kilometri × 100.</string>
     <string name="est_trip">Pot je hitrost × čas, sešteto iz vseh branj hitrosti. Gorivo seštejemo iz pretoka goriva, ki ga pošlje vozilo. Poraba je gorivo ÷ pot.\n\nVozilo hitrost pošlje v celih km/h in ne neprekinjeno, zato pot ni povsem enaka števcu v avtu. Daljše prekinitve povezave se ne štejejo.</string>
     <string name="est_range">Običajno območje je splošna vrednost za ogret motor osebnega avta, od prostega teka do zmerne vožnje. Ko so znani podatki vašega vozila, ga prilagodimo gorivu, turbu, prostornini in vrtljajem.\n\nTo ni podatek proizvajalca vašega avta. Avto lahko deluje tudi zunaj območja in je povsem zdrav. Jemljite ga kot namig, kaj preveriti, ne kot dokaz okvare.</string>
-    <string name="est_warm">Po izmerjeni temperaturi olja: pod 50 °C je hladno, od 80 °C ogreto. Če vozilo temperature olja ne pošilja, velja hladilna tekočina: 60 °C in 85 °C. Priporočena meja je hladen motor 2.500 vrt/min, med ogrevanjem 3.500; dizel 2.000 in 2.500.\n\nTemperatura je izmerjena, meja vrtljajev pa je splošno priporočilo za varovanje motorja, ne predpis proizvajalca. Če navodila vašega avta pravijo drugače, upoštevajte ta.</string>
+    <string name="est_warm">Po izmerjeni temperaturi olja: pod 50 °C je hladno, od 80 °C ogreto. Če vozilo temperature olja ne pošilja, velja hladilna tekočina: 60 °C in 85 °C. Priporočena meja je hladen motor 2.500 vrt/min, med ogrevanjem 3.500; dizel 2.000 in 2.500. Opozorilo se prikaže, ko so obrati za več kot 10 % nad mejo.\n\nTemperatura je izmerjena, meja vrtljajev pa je splošno priporočilo za varovanje motorja, ne predpis proizvajalca. Če navodila vašega avta pravijo drugače, upoštevajte ta.</string>
     <string name="est_redline">Vozilo ne sporoča, kje se začne rdeče polje. Dokler ga ne vpišete, števec kaže splošno vrednost: 6.000 vrt/min, pri dizlu 4.500.\n\nOdstopa lahko za več kot 1.000 vrt/min. Pravo vrednost preberite z merilnika v avtu in jo vpišite v Vozilo → Podatki vozila.</string>
     <string name="est_cells">Napetost vsake celice ali bloka povprečimo iz vsaj 3 meritev, posebej v mirovanju (do 5 A) in pri pospeševanju (hibrid od 20 A, električni avto od 60 A). Nato primerjamo najmočnejši in najšibkejši del. Meji za »dobro« in »zmerno«: bloki 0,3 in 0,6 V v mirovanju, 0,5 in 1,0 V pri pospeševanju; celice 50 in 100 mV ter 80 in 150 mV. Velja slabši rezultat.\n\nNapetosti izmeri vozilo, meje pa so izkustvene, ker jih proizvajalci ne objavljajo. Ocena pokaže posamezen šibek del, enakomerne obrabe cele baterije pa ne. Za potrditev je potreben preizkus kapacitete v delavnici.</string>
     <string name="est_resistance">Ko tok naraste, napetost baterije pade. Iz vsaj 20 parov napetosti in toka, ki jih vozilo pošlje skupaj, izračunamo, koliko voltov pade na vsak amper.\n\nVrednost se pokaže le, če se tok spremeni za vsaj 40 A in je povezava jasna; sicer ostane prazno. V mrazu je upornost precej višja, zato primerjajte le meritve pri podobni temperaturi. Tovarniške vrednosti za primerjavo nimamo.</string>
@@ -773,4 +776,19 @@
     <string name="est_accel">Hitrost pošlje vozilo, čas izmeri telefon. Trenutek, ko je dosežena ciljna hitrost, leži med dvema branjema in se izračuna iz njiju; trenutek speljevanja se oceni iz prvih dveh branj. Razdalja je seštevek hitrost × čas.\n\nPri 5 branjih na sekundo je pričakovana napaka približno ±0,1–0,2 s, pri počasnejšem adapterju večja. Koliko branj na sekundo je bilo, piše ob rezultatu (Hz). Hitrost iz vozila lahko tudi nekoliko odstopa od prave.</string>
     <string name="est_brake">Pot je seštevek hitrost × čas od trenutka, ko se zaviranje začne meriti, do konca. Povprečni pojemek je padec hitrosti ÷ čas, največji pa se računa čez vsaj pol sekunde.\n\nHitrost prihaja v celih km/h in le nekajkrat na sekundo, zato lahko pot pri višjih hitrostih odstopa za nekaj metrov. Pri zaviranju z ABS se kolesa na trenutke vrtijo počasneje od avta, kar meritev dodatno zmoti.</string>
     <string name="est_turbo">Evropski register ne pove, ali ima motor turbo, zato sklepamo iz moči: bencinski motor z vsaj 66 kW na liter prostornine in vsak dizel štejemo za motor s turbom.\n\nVečinoma drži, zmoti pa se lahko pri močnih športnih motorjih brez turba in pri šibkejših motorjih z njim. Če veste, kaj imate, izberite pravi odgovor sami.</string>
+    <string name="drv_inverter">Pretvornik</string>
+    <string name="drv_gearbox">Menjalnik</string>
+    <string name="drv_turbo">Turbo</string>
+    <string name="drv_cat">KAT</string>
+    <string name="drv_dpf">DPF</string>
+    <string name="drv_fuel">Gorivo</string>
+    <string name="drv_hv">HV baterija</string>
+    <string name="drv_ice_title">Motor in pogon</string>
+    <string name="drv_tap">dotik za podrobnosti</string>
+    <string name="drv_idle">Prosti tek</string>
+    <string name="drv_drive">Vožnja</string>
+    <string name="drv_load">Vožnja pod obremenitvijo</string>
+    <string name="drv_coast">Vožnja brez plina</string>
+    <string name="home_band">zelen pas = običajno</string>
+    <string name="drv_cells_dev">Odmik od povprečja (mV); navzdol = šibkejše</string>
 </resources>

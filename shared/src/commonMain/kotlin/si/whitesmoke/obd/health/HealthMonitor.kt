@@ -10,8 +10,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import si.whitesmoke.obd.data.AppStore
+import si.whitesmoke.obd.data.FuelType
 import si.whitesmoke.obd.obd.ConnectionState
 import si.whitesmoke.obd.obd.DtcKind
+import si.whitesmoke.obd.obd.EcuDtc
 import si.whitesmoke.obd.obd.DtcResult
 import si.whitesmoke.obd.obd.ObdManager
 import si.whitesmoke.obd.obd.monitor.MonitorResult
@@ -63,6 +65,8 @@ class HealthMonitor(private val obd: ObdManager, private val settings: AppStore)
                     runningMin = tracker.runningMinutes(now),
                     storedCodes = dtc?.byKind?.get(DtcKind.STORED).orEmpty(),
                     pendingCodes = dtc?.byKind?.get(DtcKind.PENDING).orEmpty(),
+                    reportedFuel = obd.engine.value.let { f -> FuelType.reported(f.fuelCode, f.diesel) },
+                    otherCodes = obd.ecuCodes.value.values.filterIsInstance<EcuDtc.Codes>().flatMap { it.codes },
                     monitor = (obd.monitor.value as? MonitorResult.Tests)?.tests.orEmpty(),
                     drives = if (demo) emptyList() else settings.drives.value,
                 ))

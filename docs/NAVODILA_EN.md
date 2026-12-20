@@ -70,6 +70,12 @@ ones, the app offers **Save as a new vehicle**.
 
 ### 2.7 Vehicle data and custom ranges
 
+**The car fills in a lot by itself.** When connected, the app reads the make and model year (from the VIN), the fuel,
+whether the engine has a turbo and – once you read the self-tests – the number of cylinders. These go into empty fields
+(source "read from the car automatically"); anything you entered yourself is never overwritten. If the fuel you entered
+does not match what the car reports (e.g. petrol on a diesel), the Vehicle data window tells you and the diagnosis uses
+the car's value.
+
 **Vehicle → Vehicle data.** Enter only the **make, model, model year and fuel** (optionally also the VIN). Tap **Look up
 engine data online** – the app finds the displacement, number of cylinders, turbo and fuel by itself. If the model has
 several engine versions, choose yours. Then tap **Save**.
@@ -111,8 +117,15 @@ several values at once. Nothing has to be set.
 
 In **Settings → Home screen look** choose how the first tab looks. You can switch at any time; your own cards stay saved.
 
-- **Clear status** (default): the verdict in one sentence ("Everything looks fine" or what needs attention), then tiles
-  with a value, a small trend chart and the state in words.
+- **Clear status** (default): the verdict in one sentence ("Everything looks fine" or what needs attention), a diagram of
+  the drivetrain inside the outline of the car, and a grid of key values. Each value has a scale: the **green band** is the
+  normal range, the **orange pointer** is the current reading. The state is written in words only when a value is not
+  normal. Tap a value to see its trend.
+- **Drivetrain diagram** (the car seen from above, front to the right): for petrol and diesel the tank, turbo, engine,
+  gearbox, exhaust with catalyst (diesel: also the particulate filter) and the 12 V battery with live values; for hybrids
+  the engine, MG1, MG2, inverter and HV battery; for electric cars the battery in the floor, inverter and motor. A dashed
+  coloured line shows where the energy flows: brown for fuel, blue for electricity, green for charging. Only what your car
+  has and reports is drawn.
 - **Cockpit:** a large rev counter and smaller gauges. While the engine is cold, the suggested rev limit is marked on the
   scale.
 - **Custom cards:** build the page yourself (3.2).
@@ -321,6 +334,22 @@ Every finding has an urgency (*Danger*, *Warning*, *Info*, *OK*), a type (*now*,
 "What you can do". To make the assessments as good as possible, the app also reads a few key sensors **rarely in the
 background** (switch off: Settings → Warnings and forecasts).
 
+**Connecting the dots like a mechanic.** Once you read the faults (**Read all faults**), the app links codes from different
+control units with live readings into one conclusion. Examples:
+
+- a diesel shudders and has a misfire code for one cylinder → **most likely that cylinder's injector** (a workshop checks
+  the injector corrections and does a leak-off test);
+- on a Toyota or Lexus the **VSC and ABS** lights are on together with an engine fault → the brakes are not the cause; once
+  the engine fault is fixed, the lights go out too;
+- the voltage while driving is below 13.2 V and several control units store low-voltage codes → **fix the charging
+  first**, then clear the codes;
+- the control unit adds fuel only at idle → **an air leak**; also under load → fuel supply or the air-flow sensor;
+- a thermostat, catalyst or turbo code is confirmed or ruled out by readings while driving;
+- diesel: a high particulate filter pressure while standing still → **clogged filter**; when the car reports that the
+  filter is cleaning itself, the app asks you not to stop the drive.
+
+Each conclusion says what it is based on and what to check first. Conclusions are estimates – a check always confirms the cause.
+
 > **Warning:** warnings and forecasts are automatic estimates and are for information only. They are not a diagnosis.
 
 ### 6.2 Faults
@@ -403,7 +432,7 @@ screen also shows:
 
 ### 7.1 What you see
 
-On My view a car seen from above shows where the energy flows: from the battery to the motor and wheels, back to the battery
+On My view a diagram of the car seen from above shows where the energy flows: from the battery to the motor and wheels, back to the battery
 when slowing down, from the engine (hybrids), or from the charger. Tap the picture to open **Electric drive** (electric cars)
 or **Hybrid system**:
 

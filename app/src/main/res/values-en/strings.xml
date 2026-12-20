@@ -174,7 +174,7 @@
     <string name="disclaimer_text">Displayed data and explanations are informative. Values depend on the vehicle and adapter; for diagnosis and repairs consult a workshop. The app does not replace the vehicle\'s warning lights.</string>
     <string name="privacy_text">Privacy: settings and measurement results stay on this phone only. The app uses the internet for two things only: when you press an online lookup in the vehicle details (it sends only the VIN or the make, model and year), and to check for and download a new version from GitHub (no data about you or the car is sent; you can turn it off in Settings).</string>
     <string name="whats_new_title">What\'s new in %1$s</string>
-    <string name="whats_new_text">New in 2.1.3:\n• Vehicle functions: lights, indicators, doors, locking, belts, heating and climate for many makes (as far as the car sends them; read only)\n• Toyota hybrids with a NiMH battery (e.g. Corolla 2019): block voltages, balance and battery temperatures\n• You can now send a report to the developer straight from the app; Settings also has Report a problem\n• Battery health from cell or block differences, and electric motor power\n• The app hides everything your car does not send; calculations checked and corrected\n• Every estimate or calculation is marked; tap the mark to see how the number was made</string>
+    <string name="whats_new_text">New in 2.1.4:\n• New look: the drivetrain is drawn as a diagram inside the outline of the car (petrol, diesel, hybrid, electric), and values have a scale with a green band for normal readings\n• The app connects the dots like a mechanic: codes from several control units and live readings lead to one conclusion (e.g. a diesel injector, VSC/ABS lights caused by an engine fault, an air leak versus fuel supply, a clogged particulate filter, a turbo hose)\n• Diesel: particulate filter cleaning and soot load, glow plug lamp\n• Fuel type and turbo are read from the car itself; your entry is checked against the car\n• Stored trouble codes no longer hide behind “all fine”\n• The battery tile shows “not charging” when the engine runs\n• Cold-engine rev warning only when the limit is exceeded by more than 10 %\n• Tested on more than 1,600 simulated cases (many makes, diesel, petrol, hybrids, electric cars)</string>
     <string name="licenses_title">Open-source libraries</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) and Kotlin / kotlinx.coroutines – Apache 2.0 licence. Charts and gauges are custom-built. The app is free and contains no ads or trackers.</string>
     <string name="category_all">All</string>
@@ -364,6 +364,8 @@
     <string name="records_accel">Acceleration (shortest time)</string>
     <string name="records_brake">Braking (shortest distance)</string>
     <string name="veh_src_ai">AI answer (pasted)</string>
+    <string name="veh_src_car">read from the car automatically</string>
+    <string name="veh_fuel_conflict">The car reports: %1$s. The diagnosis uses the car’s value – please check your entry.</string>
     <string name="ai_title">Help from AI (ChatGPT, Gemini …)</string>
     <string name="ai_steps">1) Pick your AI tool – it opens on your phone (in its app if installed, otherwise in the browser) with your own account; the question is copied. For any other AI app press “Other tool” and paste the question there. 2) If it is not filled in already, paste and send it. 3) Copy the answer, come back here, paste it and press “Read and fill in”. Check the data – AI can be wrong.</string>
     <string name="ai_privacy">Only make, model, year and fuel are sent (no VIN). The app itself sends nothing – you do everything in the browser.</string>
@@ -612,6 +614,7 @@
     <string name="home_auto">Automatic choice by drivetrain</string>
     <string name="state_live">live</string>
     <string name="state_charging">charging</string>
+    <string name="state_not_charging">not charging</string>
     <string name="state_engine_off">engine off</string>
     <string name="unit_rpm">rpm</string>
     <string name="cockpit_limit">%1$s °C – stay below %2$s rpm until warm</string>
@@ -757,7 +760,7 @@
     <string name="est_fuel_maf">The car does not send the fuel rate, so we calculate it from the measured air flow: a petrol engine uses about 1 kg of fuel per 14.7 kg of air, and a litre of petrol weighs about 0.745 kg.\n\nIt can be off by 10–15 %, most with a cold engine, at full throttle and during engine braking. We do not use this estimate for diesels. Check it when refuelling: litres ÷ kilometres driven × 100.</string>
     <string name="est_trip">Distance is speed × time, added up over all speed readings. Fuel is added up from the fuel rate sent by the car. Consumption is fuel ÷ distance.\n\nThe car sends speed in whole km/h and not continuously, so the distance is not exactly the same as the odometer. Longer connection gaps are not counted.</string>
     <string name="est_range">The usual range is a general value for a warm passenger-car engine, from idling to moderate driving. Once your car’s data is known, we adapt it to the fuel, turbo, displacement and engine speed.\n\nIt is not data from your car maker. A car can work outside the range and be perfectly healthy. Take it as a hint what to check, not as proof of a fault.</string>
-    <string name="est_warm">From the measured oil temperature: below 50 °C is cold, from 80 °C warm. If the car does not send oil temperature, coolant is used: 60 °C and 85 °C. The suggested limit is 2,500 rpm for a cold engine and 3,500 while warming up; diesel 2,000 and 2,500.\n\nThe temperature is measured; the rpm limit is general advice to protect the engine, not a maker’s rule. If your car’s manual says otherwise, follow the manual.</string>
+    <string name="est_warm">From the measured oil temperature: below 50 °C is cold, from 80 °C warm. If the car does not send oil temperature, coolant is used: 60 °C and 85 °C. The suggested limit is 2,500 rpm for a cold engine and 3,500 while warming up; diesel 2,000 and 2,500. The warning appears when the revs are more than 10 % above the limit.\n\nThe temperature is measured; the rpm limit is general advice to protect the engine, not a maker’s rule. If your car’s manual says otherwise, follow the manual.</string>
     <string name="est_redline">The car does not report where the red zone starts. Until you enter it, the gauge shows a general value: 6,000 rpm, or 4,500 for a diesel.\n\nIt can be off by more than 1,000 rpm. Read the true value from the gauge in your car and enter it under Vehicle → Vehicle data.</string>
     <string name="est_cells">The voltage of each cell or block is averaged from at least 3 readings, separately at rest (up to 5 A) and under acceleration (hybrid from 20 A, electric car from 60 A). Then the strongest and weakest parts are compared. The limits for “good” and “fair”: blocks 0.3 and 0.6 V at rest, 0.5 and 1.0 V under acceleration; cells 50 and 100 mV, then 80 and 150 mV. The worse result counts.\n\nThe car measures the voltages, but the limits come from experience because makers do not publish them. The rating reveals a single weak part, not even wear of the whole battery. A workshop capacity test is needed to confirm it.</string>
     <string name="est_resistance">When the current rises, the battery voltage drops. From at least 20 pairs of voltage and current that the car sends together, we calculate how many volts are lost per ampere.\n\nThe value appears only if the current changes by at least 40 A and the relation is clear; otherwise it stays blank. Resistance is much higher in the cold, so compare only readings at a similar temperature. We have no factory value to compare with.</string>
@@ -772,4 +775,19 @@
     <string name="est_accel">The car sends the speed, the phone measures time. The moment the target speed is reached lies between two readings and is calculated from them; the launch moment is estimated from the first two readings. Distance is the sum of speed × time.\n\nAt 5 readings per second the expected error is about ±0.1–0.2 s, more with a slower adapter. The number of readings per second is shown with the result (Hz). The speed from the car may also differ slightly from the true speed.</string>
     <string name="est_brake">Distance is the sum of speed × time from the moment the braking measurement starts to its end. Average deceleration is the drop in speed ÷ time; the peak is calculated over at least half a second.\n\nSpeed arrives in whole km/h and only a few times per second, so at higher speeds the distance can be off by a few metres. With ABS braking the wheels briefly turn slower than the car moves, which disturbs the measurement further.</string>
     <string name="est_turbo">The European register does not say whether an engine has a turbo, so we infer it from the power: a petrol engine with at least 66 kW per litre and every diesel count as turbocharged.\n\nIt is mostly right, but it can be wrong for powerful sports engines without a turbo and for weaker engines with one. If you know what you have, choose the right answer yourself.</string>
+    <string name="drv_inverter">Inverter</string>
+    <string name="drv_gearbox">Gearbox</string>
+    <string name="drv_turbo">Turbo</string>
+    <string name="drv_cat">CAT</string>
+    <string name="drv_dpf">DPF</string>
+    <string name="drv_fuel">Fuel</string>
+    <string name="drv_hv">HV battery</string>
+    <string name="drv_ice_title">Engine and drivetrain</string>
+    <string name="drv_tap">tap for details</string>
+    <string name="drv_idle">Idling</string>
+    <string name="drv_drive">Driving</string>
+    <string name="drv_load">Driving under load</string>
+    <string name="drv_coast">Coasting</string>
+    <string name="home_band">green band = normal</string>
+    <string name="drv_cells_dev">Deviation from the average (mV); down = weaker</string>
 </resources>

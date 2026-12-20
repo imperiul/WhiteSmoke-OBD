@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +65,9 @@ enum class Basis(val estimate: Boolean, val text: Int) {
 
     companion object {
         /** napoved iz poteka vrednosti ali sklep iz trenutnih vrednosti */
-        fun of(i: Insight): Basis = if (i.id.startsWith("trend-") || i.id.endsWith("-forecast")) TREND else INSIGHT
+        /** null: ugotovitev je podatek vozila (shranjene ali čakajoče napake), ne ocena */
+        fun of(i: Insight): Basis? = if (i.id in FACTS) null else if (i.id.startsWith("trend-") || i.id.endsWith("-forecast")) TREND else INSIGHT
+        private val FACTS = setOf("stored", "pending", "stored-count", "dpf-regen")
     }
 }
 
@@ -80,16 +83,19 @@ fun BasisTag(basis: Basis, title: String, modifier: Modifier = Modifier, data: S
     if (open) BasisDialog(basis, title, data) { open = false }
 }
 
+/** Neopazna oznaka (podoba »servisna risba«): »≈ ocena« ali »izračun« s pikčasto črto pod besedo, kot opomba na risbi. */
 @Composable
 internal fun BasisChip(basis: Basis) {
     val c = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        Modifier.border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small).padding(horizontal = 6.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(stringResource(if (basis.estimate) R.string.est_tag else R.string.calc_tag), style = MaterialTheme.typography.labelMedium, color = c, maxLines = 1)
-        Icon(Icons.Outlined.Info, null, tint = c, modifier = Modifier.size(14.dp))
-    }
+    Text(
+        (if (basis.estimate) "≈ " else "") + stringResource(if (basis.estimate) R.string.est_tag else R.string.calc_tag),
+        style = MaterialTheme.typography.labelMedium, color = c, maxLines = 1,
+        modifier = Modifier.drawBehind {
+            val y = size.height - 1.dp.toPx()
+            drawLine(c, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1.2.dp.toPx(),
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx())))
+        },
+    )
 }
 
 @Composable

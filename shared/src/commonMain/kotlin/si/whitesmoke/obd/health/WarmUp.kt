@@ -20,6 +20,12 @@ object WarmUp {
     fun oilPhase(c: Double) = if (c < OIL_COLD) Phase.COLD else if (c < OIL_READY) Phase.WARMING else Phase.READY
     fun coolantPhase(c: Double) = if (c < COOLANT_COLD) Phase.COLD else if (c < COOLANT_READY) Phase.WARMING else Phase.READY
 
+    /**
+     * Opozorilo šele, ko so obrati za več kot 10 % nad priporočeno mejo – kratek prehod meje ob prestavljanju ali
+     * speljevanju ni napaka (mehanikovo pravilo; zgornja kartica sicer po nepotrebnem pordeči).
+     */
+    fun isOver(rpm: Double?, limit: Int?): Boolean = limit != null && rpm != null && rpm > limit * 1.1
+
     fun of(oilC: Double?, coolantC: Double?, fuel: FuelType?): State? {
         if (fuel == FuelType.ELECTRIC) return null
         val (t, oil) = if (oilC != null) oilC to true else (coolantC ?: return null) to false

@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.sim.DemoCar
 import androidx.compose.foundation.layout.FlowRow
 import si.whitesmoke.obd.ui.components.Basis
 import si.whitesmoke.obd.ui.components.BasisTag
@@ -71,9 +72,20 @@ import si.whitesmoke.obd.obd.toyota.HybridFlow
 import si.whitesmoke.obd.obd.toyota.HybridHealth
 import si.whitesmoke.obd.ui.components.DevReportButton
 import si.whitesmoke.obd.ui.components.Fmt
-import si.whitesmoke.obd.ui.components.HybridCar
-import si.whitesmoke.obd.ui.components.HybridModeLine
-import si.whitesmoke.obd.ui.components.HybridPowerBar
+import si.whitesmoke.obd.ui.components.ElectricDiagram
+import si.whitesmoke.obd.ui.components.HybridDiagram
+import si.whitesmoke.obd.ui.components.ModeTitle
+import si.whitesmoke.obd.ui.components.PanelShape
+import si.whitesmoke.obd.ui.components.PowerScale
+import si.whitesmoke.obd.ui.components.modeText
+import si.whitesmoke.obd.obd.toyota.HybridMode
+import si.whitesmoke.obd.ui.theme.Numerals
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.text.style.TextAlign
+import kotlin.math.ceil
 import si.whitesmoke.obd.ui.components.KeyValue
 import si.whitesmoke.obd.ui.components.LocalVehicle
 import si.whitesmoke.obd.ui.components.Notice
@@ -84,13 +96,23 @@ import si.whitesmoke.obd.ui.components.flowColors
 import si.whitesmoke.obd.ui.theme.LocalStatus
 import si.whitesmoke.obd.ui.theme.Overline
 
+/**
+ * Gorivo aktivnega vozila: vpisano v profil, sicer kot ga sporoči krmilnik (PID 0x51 ali vrsta motorja iz PID 0x01).
+ * Tako dizel brez vpisanih podatkov dobi dizelsko prvo stran in meje že ob prvi povezavi.
+ */
+@Composable
+fun rememberFuel(app: AppServices, vehicle: Vehicle? = LocalVehicle.current): FuelType {
+    val engine by app.obd.engine.collectAsStateWithLifecycle()
+    return FuelType.resolve(vehicle?.spec?.fuel ?: FuelType.UNKNOWN, FuelType.reported(engine.fuelCode, engine.diesel))
+}
+
 /** Ali se pokažejo napredni podatki Toyota (FS-TOY-02): nastavitev, proizvajalec iz VIN (Toyota/Lexus) ali demo. */
 @Composable
 fun rememberToyotaEnabled(app: AppServices): Boolean {
     val s by app.settings.settings.collectAsStateWithLifecycle()
     val vin by app.obd.vehicle.collectAsStateWithLifecycle()
     val state by app.obd.state.collectAsStateWithLifecycle()
-    return s.toyotaHybrid || vin?.make == "Toyota" || vin?.make == "Lexus" || (state as? ConnectionState.Connected)?.demo == true
+    return s.toyotaHybrid || vin?.make == "Toyota" || vin?.make == "Lexus" || ((state as? ConnectionState.Connected)?.demo == true && app.obd.demoCar == DemoCar.MIXED)
 }
 
 /**
@@ -103,9 +125,10 @@ fun rememberHvChoice(app: AppServices, vehicle: Vehicle? = LocalVehicle.current)
     val vin by app.obd.vehicle.collectAsStateWithLifecycle()
     val state by app.obd.state.collectAsStateWithLifecycle()
     val supported by app.obd.supported.collectAsStateWithLifecycle()
+    val fuel = rememberFuel(app, vehicle)
     val choice = HvChooser.choose(
-        make = vin?.make ?: vehicle?.make, fuel = vehicle?.spec?.fuel ?: FuelType.UNKNOWN, setting = vehicle?.hvSource,
-        toyotaOn = s.toyotaHybrid, demo = (state as? ConnectionState.Connected)?.demo == true, socPid = 0x5B in supported,
+        make = vin?.make ?: vehicle?.make, fuel = fuel, setting = vehicle?.hvSource,
+        toyotaOn = s.toyotaHybrid, demo = (state as? ConnectionState.Connected)?.demo == true && app.obd.demoCar == DemoCar.MIXED, socPid = 0x5B in supported,
     )
     DisposableEffect(choice) { app.obd.setHybridChoice(choice); onDispose { } }
     return choice
@@ -157,7 +180,7 @@ fun HybridScreen(app: AppServices) {
     val values by app.obd.values.collectAsStateWithLifecycle()
     DisposableEffect(Unit) {
         app.obd.setHybridDemand("hybrid-screen", true)
-        app.obd.setDemand("hybrid-screen", setOf(PidKeys.RPM, PidKeys.SPEED))
+        app.obd.setDemand("hybrid-screen", setOf(PidKeys.RPM, PidKeys.SPEED, PidKeys.ADAPTER_VOLTAGE))
         onDispose {
             app.obd.setHybridDemand("hybrid-screen", false)
             app.obd.setDemand("hybrid-screen", emptySet())
@@ -173,21 +196,20 @@ fun HybridScreen(app: AppServices) {
     val model = LocalVehicle.current?.let { listOfNotNull(it.spec?.model, it.name).joinToString(" ") }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val side = Modifier.padding(horizontal = 16.dp)
         when {
-            !connected -> { Text(stringResource(R.string.health_connect_first)); return@Column }
+            !connected -> { Text(stringResource(R.string.health_connect_first), side); return@Column }
             !app.obd.canReadHybrid -> { Notice(stringResource(R.string.hyb_not_can), NoticeKind.WARN); return@Column }
-            d == null -> { Text(stringResource(if (toyota) R.string.hyb_waiting else R.string.hv_waiting)); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            d == null -> { Text(stringResource(if (toyota) R.string.hyb_waiting else R.string.hv_waiting), side); LinearProgressIndicator(side.fillMaxWidth()) }
             d.silent -> Notice(if (toyota) stringResource(R.string.hyb_no_response) else stringResource(R.string.hv_no_response, choice?.family?.label?.get() ?: ""), NoticeKind.WARN)
         }
         if (d != null && d.responding) {
             val mode = if (ev) HybridFlow.electric(d, kmh) else HybridFlow.mode(d, rpm, kmh)
-            SectionCard(title = stringResource(R.string.hyb_flow_title)) {
-                HybridCar(d, mode, rpm, kmh, electric = ev, rearMotor = HvChooser.rearMotor(variant, model))
-                HybridModeLine(mode, ev)
-                HybridPowerBar(d.powerKw, rpm, ev)
+            SectionCard(title = stringResource(R.string.hyb_flow_title), aside = stringResource(R.string.state_live)) {
+                DriveFigure(d, mode, rpm, kmh, ev, HvChooser.rearMotor(variant, model), values[PidKeys.ADAPTER_VOLTAGE]?.value ?: values[0x42]?.value)
                 MotorPower(d)
             }
             BatteryCard(d, ev, kmh)
@@ -219,7 +241,7 @@ fun HybridMiniCard(app: AppServices, choice: HvChoice, onOpen: () -> Unit) {
     val values by app.obd.values.collectAsStateWithLifecycle()
     DisposableEffect(Unit) {
         app.obd.setHybridDemand("hybrid-card", true)
-        app.obd.setDemand("hybrid-card", setOf(PidKeys.RPM, PidKeys.SPEED))
+        app.obd.setDemand("hybrid-card", setOf(PidKeys.RPM, PidKeys.SPEED, PidKeys.ADAPTER_VOLTAGE))
         onDispose {
             app.obd.setHybridDemand("hybrid-card", false)
             app.obd.setDemand("hybrid-card", emptySet())
@@ -230,8 +252,7 @@ fun HybridMiniCard(app: AppServices, choice: HvChoice, onOpen: () -> Unit) {
     if (!app.obd.canReadHybrid) return
     if (d != null && d.silent) {
         // kartica brez podatkov se ne pokaže; le pri neznani znamki električnega vozila ponudimo izbiro
-        if (ev && choice.family == HvFamily.OTHER) SectionCard(Modifier.clickable(onClick = onOpen)) {
-            Text(stringResource(if (ev) R.string.ev_title else R.string.hyb_title).uppercase(), style = Overline, color = MaterialTheme.colorScheme.primary)
+        if (ev && choice.family == HvFamily.OTHER) SectionCard(Modifier.clickable(onClick = onOpen), title = stringResource(R.string.ev_title)) {
             Text(stringResource(R.string.hv_pick_hint), style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = onOpen) { Text(stringResource(R.string.hv_choose)) }
         }
@@ -242,12 +263,9 @@ fun HybridMiniCard(app: AppServices, choice: HvChoice, onOpen: () -> Unit) {
     val model = LocalVehicle.current?.let { listOfNotNull(it.spec?.model, it.name).joinToString(" ") }
     val rpm = values[PidKeys.RPM]?.value
     val kmh = values[PidKeys.SPEED]?.value
-    SectionCard(Modifier.clickable(onClick = onOpen)) {
-        Text(stringResource(if (ev) R.string.ev_title else R.string.hyb_title).uppercase(), style = Overline, color = MaterialTheme.colorScheme.primary)
+    SectionCard(Modifier.clickable(onClick = onOpen), title = stringResource(if (ev) R.string.ev_title else R.string.hyb_title), aside = stringResource(R.string.drv_tap)) {
         val mode = if (ev) HybridFlow.electric(d, kmh) else HybridFlow.mode(d, rpm, kmh)
-        HybridModeLine(mode, ev)
-        HybridCar(d, mode, rpm, kmh, electric = ev, rearMotor = HvChooser.rearMotor(variant, model))
-        HybridPowerBar(d.powerKw, rpm, ev)
+        DriveFigure(d, mode, rpm, kmh, ev, HvChooser.rearMotor(variant, model), values[PidKeys.ADAPTER_VOLTAGE]?.value ?: values[0x42]?.value)
         MotorPower(d)
         // »dobro« le, ko je izmerjeno tudi pod obremenitvijo: šibka celica se v mirovanju skrije
         d.balance?.takeIf { it.complete || it.grade != CellBalance.Grade.GOOD }?.let { b ->
@@ -259,8 +277,20 @@ fun HybridMiniCard(app: AppServices, choice: HvChoice, onOpen: () -> Unit) {
                 BasisTag(Basis.CELL_HEALTH, stringResource(R.string.cell_title), Modifier.padding(start = 2.dp))
             }
         }
-        Text(stringResource(if (ev) R.string.ev_card_text else R.string.hyb_card_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** Način z besedo, shema pogona v obrisu avta in moč na lestvici z ničlo na sredini (prva stran in zaslon Hibrid). */
+@Composable
+private fun DriveFigure(d: HybridData, mode: HybridMode, rpm: Double?, kmh: Double?, ev: Boolean, rear: Boolean, volts: Double?) {
+    val sub = listOfNotNull(
+        kmh?.let { Fmt.num(it, 0) + " km/h" },
+        if (!ev && rpm != null && rpm > 400) stringResource(R.string.hyb_engine) + " " + Fmt.num(rpm, 0) + " /min" else null,
+        if (ev) d.motorRpm?.let { stringResource(R.string.hyb_motor) + " " + Fmt.num(abs(it), 0) + " /min" } else null,
+    ).joinToString(" · ").ifEmpty { null }
+    ModeTitle(modeText(mode, ev), sub)
+    if (ev) ElectricDiagram(d, mode, rear, volts) else HybridDiagram(d, mode, rpm, kmh)
+    if (d.powerKw != null) PowerScale(d.powerKw, ev)
 }
 
 /** Mehanska moč elektromotorja (vrtljaji × navor) – le, če vozilo pošlje oboje (FS-TOY-09). */
@@ -290,19 +320,8 @@ private fun CellHealthCard(d: HybridData) {
         if (b == null) {
             Text(stringResource(R.string.cell_wait), style = MaterialTheme.typography.bodySmall)
         } else {
-            val (color, icon, word) = gradeStyle(b.grade)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, null, tint = color, modifier = Modifier.size(28.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(word, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = color)
-            }
-            // tri stopnje (šibko, zmerno, dobro): dosežena je polna, ostali dve sta prazni
-            val idle = flowColors().idle
-            Canvas(Modifier.fillMaxWidth().height(10.dp)) {
-                val gap = 4.dp.toPx(); val w = (size.width - 2 * gap) / 3
-                val at = CellBalance.Grade.entries.size - 1 - b.grade.ordinal
-                repeat(3) { i -> drawRoundRect(if (i == at) color else idle, Offset(i * (w + gap), 0f), Size(w, size.height), CornerRadius(size.height / 2)) }
-            }
+            val color = gradeStyle(b.grade).first
+            GradeScale(b.grade)
             fun volts(v: Double) = if (b.blocks) Fmt.num(v, 2) + " V" else Fmt.num(v * 1000, 0) + " mV"
             b.restV?.let { KeyValue(stringResource(R.string.cell_rest), volts(it)) }
             b.loadV?.let { KeyValue(stringResource(R.string.cell_load), volts(it)) }
@@ -325,52 +344,36 @@ private fun CellHealthCard(d: HybridData) {
 private fun BatteryCard(d: HybridData, ev: Boolean, kmh: Double?) {
     val c = flowColors()
     val st = LocalStatus.current
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     SectionCard(title = stringResource(R.string.hyb_battery_title)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val soc by animateFloatAsState(((d.socShown ?: 0.0) / 100).toFloat().coerceIn(0f, 1f), label = "socRing")
-            Box(Modifier.size(140.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val sw = size.minDimension * 0.1f
-                    val inset = sw * 1.2f
-                    val arcSize = Size(size.width - 2 * inset, size.height - 2 * inset)
-                    drawArc(c.idle, 135f, 270f, false, Offset(inset, inset), arcSize, style = Stroke(sw, cap = StrokeCap.Round))
-                    // okno, ki ga sistem uporablja – le, če ga vozilo pošlje
-                    d.socWindow?.let { (from, to) ->
-                        val lo = (from / 100).toFloat(); val hi = (to / 100).toFloat()
-                        val o = sw * 0.25f
-                        drawArc(c.regen, 135f + 270f * lo, 270f * (hi - lo), false, Offset(o, o), Size(size.width - 2 * o, size.height - 2 * o), style = Stroke(sw * 0.28f, cap = StrokeCap.Round))
-                    }
-                    drawArc(if (soc < if (ev) 0.15f else 0.35f) c.engine else c.electric, 135f, 270f * soc, false, Offset(inset, inset), arcSize, style = Stroke(sw, cap = StrokeCap.Round))
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(d.socShown?.let { Fmt.num(it, 0) + " %" } ?: "–", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text(stringResource(R.string.hyb_soc), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                val p = d.powerKw
-                if (p != null) FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.hyb_power), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    BasisTag(Basis.HV_POWER, stringResource(R.string.hyb_power))
-                }
-                if (p != null) Text(
-                    Fmt.num(abs(p), 1) + " kW",
-                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                    color = when { p < -0.5 -> st.ok; else -> c.electric },
-                )
-                if (p != null) Text(
-                    stringResource(if (p < -0.5) R.string.hyb_charging else if (p > 0.5) R.string.hyb_discharging else R.string.hyb_idle),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                d.hvVoltage?.let { KeyValue(stringResource(R.string.hyb_voltage), Fmt.num(it, 0) + " V") }
-                d.hvCurrent?.let { KeyValue(stringResource(R.string.hyb_current), Fmt.num(it, 1) + " A") }
-                d.socWindow?.let { (lo, hi) -> Text(
-                    stringResource(R.string.hyb_soc_window, Fmt.num(lo, 0), Fmt.num(hi, 0)),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                ) }
+        val soc by animateFloatAsState(((d.socShown ?: 0.0) / 100).toFloat().coerceIn(0f, 1f), label = "soc")
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(d.socShown?.let { Fmt.num(it, 0) } ?: "–", style = Numerals, fontSize = 56.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(" %", style = Numerals.copy(fontWeight = FontWeight.Normal), fontSize = 22.sp, color = muted, modifier = Modifier.padding(bottom = 9.dp))
+            Spacer(Modifier.weight(1f))
+            Text(stringResource(R.string.hyb_soc), style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.padding(bottom = 10.dp))
+        }
+        // 20 segmentov; pod njimi oklepaj delovnega območja, če ga vozilo pošlje
+        val fill = if (soc < if (ev) 0.15f else 0.35f) c.engine else c.electric
+        Canvas(Modifier.fillMaxWidth().height(if (d.socWindow != null) 30.dp else 18.dp)) {
+            val n = 20; val gap = 2.dp.toPx(); val w = (size.width - gap * (n - 1)) / n; val h = 16.dp.toPx()
+            for (i in 0 until n) drawRect(if (i < (soc * n + 0.5f).toInt()) fill else c.idle, Offset(i * (w + gap), 0f), Size(w, h))
+            d.socWindow?.let { (from, to) ->
+                val a = size.width * (from / 100).toFloat(); val b = size.width * (to / 100).toFloat(); val y = h + 9.dp.toPx()
+                drawLine(c.muted, Offset(a, y), Offset(b, y), 1.dp.toPx())
+                drawLine(c.muted, Offset(a, y), Offset(a, y - 5.dp.toPx()), 1.dp.toPx()); drawLine(c.muted, Offset(b, y), Offset(b, y - 5.dp.toPx()), 1.dp.toPx())
             }
         }
+        d.socWindow?.let { (lo, hi) -> Text(stringResource(R.string.hyb_soc_window, Fmt.num(lo, 0), Fmt.num(hi, 0)), style = MaterialTheme.typography.bodySmall, color = muted) }
+        val p = d.powerKw
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            Figure(stringResource(R.string.hyb_voltage), d.hvVoltage?.let { Fmt.num(it, 0) }, "V")
+            Figure(stringResource(R.string.hyb_current), d.hvCurrent?.let { Fmt.num(it, 1) }, "A")
+            Figure(stringResource(R.string.hyb_power), p?.let { (if (it < -0.5) "−" else "") + Fmt.num(abs(it), 1) }, "kW", Basis.HV_POWER,
+                if (p != null && p < -0.5) st.ok else null)
+        }
+        if (p != null) Text(stringResource(if (p < -0.5) R.string.hyb_charging else if (p > 0.5) R.string.hyb_discharging else R.string.hyb_idle),
+            style = MaterialTheme.typography.bodySmall)
         val kw = d.powerKw
         if (ev && kw != null && kmh != null && kmh > 10) KeyValue(stringResource(R.string.ev_consumption), Fmt.num(kw / kmh * 100, 1) + " kWh/100 km", Basis.HV_POWER)
         d.energyKwh?.let { KeyValue(stringResource(R.string.ev_energy), Fmt.num(it, 1) + " kWh") }
@@ -451,37 +454,70 @@ private fun CellsCard(d: HybridData) {
     }
 }
 
-/** Stolpci napetosti (povečan razpon); obarvana je najšibkejša, črtkana črta je povprečje. [pad] = prostor pod najnižjo (V). */
+/**
+ * Odmik vsake celice (ali bloka) od povprečja v mV (podoba »servisna risba«): ničla je povprečje, navzdol so šibkejše.
+ * Najšibkejša je obarvana, zato izstopi takoj, tudi pri 100 celicah. [pad] ostane zaradi združljivosti klicev.
+ */
 @Composable
-private fun VoltageBars(v: List<Double>, weakColor: Color, pad: Double) {
-    val st = LocalStatus.current
+private fun VoltageBars(v: List<Double>, weakColor: Color, @Suppress("UNUSED_PARAMETER") pad: Double) {
     val c = flowColors()
-    val hi = v.max(); val lo = v.min()
-    val weakest = v.indexOf(lo)
-    val floor = lo - maxOf(pad, hi - lo)
+    val bar = MaterialTheme.colorScheme.primary
     val avg = v.average()
+    val dev = v.map { (it - avg) * 1000 }
+    val weakest = v.indexOf(v.min())
+    val top = maxOf(ceil(dev.maxOf { abs(it) } * 1.15 / 10) * 10, 20.0)
     val small = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp)
-    Row(Modifier.fillMaxWidth().height(150.dp)) {
-        Column(Modifier.width(52.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-            listOf(hi, (hi + floor) / 2, floor).forEach { Text(Fmt.num(it, 2) + " V", style = small, color = c.muted) }
+    Row(Modifier.fillMaxWidth().height(120.dp)) {
+        Column(Modifier.width(36.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+            listOf("+" + Fmt.num(top, 0), "0", "−" + Fmt.num(top, 0)).forEach { Text(it, style = small, color = c.muted) }
         }
         Canvas(Modifier.weight(1f).fillMaxHeight()) {
+            val mid = size.height / 2
+            fun y(mv: Double) = (mid - mv / top * (size.height / 2 - 2.dp.toPx())).toFloat()
+            listOf(y(top), y(-top)).forEach { drawLine(c.idle, Offset(0f, it), Offset(size.width, it), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))) }
+            drawLine(c.muted, Offset(0f, mid), Offset(size.width, mid), 1.dp.toPx())
             val slot = size.width / v.size
-            val bw = slot * 0.66f
-            val range = (hi - floor).coerceAtLeast(0.01)
-            fun h(x: Double) = ((x - floor) / range * size.height).toFloat()
-            listOf(0f, size.height / 2, size.height).forEach { drawLine(c.idle, Offset(0f, it), Offset(size.width, it), 1f) }
-            // pri malo stolpcih (bloki) rob ni povsem okrogel, da ostane višina berljiva
-            val corner = CornerRadius(minOf(bw / 2, 6.dp.toPx()))
-            v.forEachIndexed { i, x ->
-                val left = i * slot + (slot - bw) / 2
-                val bh = h(x).coerceAtLeast(minOf(bw, 12.dp.toPx()))
-                val col = if (i == weakest) weakColor else st.ok
-                drawRoundRect(Brush.verticalGradient(listOf(col, col.copy(alpha = 0.35f)), size.height - bh, size.height), Offset(left, size.height - bh), Size(bw, bh), corner)
+            dev.forEachIndexed { i, d ->
+                val x = i * slot + slot / 2
+                val weak = i == weakest
+                drawLine(if (weak) weakColor else bar, Offset(x, mid), Offset(x, y(d)), (slot * if (weak) 0.8f else 0.6f).coerceIn(1.5.dp.toPx(), 10.dp.toPx()))
             }
-            drawLine(c.ink.copy(alpha = 0.7f), Offset(0f, size.height - h(avg)), Offset(size.width, size.height - h(avg)), 1.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
         }
+    }
+    Text(stringResource(R.string.drv_cells_dev), style = MaterialTheme.typography.bodySmall, color = c.muted)
+}
+
+/** Tri stopnje (dobro, zmerno, slabo) kot lestvica z besedami; dosežena je obarvana in ima ikono. */
+@Composable
+private fun GradeScale(grade: CellBalance.Grade) {
+    val st = LocalStatus.current
+    val outline = MaterialTheme.colorScheme.outlineVariant
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).border(1.dp, outline, PanelShape)) {
+        listOf(CellBalance.Grade.GOOD, CellBalance.Grade.FAIR, CellBalance.Grade.WEAK).forEachIndexed { i, g ->
+            val on = g == grade
+            val (color, icon, word) = gradeStyle(g)
+            val soft = when (g) { CellBalance.Grade.GOOD -> st.okSoft; CellBalance.Grade.FAIR -> st.warnSoft; CellBalance.Grade.WEAK -> st.dangerSoft }
+            if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(outline))
+            Row(Modifier.weight(1f).background(if (on) soft else Color.Transparent).padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically) {
+                if (on) { Icon(icon, null, tint = color, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)) }
+                Text(word, style = MaterialTheme.typography.labelLarge, color = if (on) color else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+            }
+        }
+    }
+}
+
+/** Ena številka v vrsti treh (napetost, tok, moč): napis z velikimi črkami, vrednost, enota. */
+@Composable
+private fun RowScope.Figure(label: String, value: String?, unit: String, basis: Basis? = null, color: Color? = null) {
+    Column(Modifier.weight(1f)) {
+        Text(label.uppercase(), style = Overline.copy(fontSize = 11.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(value ?: "–", style = Numerals, fontSize = 26.sp, color = color ?: MaterialTheme.colorScheme.onSurface, maxLines = 1)
+            Text(" $unit", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
+        }
+        if (basis != null) BasisTag(basis, label)
     }
 }
 
@@ -526,22 +562,26 @@ private fun TemperatureCard(d: HybridData, ev: Boolean) {
     )
     if (rows.isEmpty()) return
     val st = LocalStatus.current
-    val track = MaterialTheme.colorScheme.outlineVariant
+    val track = MaterialTheme.colorScheme.surfaceVariant
     SectionCard(title = stringResource(R.string.hyb_temps_title), basis = Basis.FINDINGS) {
+        val bar = MaterialTheme.colorScheme.primary
         rows.forEach { (name, v, limits) ->
             val (max, warm) = limits
+            val odd = v >= warm || v < 5
             val color = if (v >= warm) st.warn else if (v < 5) st.info else st.ok
-            Column(Modifier.padding(vertical = 2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(name, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    Text(stringResource(if (v >= warm) R.string.range_above else if (v < 5) R.string.state_cold else R.string.range_in) + "  ",
-                        style = MaterialTheme.typography.labelMedium, color = color)
-                    Text(Fmt.num(v, 0) + " °C", style = MaterialTheme.typography.titleSmall)
+            Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                // beseda le, ko vrednost ni običajna
+                if (odd) Text(stringResource(if (v >= warm) R.string.range_above else R.string.state_cold) + "  ", style = MaterialTheme.typography.labelMedium, color = color)
+                Canvas(Modifier.width(64.dp).height(10.dp)) {
+                    val y = size.height / 2
+                    drawRect(track, Offset(0f, y - 1.5.dp.toPx()), Size(size.width, 3.dp.toPx()))
+                    drawRect(if (odd) color else bar, Offset(0f, y - 1.5.dp.toPx()), Size(size.width * (v / max).toFloat().coerceIn(0.02f, 1f), 3.dp.toPx()))
+                    val wx = size.width * (warm / max).toFloat().coerceIn(0f, 1f)
+                    drawLine(st.warn, Offset(wx, 0f), Offset(wx, size.height), 1.5.dp.toPx())
                 }
-                Canvas(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)) {
-                    drawRect(track)
-                    drawRect(Brush.horizontalGradient(listOf(color.copy(alpha = 0.5f), color)), size = Size(size.width * (v / max).toFloat().coerceIn(0.02f, 1f), size.height))
-                }
+                Spacer(Modifier.width(10.dp))
+                Text(Fmt.num(v, 0) + " °C", style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(52.dp), textAlign = TextAlign.End)
             }
         }
     }

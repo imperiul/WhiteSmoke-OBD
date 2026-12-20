@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.Basis
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -55,7 +56,7 @@ fun SystemsCard(app: AppServices, insights: List<Insight>, openCodes: () -> Unit
     val dtc by app.obd.dtc.collectAsStateWithLifecycle()
     val ecus by app.obd.ecuCodes.collectAsStateWithLifecycle()
     val toyota = rememberToyotaEnabled(app) && app.obd.canAddressEcus
-    val electric = LocalVehicle.current?.spec?.fuel == FuelType.ELECTRIC
+    val electric = rememberFuel(app) == FuelType.ELECTRIC
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     val st = LocalStatus.current
@@ -81,9 +82,9 @@ fun SystemsCard(app: AppServices, insights: List<Insight>, openCodes: () -> Unit
                 Level.DANGER -> Triple(st.danger, st.dangerSoft, Icons.Filled.Warning)
             }
             val text = when {
-                s.codes.isNotEmpty() -> s.codes.take(3).joinToString("\n") { it + " – " + DtcLibrary.explain(it.substringBefore('-')).title.get() } +
+                s.codes.isNotEmpty() -> s.codes.take(3).joinToString("\n") { it + " – " + DtcLibrary.explain(it.substringBefore('-'), app.obd.vehicle.value?.make).title.get() } +
                     if (s.codes.size > 3) "\n+ ${s.codes.size - 3}" else ""
-                s.insight != null -> s.insight.title.get() + " (" + stringResource(R.string.est_tag) + ")"
+                s.insight != null -> s.insight.title.get() + if (Basis.of(s.insight) == null) "" else " (" + stringResource(R.string.est_tag) + ")"
                 s.level == Level.UNREAD -> stringResource(R.string.sys_unread)
                 else -> stringResource(R.string.sys_no_faults)
             }

@@ -167,7 +167,7 @@
     <string name="disclaimer_text">Angezeigte Daten und Erklärungen dienen nur zur Information. Werte hängen vom Fahrzeug und Adapter ab; für Diagnose und Reparaturen wenden Sie sich an eine Werkstatt. Die App ersetzt nicht die Warnleuchten des Fahrzeugs.</string>
     <string name="privacy_text">Datenschutz: Einstellungen und Messergebnisse bleiben nur auf diesem Telefon. Das Internet nutzt die App nur für zwei Dinge: wenn Sie in den Fahrzeugdaten die Online-Suche drücken (gesendet werden nur die FIN oder Marke, Modell und Baujahr) und um eine neue Version auf GitHub zu prüfen und zu laden (keine Daten über Sie oder das Auto; in den Einstellungen abschaltbar).</string>
     <string name="whats_new_title">Neu in %1$s</string>
-    <string name="whats_new_text">Neu in 2.1.3:\n• Fahrzeugfunktionen: Licht, Blinker, Türen, Verriegelung, Gurte, Heizung und Klima für viele Marken (soweit das Auto sie sendet; nur Lesen)\n• Toyota-Hybride mit NiMH-Batterie (z. B. Corolla 2019): Blockspannungen, Ausgleich und Batterietemperaturen\n• Berichte an den Entwickler lassen sich nun direkt aus der App senden; in den Einstellungen gibt es auch „Problem melden“\n• Batteriezustand aus den Unterschieden der Zellen oder Blöcke sowie Leistung des Elektromotors\n• Die App blendet alles aus, was Ihr Auto nicht sendet; Berechnungen geprüft und korrigiert\n• Jede Schätzung oder Berechnung ist gekennzeichnet; tippen Sie darauf, um zu sehen, wie die Zahl entsteht</string>
+    <string name="whats_new_text">Neu in 2.1.4:\n• Neues Aussehen: der Antrieb als Schema im Umriss des Autos (Benzin, Diesel, Hybrid, Elektro); Werte mit Skala und grünem Bereich für Normalwerte\n• Die App verknüpft Daten wie ein Mechaniker: Fehlercodes mehrerer Steuergeräte und Live-Werte führen zu einem Befund (z. B. Diesel-Injektor, VSC/ABS-Leuchten wegen eines Motorfehlers, Falschluft oder Kraftstoffversorgung, verstopfter Partikelfilter, Turboschlauch)\n• Diesel: Partikelfilter-Regeneration und Beladung, Glühkerzenleuchte\n• Kraftstoff und Turbo werden aus dem Fahrzeug selbst gelesen; Ihre Eingabe wird mit dem Fahrzeug abgeglichen\n• Gespeicherte Fehler verstecken sich nicht mehr hinter „alles in Ordnung“\n• Die Batteriekachel zeigt bei laufendem Motor „lädt nicht“\n• Drehzahlwarnung bei kaltem Motor erst, wenn die Grenze um mehr als 10 % überschritten wird\n• Getestet mit über 1.600 simulierten Fällen (viele Marken, Diesel, Benzin, Hybride, Elektroautos)</string>
     <string name="licenses_title">Open-Source-Bibliotheken</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) und Kotlin / kotlinx.coroutines – Apache-2.0-Lizenz. Diagramme und Anzeigen sind selbst entwickelt. Die App ist kostenlos und enthält keine Werbung und keine Tracker.</string>
     <string name="category_all">Alle</string>
@@ -356,6 +356,8 @@
     <string name="records_accel">Beschleunigung (kürzeste Zeit)</string>
     <string name="records_brake">Bremsen (kürzester Weg)</string>
     <string name="veh_src_ai">KI-Antwort (eingefügt)</string>
+    <string name="veh_src_car">automatisch aus dem Fahrzeug</string>
+    <string name="veh_fuel_conflict">Das Fahrzeug meldet: %1$s. Die Diagnose verwendet den Wert des Fahrzeugs – bitte Eingabe prüfen.</string>
     <string name="ai_title">Hilfe durch KI (ChatGPT, Gemini …)</string>
     <string name="ai_steps">1) Wählen Sie Ihr KI-Tool – es öffnet sich auf Ihrem Telefon (in der App, falls installiert, sonst im Browser) mit Ihrem eigenen Konto; die Frage wird kopiert. Für andere KI-Apps „Anderes Tool“ drücken und die Frage dort einfügen. 2) Falls nicht schon ausgefüllt, einfügen und senden. 3) Antwort kopieren, hierher zurückkehren, einfügen und „Lesen und ausfüllen“ drücken. Prüfen Sie die Daten – KI kann sich irren.</string>
     <string name="ai_privacy">Gesendet werden nur Marke, Modell, Baujahr und Kraftstoff (keine FIN). Die App selbst sendet nichts – Sie erledigen alles im Browser.</string>
@@ -604,6 +606,7 @@
     <string name="home_auto">Automatisch nach Antrieb</string>
     <string name="state_live">live</string>
     <string name="state_charging">wird geladen</string>
+    <string name="state_not_charging">lädt nicht</string>
     <string name="state_engine_off">Motor aus</string>
     <string name="unit_rpm">U/min</string>
     <string name="cockpit_limit">%1$s °C – bis warm unter %2$s U/min</string>
@@ -749,7 +752,7 @@
     <string name="est_fuel_maf">Das Auto sendet den Kraftstofffluss nicht, deshalb berechnen wir ihn aus dem gemessenen Luftstrom: Ein Benzinmotor braucht etwa 1 kg Kraftstoff auf 14,7 kg Luft, ein Liter Benzin wiegt etwa 0,745 kg.\n\nDie Abweichung kann 10–15 % betragen, am meisten bei kaltem Motor, Vollgas und Motorbremse. Bei Dieseln nutzen wir diese Schätzung nicht. Prüfen Sie sie beim Tanken: Liter ÷ gefahrene Kilometer × 100.</string>
     <string name="est_trip">Die Strecke ist Geschwindigkeit × Zeit, aufsummiert über alle Messungen. Der Kraftstoff wird aus dem vom Auto gesendeten Kraftstofffluss summiert. Der Verbrauch ist Kraftstoff ÷ Strecke.\n\nDas Auto sendet die Geschwindigkeit in ganzen km/h und nicht durchgehend, deshalb stimmt die Strecke nicht genau mit dem Kilometerzähler überein. Längere Verbindungslücken zählen nicht.</string>
     <string name="est_range">Der übliche Bereich ist ein allgemeiner Wert für einen warmen Pkw-Motor, vom Leerlauf bis zur moderaten Fahrt. Sind die Daten Ihres Autos bekannt, passen wir ihn an Kraftstoff, Turbo, Hubraum und Drehzahl an.\n\nEs ist keine Angabe Ihres Herstellers. Ein Auto kann außerhalb des Bereichs liegen und völlig gesund sein. Nehmen Sie ihn als Hinweis, was zu prüfen ist, nicht als Beweis für einen Defekt.</string>
-    <string name="est_warm">Nach der gemessenen Öltemperatur: unter 50 °C kalt, ab 80 °C warm. Sendet das Auto keine Öltemperatur, gilt das Kühlmittel: 60 °C und 85 °C. Empfohlen sind bei kaltem Motor höchstens 2.500 U/min, beim Warmfahren 3.500; Diesel 2.000 und 2.500.\n\nDie Temperatur ist gemessen, die Drehzahlgrenze ist eine allgemeine Empfehlung zum Schutz des Motors, keine Herstellervorgabe. Sagt die Anleitung Ihres Autos etwas anderes, gilt diese.</string>
+    <string name="est_warm">Nach der gemessenen Öltemperatur: unter 50 °C kalt, ab 80 °C warm. Sendet das Auto keine Öltemperatur, gilt das Kühlmittel: 60 °C und 85 °C. Empfohlen sind bei kaltem Motor höchstens 2.500 U/min, beim Warmfahren 3.500; Diesel 2.000 und 2.500. Die Warnung erscheint, wenn die Drehzahl mehr als 10 % über der Grenze liegt.\n\nDie Temperatur ist gemessen, die Drehzahlgrenze ist eine allgemeine Empfehlung zum Schutz des Motors, keine Herstellervorgabe. Sagt die Anleitung Ihres Autos etwas anderes, gilt diese.</string>
     <string name="est_redline">Das Auto meldet nicht, wo der rote Bereich beginnt. Solange Sie ihn nicht eintragen, zeigt das Instrument einen allgemeinen Wert: 6.000 U/min, beim Diesel 4.500.\n\nDie Abweichung kann mehr als 1.000 U/min betragen. Lesen Sie den wahren Wert am Drehzahlmesser ab und tragen Sie ihn in den Fahrzeugdaten ein.</string>
     <string name="est_cells">Die Spannung jeder Zelle oder jedes Blocks wird aus mindestens 3 Messungen gemittelt, getrennt in Ruhe (bis 5 A) und beim Beschleunigen (Hybrid ab 20 A, Elektroauto ab 60 A). Dann werden der stärkste und der schwächste Teil verglichen. Grenzen für „gut“ und „mittel“: Blöcke 0,3 und 0,6 V in Ruhe, 0,5 und 1,0 V beim Beschleunigen; Zellen 50 und 100 mV sowie 80 und 150 mV. Es zählt das schlechtere Ergebnis.\n\nDie Spannungen misst das Auto, die Grenzen sind Erfahrungswerte, weil Hersteller sie nicht veröffentlichen. Die Bewertung zeigt einen einzelnen schwachen Teil, aber keine gleichmäßige Alterung der ganzen Batterie. Zur Bestätigung braucht es einen Kapazitätstest in der Werkstatt.</string>
     <string name="est_resistance">Steigt der Strom, sinkt die Batteriespannung. Aus mindestens 20 Paaren von Spannung und Strom, die das Auto gemeinsam sendet, berechnen wir, wie viel Volt pro Ampere verloren gehen.\n\nDer Wert erscheint nur, wenn sich der Strom um mindestens 40 A ändert und der Zusammenhang klar ist; sonst bleibt er leer. Bei Kälte ist der Widerstand viel höher, vergleichen Sie daher nur Messungen bei ähnlicher Temperatur. Einen Werkswert zum Vergleich haben wir nicht.</string>
@@ -764,4 +767,19 @@
     <string name="est_accel">Die Geschwindigkeit sendet das Auto, die Zeit misst das Telefon. Der Moment der Zielgeschwindigkeit liegt zwischen zwei Messungen und wird daraus berechnet; der Startmoment wird aus den ersten beiden Messungen geschätzt. Die Strecke ist die Summe aus Geschwindigkeit × Zeit.\n\nBei 5 Messungen pro Sekunde beträgt der erwartete Fehler etwa ±0,1–0,2 s, bei einem langsameren Adapter mehr. Die Zahl der Messungen pro Sekunde steht beim Ergebnis (Hz). Auch die Geschwindigkeit des Autos kann leicht von der wahren abweichen.</string>
     <string name="est_brake">Der Weg ist die Summe aus Geschwindigkeit × Zeit vom Beginn der Bremsmessung bis zum Ende. Die mittlere Verzögerung ist Geschwindigkeitsabnahme ÷ Zeit, die größte wird über mindestens eine halbe Sekunde berechnet.\n\nDie Geschwindigkeit kommt in ganzen km/h und nur einige Male pro Sekunde, daher kann der Weg bei höherem Tempo um einige Meter abweichen. Beim Bremsen mit ABS drehen die Räder kurz langsamer, als das Auto fährt, was die Messung zusätzlich stört.</string>
     <string name="est_turbo">Das europäische Register verrät nicht, ob ein Motor einen Turbo hat, deshalb schließen wir aus der Leistung: Ein Benziner mit mindestens 66 kW pro Liter und jeder Diesel gelten als Turbomotor.\n\nMeist stimmt das, es kann aber bei starken Sportmotoren ohne Turbo und bei schwächeren mit Turbo falsch sein. Wenn Sie es wissen, wählen Sie die richtige Antwort selbst.</string>
+    <string name="drv_inverter">Wechselrichter</string>
+    <string name="drv_gearbox">Getriebe</string>
+    <string name="drv_turbo">Turbo</string>
+    <string name="drv_cat">KAT</string>
+    <string name="drv_dpf">DPF</string>
+    <string name="drv_fuel">Kraftstoff</string>
+    <string name="drv_hv">HV-Batterie</string>
+    <string name="drv_ice_title">Motor und Antrieb</string>
+    <string name="drv_tap">Tippen für Details</string>
+    <string name="drv_idle">Leerlauf</string>
+    <string name="drv_drive">Fahrt</string>
+    <string name="drv_load">Fahrt unter Last</string>
+    <string name="drv_coast">Schubbetrieb</string>
+    <string name="home_band">grüner Bereich = normal</string>
+    <string name="drv_cells_dev">Abweichung vom Mittelwert (mV); nach unten = schwächer</string>
 </resources>

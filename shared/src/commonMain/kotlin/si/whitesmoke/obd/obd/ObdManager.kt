@@ -51,6 +51,8 @@ import si.whitesmoke.obd.platform.concurrentMap
 import si.whitesmoke.obd.platform.hex
 import si.whitesmoke.obd.platform.nanoTime
 import si.whitesmoke.obd.platform.withLock
+import si.whitesmoke.obd.sim.DemoCar
+import si.whitesmoke.obd.sim.Fault
 import si.whitesmoke.obd.sim.SimulatedElm327Transport
 import si.whitesmoke.obd.sim.VehicleSimulator
 
@@ -187,6 +189,12 @@ class ObdManager {
     /** Simulirano vozilo, ko teče Demo način (za scenarije speljevanja in zaviranja). */
     @Volatile var demoVehicle: VehicleSimulator? = null
         private set
+    /** katero izmišljeno vozilo teče v demo načinu; pri [DemoCar.MIXED] zasloni pokažejo vse naenkrat */
+    @Volatile var demoCar: DemoCar = DemoCar.MIXED
+        private set
+
+    /** demo, ki odgovarja kot vsa vozila hkrati (zasloni tedaj ne izbirajo po znamki) */
+    fun mixedDemo(): Boolean = (state.value as? ConnectionState.Connected)?.demo == true && demoCar == DemoCar.MIXED
 
     /** vsi trenutno prikazani ključi (GpsSource po tem ve, ali naj posluša GPS) */
     private val _demanded = MutableStateFlow<Set<Int>>(emptySet())
@@ -237,8 +245,9 @@ class ObdManager {
     fun setSpeedPriority(on: Boolean) { speedPriority = on }
 
     /** [nimh] = simulirani hibrid ima baterijo NiMH brez ločenega krmilnika (le za preizkuse prikaza) */
-    fun connectDemo(nimh: Boolean = false) {
-        val t = SimulatedElm327Transport()
+    fun connectDemo(nimh: Boolean = false, car: DemoCar = DemoCar.MIXED, fault: Fault = Fault.NONE) {
+        demoCar = car
+        val t = SimulatedElm327Transport(VehicleSimulator(car = car, fault = fault))
         t.toyota.nimh = nimh
         demoVehicle = t.vehicle
         connect(t, demo = true)

@@ -78,24 +78,37 @@ fun Notice(text: String, kind: NoticeKind = NoticeKind.INFO, title: String? = nu
     }
 }
 
+/**
+ * Razdelek v podobi »servisna risba« (odločitev lastnika 20. 12. 2026): ploskev brez sence s tankim robom, kratek naslov
+ * z velikimi črkami, desno drobna opomba ([aside]) ali oznaka ocene. [flush] = vsebina brez stranskega odmika (mreža vrednosti).
+ */
 @Composable
-fun SectionCard(modifier: Modifier = Modifier, title: String? = null, basis: Basis? = null, content: @Composable ColumnScope.() -> Unit) {
+fun SectionCard(
+    modifier: Modifier = Modifier, title: String? = null, basis: Basis? = null, aside: String? = null, flush: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Card(
         modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = PanelShape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (title != null && basis != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                BasisTag(basis, title)
-            } else if (title != null) Text(title, style = MaterialTheme.typography.titleMedium)
-            content()
+        if (title != null) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = if (basis != null) 8.dp else 16.dp, top = if (basis != null) 4.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(title.uppercase(), style = Overline, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            if (aside != null) Text(aside, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (basis != null) BasisTag(basis, title)
         }
+        Column(
+            Modifier.padding(start = if (flush) 0.dp else 16.dp, end = if (flush) 0.dp else 16.dp, top = if (title != null) 6.dp else 14.dp, bottom = if (flush) 0.dp else 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp), content = content,
+        )
     }
 }
+
+/** skoraj pravokotni robovi: tehnična risba, ne »mehurček« */
+val PanelShape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp)
 
 /**
  * Kartica z NASTAVITVAMI (FS-UI-09, zahteva lastnika 7. 12. 2026): vizualno jasno ločena od kartic z meritvami –

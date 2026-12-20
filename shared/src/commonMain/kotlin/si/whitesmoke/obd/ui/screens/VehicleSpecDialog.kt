@@ -85,7 +85,8 @@ private sealed interface LookupState {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun VehicleSpecDialog(vehicle: Vehicle, onDismiss: () -> Unit, onSave: (Vehicle) -> Unit) {
+/** [reported] = gorivo, ki ga sporoča povezano vozilo (le za trenutno povezano vozilo), za opozorilo ob nasprotju */
+fun VehicleSpecDialog(vehicle: Vehicle, onDismiss: () -> Unit, reported: FuelType = FuelType.UNKNOWN, onSave: (Vehicle) -> Unit) {
     val ctx = LocalPlatform.current
     val scope = rememberCoroutineScope()
     val s0 = vehicle.spec ?: VehicleSpec()
@@ -241,6 +242,8 @@ fun VehicleSpecDialog(vehicle: Vehicle, onDismiss: () -> Unit, onSave: (Vehicle)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FuelType.entries.forEach { f -> FilterChip(selected = fuel == f, onClick = { fuel = f }, label = { Text(f.label.get()) }) }
                 }
+                // vpis nasprotuje vozilu (FS-VOZ-10): diagnoza uporabi podatek vozila
+                if (FuelType.conflicts(fuel, reported)) Notice(formatString(stringResource(R.string.veh_fuel_conflict), reported.label.get()), NoticeKind.WARN)
                 Field(vin, { vin = it.uppercase().filter(Char::isLetterOrDigit).take(17) }, stringResource(R.string.veh_vin_hint), caps = true)
 
                 // ------------------------------------------------------------------ splet (samo na pritisk)

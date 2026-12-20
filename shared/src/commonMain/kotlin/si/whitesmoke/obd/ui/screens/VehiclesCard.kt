@@ -133,7 +133,8 @@ fun VehiclesCard(app: AppServices, vehicles: List<Vehicle>, active: Vehicle) {
             confirmButton = { TextButton(onClick = { app.settings.deleteVehicle(d.v.id); dialog = null }) { Text(stringResource(R.string.veh_delete)) } },
             dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
         )
-        is VehDialog.Spec -> VehicleSpecDialog(d.v, onDismiss = { dialog = null }) { nv ->
+        is VehDialog.Spec -> VehicleSpecDialog(d.v, onDismiss = { dialog = null },
+            reported = if (d.v.id == app.settings.activeVehicle.id) app.obd.engine.value.let { FuelType.reported(it.fuelCode, it.diesel) } else FuelType.UNKNOWN) { nv ->
             app.settings.updateVehicle(nv.id) { nv }
             dialog = null
         }
@@ -171,6 +172,7 @@ private fun sourceName(src: String?): String = stringResource(
         "epa" -> R.string.veh_src_epa
         "vpic" -> R.string.veh_src_vpic
         "ai" -> R.string.veh_src_ai
+        "car" -> R.string.veh_src_car
         else -> R.string.veh_src_manual
     }
 )

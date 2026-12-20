@@ -204,7 +204,7 @@ private fun InsightCard(i: Insight) {
                     tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(stringResource(kindLabel(i.kind)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                BasisTag(Basis.of(i), i.title.get(), data = i.dataNames())
+                Basis.of(i)?.let { BasisTag(it, i.title.get(), data = i.dataNames()) }
             }
             Text(i.title.get(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(i.text.get(), style = MaterialTheme.typography.bodyMedium)

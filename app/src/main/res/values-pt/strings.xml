@@ -167,7 +167,7 @@
     <string name="disclaimer_text">Os dados e as explicações apresentados são indicativos. Os valores dependem do veículo e do adaptador; para diagnóstico e reparação, recorra a uma oficina. A app não substitui as luzes de aviso do veículo.</string>
     <string name="privacy_text">Privacidade: as definições e os resultados de medição ficam apenas neste telemóvel. A app só usa a internet para duas coisas: quando prime uma pesquisa online nos dados do veículo (envia apenas o VIN ou a marca, o modelo e o ano) e para verificar e transferir uma nova versão do GitHub (sem dados sobre si ou o carro; pode desativar nas Definições).</string>
     <string name="whats_new_title">Novidades na %1$s</string>
-    <string name="whats_new_text">Novidades da 2.1.3:\n• Funções do veículo: luzes, piscas, portas, trancagem, cintos, aquecimento e clima para muitas marcas (conforme o que o carro envia; só leitura)\n• Híbridos Toyota com bateria NiMH (p. ex. Corolla 2019): tensões dos blocos, equilíbrio e temperaturas\n• Já pode enviar um relatório ao programador diretamente da aplicação; nas Definições há também “Comunicar um problema”\n• Saúde da bateria pelas diferenças entre células ou blocos e potência do motor elétrico\n• A aplicação oculta o que o seu carro não envia; cálculos verificados e corrigidos\n• Cada estimativa ou cálculo está assinalado; toque na marca para ver como se obtém o número</string>
+    <string name="whats_new_text">Novidades 2.1.4:\n• Novo visual: a propulsão como esquema dentro do contorno do carro (gasolina, diesel, híbrido, elétrico); valores com escala e faixa verde do normal\n• A aplicação liga os dados como um mecânico: códigos de várias centralinas e valores em direto levam a uma conclusão (p. ex. injetor diesel, luzes VSC/ABS por uma avaria do motor, entrada de ar ou alimentação de combustível, filtro de partículas entupido, tubo do turbo)\n• Diesel: regeneração e carga do filtro de partículas, luz das velas de incandescência\n• O combustível e o turbo são lidos do próprio carro; o que introduziu é verificado\n• Os códigos guardados já não se escondem atrás de «tudo bem»\n• O cartão da bateria indica «não carrega» com o motor a trabalhar\n• Aviso de rotações com motor frio só acima do limite em mais de 10 %\n• Testado em mais de 1600 casos simulados (muitas marcas, diesel, gasolina, híbridos, elétricos)</string>
     <string name="licenses_title">Bibliotecas de código aberto</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) e Kotlin / kotlinx.coroutines – licença Apache 2.0. Gráficos e mostradores são feitos à medida. A app é gratuita e não tem publicidade nem rastreamento.</string>
     <string name="category_all">Todos</string>
@@ -356,6 +356,8 @@
     <string name="records_accel">Aceleração (tempo mais curto)</string>
     <string name="records_brake">Travagem (distância mais curta)</string>
     <string name="veh_src_ai">Resposta da IA (colada)</string>
+    <string name="veh_src_car">lido automaticamente do carro</string>
+    <string name="veh_fuel_conflict">O carro indica: %1$s. O diagnóstico usa o valor do carro – verifique o que introduziu.</string>
     <string name="ai_title">Ajuda da IA (ChatGPT, Gemini …)</string>
     <string name="ai_steps">1) Escolha a sua ferramenta de IA – abre no telemóvel (na app, se instalada, caso contrário no navegador) com a sua conta; a pergunta é copiada. Para outra app de IA prima «Outra ferramenta» e cole aí a pergunta. 2) Se ainda não estiver preenchida, cole-a e envie. 3) Copie a resposta, volte aqui, cole-a e prima «Ler e preencher». Verifique os dados – a IA pode errar.</string>
     <string name="ai_privacy">Apenas marca, modelo, ano e combustível são enviados (sem VIN). A app não envia nada – faz tudo no navegador.</string>
@@ -604,6 +606,7 @@
     <string name="home_auto">Escolha automática conforme a motorização</string>
     <string name="state_live">ao vivo</string>
     <string name="state_charging">a carregar</string>
+    <string name="state_not_charging">não carrega</string>
     <string name="state_engine_off">motor parado</string>
     <string name="unit_rpm">rpm</string>
     <string name="cockpit_limit">%1$s °C – abaixo de %2$s rpm até aquecer</string>
@@ -749,7 +752,7 @@
     <string name="est_fuel_maf">O carro não envia o caudal de combustível, por isso calculamo-lo a partir do caudal de ar medido: um motor a gasolina gasta cerca de 1 kg de combustível por 14,7 kg de ar, e um litro de gasolina pesa cerca de 0,745 kg.\n\nPode desviar-se 10–15 %, sobretudo com o motor frio, a fundo e em travagem com o motor. Não usamos esta estimativa nos diesel. Verifique ao abastecer: litros ÷ quilómetros percorridos × 100.</string>
     <string name="est_trip">A distância é velocidade × tempo, somada em todas as leituras. O combustível é somado a partir do caudal enviado pelo carro. O consumo é combustível ÷ distância.\n\nO carro envia a velocidade em km/h inteiros e não continuamente, por isso a distância não é exatamente igual ao conta-quilómetros. As falhas longas de ligação não contam.</string>
     <string name="est_range">O intervalo habitual é um valor geral para um motor quente de automóvel ligeiro, do ralenti à condução moderada. Quando os dados do seu carro são conhecidos, adaptamo-lo ao combustível, turbo, cilindrada e rotação.\n\nNão é um dado do fabricante do seu carro. Um carro pode estar fora do intervalo e perfeitamente saudável. Veja-o como uma pista do que verificar, não como prova de avaria.</string>
-    <string name="est_warm">Segundo a temperatura do óleo medida: abaixo de 50 °C está frio, a partir de 80 °C quente. Se o carro não enviar a temperatura do óleo, usa-se o líquido de refrigeração: 60 °C e 85 °C. Limite recomendado: 2.500 rpm com motor frio e 3.500 durante o aquecimento; diesel 2.000 e 2.500.\n\nA temperatura é medida; o limite de rotações é um conselho geral para proteger o motor, não uma regra do fabricante. Se o manual do seu carro disser outra coisa, siga o manual.</string>
+    <string name="est_warm">Segundo a temperatura do óleo medida: abaixo de 50 °C está frio, a partir de 80 °C quente. Se o carro não enviar a temperatura do óleo, usa-se o líquido de refrigeração: 60 °C e 85 °C. Limite recomendado: 2.500 rpm com motor frio e 3.500 durante o aquecimento; diesel 2.000 e 2.500. O aviso aparece quando as rotações ultrapassam o limite em mais de 10 %.\n\nA temperatura é medida; o limite de rotações é um conselho geral para proteger o motor, não uma regra do fabricante. Se o manual do seu carro disser outra coisa, siga o manual.</string>
     <string name="est_redline">O carro não indica onde começa a zona vermelha. Até a introduzir, o mostrador usa um valor geral: 6.000 rpm, ou 4.500 num diesel.\n\nPode desviar-se mais de 1.000 rpm. Leia o valor real no conta-rotações do seu carro e introduza-o nos dados do veículo.</string>
     <string name="est_cells">A tensão de cada célula ou bloco é a média de pelo menos 3 leituras, em separado em repouso (até 5 A) e em aceleração (híbrido a partir de 20 A, elétrico a partir de 60 A). Depois comparam-se a parte mais forte e a mais fraca. Limites para «bom» e «razoável»: blocos 0,3 e 0,6 V em repouso, 0,5 e 1,0 V em aceleração; células 50 e 100 mV, e 80 e 150 mV. Conta o pior resultado.\n\nO carro mede as tensões, mas os limites vêm da experiência, porque os fabricantes não os publicam. A avaliação revela uma parte fraca isolada, não o desgaste uniforme de toda a bateria. Para confirmar é preciso um teste de capacidade na oficina.</string>
     <string name="est_resistance">Quando a corrente sobe, a tensão da bateria desce. A partir de pelo menos 20 pares de tensão e corrente que o carro envia juntos, calculamos quantos volts se perdem por ampere.\n\nO valor só aparece se a corrente variar pelo menos 40 A e a relação for clara; caso contrário fica vazio. Com frio a resistência é muito maior, por isso compare apenas leituras a temperatura semelhante. Não temos um valor de fábrica para comparar.</string>
@@ -764,4 +767,19 @@
     <string name="est_accel">O carro envia a velocidade e o telemóvel mede o tempo. O momento em que se atinge a velocidade-alvo fica entre duas leituras e calcula-se a partir delas; o arranque é estimado com as duas primeiras leituras. A distância é a soma de velocidade × tempo.\n\nCom 5 leituras por segundo o erro esperado é de cerca de ±0,1–0,2 s, maior com um adaptador lento. O número de leituras por segundo aparece junto ao resultado (Hz). A velocidade do carro também pode diferir um pouco da real.</string>
     <string name="est_brake">A distância é a soma de velocidade × tempo desde o início até ao fim da medição da travagem. A desaceleração média é a queda de velocidade ÷ tempo; a máxima é calculada em pelo menos meio segundo.\n\nA velocidade chega em km/h inteiros e só algumas vezes por segundo, por isso a maior velocidade a distância pode desviar-se alguns metros. Ao travar com ABS as rodas giram por momentos mais devagar do que o carro, o que perturba ainda mais a medição.</string>
     <string name="est_turbo">O registo europeu não diz se um motor tem turbo, por isso deduzimo-lo da potência: um motor a gasolina com pelo menos 66 kW por litro e todos os diesel contam como turbo.\n\nNormalmente está certo, mas pode falhar em motores desportivos potentes sem turbo e em motores mais fracos que o têm. Se souber, escolha você a resposta certa.</string>
+    <string name="drv_inverter">Inversor</string>
+    <string name="drv_gearbox">Caixa</string>
+    <string name="drv_turbo">Turbo</string>
+    <string name="drv_cat">CAT</string>
+    <string name="drv_dpf">FAP</string>
+    <string name="drv_fuel">Combustível</string>
+    <string name="drv_hv">Bateria AT</string>
+    <string name="drv_ice_title">Motor e transmissão</string>
+    <string name="drv_tap">toque para detalhes</string>
+    <string name="drv_idle">Marcha lenta</string>
+    <string name="drv_drive">Em andamento</string>
+    <string name="drv_load">Sob carga</string>
+    <string name="drv_coast">Desaceleração</string>
+    <string name="home_band">faixa verde = normal</string>
+    <string name="drv_cells_dev">Desvio da média (mV); para baixo = mais fraca</string>
 </resources>

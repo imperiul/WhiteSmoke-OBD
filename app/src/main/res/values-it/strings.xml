@@ -167,7 +167,7 @@
     <string name="disclaimer_text">I dati e le spiegazioni mostrati sono indicativi. I valori dipendono dal veicolo e dall’adattatore; per diagnosi e riparazioni rivolgiti a un’officina. L’app non sostituisce le spie del veicolo.</string>
     <string name="privacy_text">Privacy: impostazioni e risultati di misura restano solo su questo telefono. L’app usa internet solo per due cose: quando premi una ricerca online nei dati del veicolo (invia solo il VIN o marca, modello e anno) e per controllare e scaricare una nuova versione da GitHub (nessun dato su di te o sull’auto; disattivabile nelle Impostazioni).</string>
     <string name="whats_new_title">Novità della %1$s</string>
-    <string name="whats_new_text">Novità della 2.1.3:\n• Funzioni del veicolo: luci, frecce, porte, chiusura, cinture, riscaldamento e clima per molte marche (per quanto inviato dall’auto; sola lettura)\n• Ibride Toyota con batteria NiMH (ad es. Corolla 2019): tensioni dei blocchi, equilibrio e temperature\n• Ora potete inviare una segnalazione allo sviluppatore direttamente dall’app; nelle Impostazioni c’è anche “Segnala un problema”\n• Salute della batteria dalle differenze tra celle o blocchi e potenza del motore elettrico\n• L’app nasconde ciò che la vostra auto non invia; calcoli verificati e corretti\n• Ogni stima o calcolo è segnalato; toccate il simbolo per vedere come si ottiene il numero</string>
+    <string name="whats_new_text">Novità 2.1.4:\n• Nuovo aspetto: la trazione come schema nella sagoma della vettura (benzina, diesel, ibrida, elettrica); valori con scala e fascia verde dei valori normali\n• L’app collega i dati come un meccanico: i codici di più centraline e i valori in tempo reale portano a una conclusione (es. iniettore diesel, spie VSC/ABS per un guasto al motore, aria falsa o alimentazione carburante, filtro antiparticolato intasato, manicotto del turbo)\n• Diesel: rigenerazione e carico del filtro antiparticolato, spia candelette\n• Carburante e turbo vengono letti dall’auto stessa; i dati inseriti vengono verificati\n• I codici memorizzati non si nascondono più dietro «tutto a posto»\n• Il riquadro batteria mostra «non carica» a motore acceso\n• Avviso giri a motore freddo solo oltre il limite di più del 10 %\n• Testata su oltre 1.600 casi simulati (molte marche, diesel, benzina, ibride, elettriche)</string>
     <string name="licenses_title">Librerie open source</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) e Kotlin / kotlinx.coroutines – licenza Apache 2.0. Grafici e strumenti sono realizzati su misura. L’app è gratuita e non contiene pubblicità né tracciamento.</string>
     <string name="category_all">Tutti</string>
@@ -356,6 +356,8 @@
     <string name="records_accel">Accelerazione (tempo più breve)</string>
     <string name="records_brake">Frenata (spazio più corto)</string>
     <string name="veh_src_ai">Risposta IA (incollata)</string>
+    <string name="veh_src_car">letto automaticamente dall’auto</string>
+    <string name="veh_fuel_conflict">L’auto indica: %1$s. La diagnosi usa il dato dell’auto – controlla quanto inserito.</string>
     <string name="ai_title">Aiuto dall’IA (ChatGPT, Gemini …)</string>
     <string name="ai_steps">1) Scegli il tuo strumento IA – si apre sul telefono (nella sua app se installata, altrimenti nel browser) con il tuo account; la domanda viene copiata. Per un’altra app IA premi «Altro strumento» e incolla lì la domanda. 2) Se non è già compilata, incollala e inviala. 3) Copia la risposta, torna qui, incollala e premi «Leggi e compila». Controlla i dati – l’IA può sbagliare.</string>
     <string name="ai_privacy">Vengono inviati solo marca, modello, anno e carburante (niente VIN). L’app non invia nulla – fai tutto nel browser.</string>
@@ -604,6 +606,7 @@
     <string name="home_auto">Scelta automatica in base alla motorizzazione</string>
     <string name="state_live">dal vivo</string>
     <string name="state_charging">in carica</string>
+    <string name="state_not_charging">non carica</string>
     <string name="state_engine_off">motore spento</string>
     <string name="unit_rpm">giri/min</string>
     <string name="cockpit_limit">%1$s °C – sotto %2$s giri/min finché è freddo</string>
@@ -749,7 +752,7 @@
     <string name="est_fuel_maf">L’auto non invia il flusso di carburante, quindi lo calcoliamo dal flusso d’aria misurato: un motore a benzina consuma circa 1 kg di carburante ogni 14,7 kg d’aria e un litro di benzina pesa circa 0,745 kg.\n\nPuò scostarsi del 10–15 %, soprattutto a motore freddo, a tutto gas e con freno motore. Non usiamo questa stima per i diesel. Verificatela al rifornimento: litri ÷ chilometri percorsi × 100.</string>
     <string name="est_trip">La distanza è velocità × tempo, sommata su tutte le letture. Il carburante è sommato dal flusso inviato dall’auto. Il consumo è carburante ÷ distanza.\n\nL’auto invia la velocità in km/h interi e non in continuo, quindi la distanza non coincide esattamente con il contachilometri. Le interruzioni più lunghe non contano.</string>
     <string name="est_range">L’intervallo abituale è un valore generale per un motore caldo di autovettura, dal minimo alla guida moderata. Quando i dati della vostra auto sono noti, lo adattiamo a carburante, turbo, cilindrata e regime.\n\nNon è un dato del costruttore della vostra auto. Un’auto può uscire dall’intervallo ed essere perfettamente sana. Prendetelo come indizio di cosa controllare, non come prova di un guasto.</string>
-    <string name="est_warm">In base alla temperatura dell’olio misurata: sotto 50 °C è freddo, da 80 °C caldo. Se l’auto non invia la temperatura dell’olio, si usa il liquido di raffreddamento: 60 °C e 85 °C. Limite consigliato: 2.500 giri/min a freddo e 3.500 durante il riscaldamento; diesel 2.000 e 2.500.\n\nLa temperatura è misurata; il limite di giri è un consiglio generale per proteggere il motore, non una regola del costruttore. Se il manuale dell’auto dice altro, seguite il manuale.</string>
+    <string name="est_warm">In base alla temperatura dell’olio misurata: sotto 50 °C è freddo, da 80 °C caldo. Se l’auto non invia la temperatura dell’olio, si usa il liquido di raffreddamento: 60 °C e 85 °C. Limite consigliato: 2.500 giri/min a freddo e 3.500 durante il riscaldamento; diesel 2.000 e 2.500. L’avviso compare quando i giri superano il limite di oltre il 10 %.\n\nLa temperatura è misurata; il limite di giri è un consiglio generale per proteggere il motore, non una regola del costruttore. Se il manuale dell’auto dice altro, seguite il manuale.</string>
     <string name="est_redline">L’auto non comunica dove inizia la zona rossa. Finché non la inserite, lo strumento mostra un valore generale: 6.000 giri/min, o 4.500 per un diesel.\n\nPuò scostarsi di oltre 1.000 giri/min. Leggete il valore reale sul contagiri dell’auto e inseritelo nei dati del veicolo.</string>
     <string name="est_cells">La tensione di ogni cella o blocco è la media di almeno 3 letture, separatamente a riposo (fino a 5 A) e in accelerazione (ibrida da 20 A, elettrica da 60 A). Poi si confrontano la parte più forte e la più debole. Limiti per «buono» e «discreto»: blocchi 0,3 e 0,6 V a riposo, 0,5 e 1,0 V in accelerazione; celle 50 e 100 mV, poi 80 e 150 mV. Conta il risultato peggiore.\n\nLe tensioni le misura l’auto, ma i limiti derivano dall’esperienza perché i costruttori non li pubblicano. La valutazione rivela una singola parte debole, non l’usura uniforme di tutta la batteria. Per conferma serve una prova di capacità in officina.</string>
     <string name="est_resistance">Quando la corrente sale, la tensione della batteria scende. Da almeno 20 coppie di tensione e corrente inviate insieme dall’auto calcoliamo quanti volt si perdono per ogni ampere.\n\nIl valore appare solo se la corrente varia di almeno 40 A e la relazione è chiara; altrimenti resta vuoto. Al freddo la resistenza è molto più alta: confrontate solo letture a temperatura simile. Non abbiamo un valore di fabbrica per il confronto.</string>
@@ -764,4 +767,19 @@
     <string name="est_accel">L’auto invia la velocità, il telefono misura il tempo. Il momento in cui si raggiunge la velocità obiettivo cade tra due letture e si calcola da esse; la partenza è stimata dalle prime due letture. La distanza è la somma di velocità × tempo.\n\nCon 5 letture al secondo l’errore atteso è di circa ±0,1–0,2 s, maggiore con un adattatore lento. Il numero di letture al secondo è indicato con il risultato (Hz). Anche la velocità dell’auto può differire leggermente da quella reale.</string>
     <string name="est_brake">La distanza è la somma di velocità × tempo dall’inizio alla fine della misura di frenata. La decelerazione media è il calo di velocità ÷ tempo; quella massima è calcolata su almeno mezzo secondo.\n\nLa velocità arriva in km/h interi e solo poche volte al secondo, quindi ad alta velocità la distanza può scostarsi di qualche metro. Con l’ABS le ruote girano a tratti più piano dell’auto, il che disturba ulteriormente la misura.</string>
     <string name="est_turbo">Il registro europeo non dice se un motore ha il turbo, quindi lo deduciamo dalla potenza: un motore a benzina con almeno 66 kW per litro e ogni diesel sono considerati turbo.\n\nDi solito è giusto, ma può sbagliare con motori sportivi potenti senza turbo e con motori più deboli che lo hanno. Se lo sapete, scegliete voi la risposta giusta.</string>
+    <string name="drv_inverter">Inverter</string>
+    <string name="drv_gearbox">Cambio</string>
+    <string name="drv_turbo">Turbo</string>
+    <string name="drv_cat">CAT</string>
+    <string name="drv_dpf">FAP</string>
+    <string name="drv_fuel">Carburante</string>
+    <string name="drv_hv">Batteria AT</string>
+    <string name="drv_ice_title">Motore e trasmissione</string>
+    <string name="drv_tap">tocca per i dettagli</string>
+    <string name="drv_idle">Minimo</string>
+    <string name="drv_drive">In marcia</string>
+    <string name="drv_load">Sotto carico</string>
+    <string name="drv_coast">Rilascio</string>
+    <string name="home_band">fascia verde = normale</string>
+    <string name="drv_cells_dev">Scostamento dalla media (mV); verso il basso = più debole</string>
 </resources>

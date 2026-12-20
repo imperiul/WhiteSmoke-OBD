@@ -26,6 +26,7 @@ data class Insight(
 
 /** Ključni senzorji za opozorila; berejo se tudi, ko niso prikazani (redko, odločitev lastnika 7. 12. 2026). */
 object HealthKeys {
+    const val MONITOR_STATUS = 0x01
     const val LOAD = 0x04
     const val COOLANT = 0x05
     const val STFT1 = 0x06
@@ -44,9 +45,11 @@ object HealthKeys {
     const val OIL = 0x5C
     val O2_B1S1 = PidKeys.sub(0x14, 0)
     val O2_B1S2 = PidKeys.sub(0x15, 0)
+    /** dizel: poteka regeneracija filtra delcev (PID 0x8B) */
+    val DPF_REGEN = PidKeys.sub(0x8B, 0)
 
     /** branje v ozadju (samo podprti v vozilu); vsak približno enkrat na [BACKGROUND_INTERVAL_MS] */
-    val BACKGROUND = listOf(RPM, SPEED, COOLANT, LOAD, STFT1, LTFT1, STFT2, LTFT2, MAF, IAT, MAP, OIL, PidKeys.ADAPTER_VOLTAGE, 0x5E)
+    val BACKGROUND = listOf(MONITOR_STATUS, DPF_REGEN, RPM, SPEED, COOLANT, LOAD, STFT1, LTFT1, STFT2, LTFT2, MAF, IAT, MAP, OIL, PidKeys.ADAPTER_VOLTAGE, 0x5E)
     const val BACKGROUND_INTERVAL_MS = 4_000.0
 }
 

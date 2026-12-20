@@ -89,7 +89,7 @@ private fun EcuRow(ecu: ToyotaEcu, r: EcuDtc.Codes) {
             Text(ecu.label.get(), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
             Text(status, color = color, style = MaterialTheme.typography.bodySmall)
             r.codes.forEach { code ->
-                val info = DtcLibrary.explain(code.substringBefore('-'))
+                val info = DtcLibrary.explain(code.substringBefore('-'), "Toyota")
                 Text("$code – ${info.title.get()}", style = MaterialTheme.typography.bodySmall)
             }
         }

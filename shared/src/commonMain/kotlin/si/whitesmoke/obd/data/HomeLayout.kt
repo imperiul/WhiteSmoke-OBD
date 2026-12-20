@@ -21,12 +21,18 @@ object HomeTiles {
     private const val RATE = 0x5E
     private val BOOST = PidKeys.sub(0x70, 1)
     private val EGT = PidKeys.sub(0x78, 0)
+    /** dizel: temperatura filtra delcev, diferenčni tlak (zamašenost) in nivo AdBlue */
+    private const val DPF_T = 0x7C
+    private val DPF_DP = PidKeys.sub(0x7A, 0)
+    private val ADBLUE = PidKeys.sub(0x85, 2)
+    private val DPF_LOAD = PidKeys.sub(0x8B, 1)
 
     private fun wanted(fuel: FuelType, cockpit: Boolean): List<Int> {
         val main = when (fuel) {
             FuelType.ELECTRIC -> return listOf(HV, PidKeys.ADAPTER_VOLTAGE, PidKeys.SPEED, AMBIENT).filter { !cockpit || it != PidKeys.SPEED } // v Kokpitu je hitrost na velikem števcu
-            FuelType.DIESEL -> listOf(BOOST, OIL, EGT, PidKeys.COOLANT, PidKeys.RPM, PidKeys.ADAPTER_VOLTAGE)
-            FuelType.HYBRID -> listOf(OIL, PidKeys.COOLANT, HV, PidKeys.ADAPTER_VOLTAGE, PidKeys.RPM, FUEL)
+            FuelType.DIESEL -> listOf(OIL, PidKeys.COOLANT, BOOST, DPF_LOAD, DPF_T, DPF_DP, ADBLUE, PidKeys.RPM, PidKeys.ADAPTER_VOLTAGE, EGT)
+            // napolnjenost je že na kartici hibridnega sklopa, zato je ploščica le, če ostane prostor
+            FuelType.HYBRID -> listOf(OIL, PidKeys.COOLANT, PidKeys.ADAPTER_VOLTAGE, PidKeys.RPM, FUEL, PidKeys.SPEED, HV)
             else -> listOf(OIL, PidKeys.RPM, PidKeys.COOLANT, FUEL, PidKeys.ADAPTER_VOLTAGE, RATE)
         }
         // v Kokpitu so vrtljaji že na velikem števcu, zato je prva ploščica hitrost

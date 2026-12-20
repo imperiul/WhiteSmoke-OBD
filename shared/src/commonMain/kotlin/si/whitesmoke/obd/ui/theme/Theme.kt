@@ -35,6 +35,8 @@ data class StatusColors(
     val danger: Color, val dangerSoft: Color,
     val info: Color, val infoSoft: Color,
     val accent: Color, val muted: Color,
+    /** gorivo na shemi pogona (motor, menjalnik, kolesa pri motorju z notranjim izgorevanjem) – 20. 12. 2026 */
+    val fuel: Color,
 ) {
     fun of(zone: Zone?): Pair<Color, Color> = when (zone) {
         Zone.COLD, Zone.LOW -> info to infoSoft
@@ -51,6 +53,7 @@ private val LightStatus = StatusColors(
     danger = Color(0xFFAE2A1F), dangerSoft = Color(0xFFF9E6E3),
     info = Color(0xFF1E5A9C), infoSoft = Color(0xFFE4EDF6),
     accent = Color(0xFFE2541B), muted = Color(0xFF555B61),
+    fuel = Color(0xFF6B5A2E),
 )
 private val DarkStatus = StatusColors(
     ok = Color(0xFF6FD3A0), okSoft = Color(0xFF12291D),
@@ -58,6 +61,7 @@ private val DarkStatus = StatusColors(
     danger = Color(0xFFFF8F82), dangerSoft = Color(0xFF371714),
     info = Color(0xFF8CB9EC), infoSoft = Color(0xFF15263A),
     accent = Color(0xFFFF7F45), muted = Color(0xFFABB0B4),
+    fuel = Color(0xFFD9C08A),
 )
 
 private val Light = lightColorScheme(

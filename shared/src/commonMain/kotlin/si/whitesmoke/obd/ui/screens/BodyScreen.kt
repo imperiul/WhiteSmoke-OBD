@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.sim.DemoCar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,7 +66,7 @@ fun rememberBodyFamily(app: AppServices): BodyFamily? {
     val vin by app.obd.vehicle.collectAsStateWithLifecycle()
     val vehicle = LocalVehicle.current
     val family = BodyFamily.entries.firstOrNull { it.name == vehicle?.bodySource }
-        ?: if ((state as? ConnectionState.Connected)?.demo == true) BodyFamily.HYUNDAI_KIA else BodyFamily.of(vin?.make ?: vehicle?.make)
+        ?: if ((state as? ConnectionState.Connected)?.demo == true && app.obd.demoCar == DemoCar.MIXED) BodyFamily.HYUNDAI_KIA else BodyFamily.of(vin?.make ?: vehicle?.make)
     DisposableEffect(family) { app.obd.setBodyFamily(family); onDispose { } }
     return family
 }

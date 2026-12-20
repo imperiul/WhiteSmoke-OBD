@@ -37,7 +37,10 @@ object SystemOverview {
     private fun systemOf(i: Insight): CarSystem? = when (i.id) {
         "coolant", "coolant-forecast", "thermostat", "trend-coolant", "trend-warmup" -> CarSystem.COOLING
         "charging", "battery", "trend-charging", "trend-battery" -> CarSystem.CHARGING
-        "catalyst" -> CarSystem.EXHAUST
+        "catalyst", "link-catalyst", "link-dpf", "dpf-regen" -> CarSystem.EXHAUST
+        "link-thermostat", "link-thermostat-ok" -> CarSystem.COOLING
+        "link-voltage", "link-old-voltage" -> CarSystem.CHARGING
+        "link-chassis" -> CarSystem.BRAKES
         // kode so prikazane posebej, »vse v redu« pa ni lastnost enega sistema
         "stored", "pending", "ok" -> null
         else -> CarSystem.ENGINE

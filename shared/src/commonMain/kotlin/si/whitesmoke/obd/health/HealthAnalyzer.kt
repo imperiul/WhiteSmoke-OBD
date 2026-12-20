@@ -23,6 +23,10 @@ class HealthInput(
     val runningMin: Double? = null,
     val storedCodes: List<String> = emptyList(),
     val pendingCodes: List<String> = emptyList(),
+    /** napake drugih krmilnikov (ABS/VSC, instrumenti …), npr. C1201 */
+    val otherCodes: List<String> = emptyList(),
+    /** gorivo, kot ga je vozilo sporočilo ob povezavi (PID 0x51 ali vrsta motorja iz PID 0x01) */
+    val reportedFuel: FuelType = FuelType.UNKNOWN,
     val monitor: List<MonitorTest> = emptyList(),
     /** povzetki preteklih voženj, najstarejši prvi */
     val drives: List<DriveSummary> = emptyList(),
@@ -55,16 +59,17 @@ object HealthAnalyzer {
         oil(i, out)
         overRev(i, fuel, out)
         codes(i, out)
+        Links.analyze(i, fuel, running, out)
         monitor(i, out)
         trends(i, out)
 
         if (out.none { it.severity >= Severity.WARN }) {
-            val seen = HealthKeys.BACKGROUND.count { i.value(it) != null }
+            val seen = HealthKeys.BACKGROUND.count { it != HealthKeys.MONITOR_STATUS && it != HealthKeys.DPF_REGEN && i.value(it) != null }
             if (seen > 0) out += Insight(
                 "ok", Severity.OK, InsightKind.NOW,
                 L("Vse spremljane vrednosti so v redu", "All monitored values look fine"),
                 L("Aplikacija sproti preverja ${skl(seen, "senzor", "senzorja", "senzorje", "senzorjev")} in njihovo medsebojno skladnost.",
-                    "The app continuously checks $seen sensor(s) and how they agree with each other."),
+                    "The app continuously checks $seen sensor${if (seen == 1) "" else "s"} and how they agree with each other."),
             )
         }
         return out.sortedWith(compareByDescending<Insight> { it.severity }.thenBy { it.kind })
@@ -216,7 +221,9 @@ object HealthAnalyzer {
             L("Neenakomeren prosti tek", "Rough idle"),
             L("Obrati v prostem teku nihajo za ±${n(sd)} obr/min okoli ${n(mean)} obr/min.",
                 "Idle speed varies by ±${e(sd)} rpm around ${e(mean)} rpm."),
-            L("Možni vzroki: izpadi vžiga (svečke, tuljave), puščanje zraka, umazana loputa za plin ali ventil EGR. Preberite samopreverjanja (izpadi vžiga po valjih).",
+            if (fuel == FuelType.DIESEL) L("Pri dizlu najpogosteje šoba izven tolerance (motor rahlo cuka), lahko tudi zrak v gorivu ali ventil EGR. Servis preveri korekcijske vrednosti šob in naredi test povratnega goriva.",
+                "On a diesel most often an injector out of tolerance (the engine shudders slightly), or air in the fuel or the EGR valve. A workshop checks the injector correction values and does a leak-off test.")
+            else L("Možni vzroki: izpadi vžiga (svečke, tuljave), puščanje zraka, umazana loputa za plin ali ventil EGR. Preberite samopreverjanja (izpadi vžiga po valjih).",
                 "Possible causes: misfires (plugs, coils), air leaks, a dirty throttle body or EGR valve. Read the self-tests (misfires per cylinder)."),
             listOf(HealthKeys.RPM))
         val expected = i.spec?.idleRpm ?: 800.0
@@ -322,6 +329,22 @@ object HealthAnalyzer {
             L("Shranjene napake", "Stored trouble codes"),
             L("V krmilniku so shranjene napake: ${i.storedCodes.joinToString(", ")}.", "Stored codes: ${i.storedCodes.joinToString(", ")}."),
             L("Razlago, vzroke in nujnost najdete pod Napake.", "See Faults for meaning, causes and urgency."))
+        // dizel sam sporoča, da čisti filter delcev – voznik naj vožnje ne prekine (podatek vozila, ne ocena)
+        if ((i.value(HealthKeys.DPF_REGEN) ?: 0.0) > 0.5) out += Insight("dpf-regen", Severity.WARN, InsightKind.NOW,
+            L("Filter delcev se čisti", "The particulate filter is cleaning itself"),
+            L("Krmilnik sporoča, da prav zdaj poteka regeneracija filtra delcev (DPF).", "The ECU reports that a DPF regeneration is in progress."),
+            L("Če lahko, vozite naprej še 10–20 minut in motorja ne ugašajte. Pogosto prekinjeno čiščenje zamaši filter.",
+                "If you can, keep driving for another 10–20 minutes and do not switch off. Frequently interrupted cleaning clogs the filter."),
+            listOf(HealthKeys.DPF_REGEN))
+        // vozilo sporoča število shranjenih napak (PID 0x01), uporabnik pa jih še ni prebral – »vse v redu« bi bilo zavajajoče
+        val count = i.value(HealthKeys.MONITOR_STATUS)?.roundToInt() ?: 0
+        if (i.storedCodes.isEmpty() && count > 0) out += Insight("stored-count", Severity.WARN, InsightKind.NOW,
+            L("Vozilo ima shranjene napake", "The car has stored trouble codes"),
+            L("Krmilnik motorja sporoča ${skl(count, "shranjeno napako", "shranjeni napaki", "shranjene napake", "shranjenih napak")}.",
+                "The engine control unit reports $count stored trouble code${if (count == 1) "" else "s"}."),
+            L("Odprite Diagnoza → Napake in jih preberite – tam je tudi razlaga, vzroki in nujnost.",
+                "Open Diagnosis → Faults to read them, with meaning, causes and urgency."),
+            listOf(HealthKeys.MONITOR_STATUS))
     }
 
     private fun monitor(i: HealthInput, out: MutableList<Insight>) {
@@ -449,10 +472,10 @@ object HealthAnalyzer {
         return slope(s.map { it.timeMs / 60_000 }, s.map { it.value })
     }
 
-    /** gorivo vozila: vpisano ali, če ga ni, kot ga sporoča krmilnik (PID 0x51) */
+    /** gorivo vozila: vpisano, razen če nasprotuje temu, kar sporoča krmilnik (PID 0x51 ali vrsta motorja iz PID 0x01) */
     fun effectiveFuel(i: HealthInput): FuelType {
-        i.spec?.fuel?.takeIf { it != FuelType.UNKNOWN }?.let { return it }
-        return FuelType.ofPid51(i.value(HealthKeys.FUEL_TYPE)?.roundToInt())
+        val reported = FuelType.ofPid51(i.value(HealthKeys.FUEL_TYPE)?.roundToInt()).takeIf { it != FuelType.UNKNOWN } ?: i.reportedFuel
+        return FuelType.resolve(i.spec?.fuel ?: FuelType.UNKNOWN, reported)
     }
 
     private fun n(x: Double, d: Int = 0) = formatNumber(x, d, grouping = '.', point = ',')

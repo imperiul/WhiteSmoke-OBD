@@ -295,7 +295,7 @@ object PidCatalog {
                     "čiščenjem (regeneracijo) 550–650 °C. Regeneracije ne prekinjajte pogosto s kratkimi vožnjami.",
                 "Temperature at the diesel particulate filter. Normal 200–450 °C, 550–650 °C during regeneration.",
             ),
-            EMISSIONS, -40.0, 800.0, 1, bytes = 3, zones = z(500.0 to NORMAL, 700.0 to ELEVATED, INF to HIGH),
+            EMISSIONS, -40.0, 800.0, 0, bytes = 3, zones = z(500.0 to NORMAL, 700.0 to ELEVATED, INF to HIGH),
         ) { if (it[0] and 1 == 0) Double.NaN else bc(it) / 10 - 40 },
         PidDef(
             0x87, L("Tlak v sesalnem kolektorju (razširjen)", "Intake manifold pressure (extended)"), "kPa",

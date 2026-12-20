@@ -18,6 +18,10 @@ import kotlin.random.Random
 class VehicleSimulator(
     private val clock: () -> Long = ::nanoTime,
     seed: Int = 7,
+    /** katero izmišljeno vozilo (FS-DEM-03) */
+    val car: DemoCar = DemoCar.MIXED,
+    /** izmišljena okvara za preizkus diagnoze (FS-DEM-04) */
+    val fault: Fault = Fault.NONE,
 ) {
     private val lock = Lock()
     enum class Scenario { AUTO, LAUNCH, BRAKE_TEST }
@@ -100,7 +104,8 @@ class VehicleSimulator(
 
         // temperature
         val load = engineLoad()
-        coolant += if (coolant < 89) (0.30 + 0.6 * load / 100) * dt else (90.0 + 5 * load / 100 - coolant) * 0.05 * dt
+        coolant += if (fault == Fault.THERMOSTAT && coolant > 55) ((64.0 + 4 * load / 100 - speedMps * 0.05) - coolant) * 0.05 * dt
+        else if (coolant < 89) (0.30 + 0.6 * load / 100) * dt else (90.0 + 5 * load / 100 - coolant) * 0.05 * dt
         oil += (coolant + 4 - oil) * 0.006 * dt * 10
         cat += ((250 + 5.5 * load + speedMps * 2) - cat) * 0.03 * dt
         fuelLevel = max(5.0, fuelLevel - fuelRateLh() / 50.0 / 3600 * 100 * dt)
@@ -169,7 +174,8 @@ class VehicleSimulator(
         else -> 22.0 + max(0.0, 50 - coolant) * 0.2
     }
 
-    private fun mapKpa(): Double = if (throttle > 0.02) min(175.0, 35 + throttle * (if (rpm > 2000) 140 else 65)) else 31.0
+    private fun mapKpa(): Double = (if (throttle > 0.02) min(175.0, 35 + throttle * (if (rpm > 2000) 140 else 65)) else 31.0)
+        .let { if (fault == Fault.BOOST_LEAK) min(it, 112.0) else it }
 
     private fun maf(): Double = rpm / 1000 * mapKpa() / 100 * 11.4
 
@@ -179,14 +185,17 @@ class VehicleSimulator(
 
     /** Fizikalna vrednost za PID (Mode 01) ali null, če ga simulirano vozilo ne podpira. */
     fun value(pid: Int): Double? = lock.withLock { when (pid) {
-        0x01 -> 2.0 // 2 shranjeni demo napaki, lučka ne sveti
+        0x01 -> if (car.electric) 0.0 else storedCodes.size.toDouble() // število shranjenih napak
         0x04 -> engineLoad() + noise(1.0)
         0x05 -> coolant
-        0x06 -> noise(3.0)
-        0x07 -> 2.3
+        0x06 -> noise(3.0) + leakPct() * 0.35
+        0x07 -> 2.3 + leakPct() * 0.65
         0x0B -> mapKpa() + noise(0.8)
-        0x0C -> rpm + noise(12.0)
+        0x0C -> rpm + noise(12.0) + injectorShake()
         0x0D -> kmh()
+        0x23 -> 30_000.0 + engineLoad() * 1_300 + noise(400.0)
+        0x2C -> if (throttle in 0.02..0.5) 38.0 - throttle * 50 else 0.0
+        0x51 -> car.fuelCode?.toDouble()
         0x0E -> if (throttle > 0.6) 12.0 else if (speedMps > 1) 26.0 + noise(2.0) else 9.5 + noise(1.0)
         0x0F -> 21.0 + max(0.0, 9 - speedMps / 3)
         0x10 -> maf() + noise(0.2)
@@ -197,7 +206,7 @@ class VehicleSimulator(
         0x31 -> 1234 + travelledKm
         0x33 -> 98.0
         0x3C -> cat
-        0x42 -> 14.1 + noise(0.05)
+        0x42 -> batteryVoltage() - 0.15
         0x44 -> if (throttle > 0.9) 0.86 else 1.0
         0x46 -> 18.0
         0x49 -> 15.0 + throttle * 68
@@ -228,30 +237,54 @@ class VehicleSimulator(
                 w((egt + 40) * 10) + w((egt - 160 + 40) * 10)
             0x77 -> listOf(0x01, b(chargeAir() + 40), 0)
             0x78 -> listOf(0x03) + w((egt + noise(3.0) + 40) * 10) + w((egt - 140 + 40) * 10) + listOf(0, 0, 0, 0)
+            // dizel: filter delcev (diferenčni tlak raste s pretokom zraka), temperatura pred in za filtrom, AdBlue
+            0x7A -> listOf(0x07) + w((if (fault == Fault.DPF_CLOGGED) 9.0 + maf() / 3 else maf() / 18) * 100) + w((103.0 + maf() / 15) * 100) + w(101.5 * 100)
+            0x7C -> listOf(0x03) + w((egt - 90 + 40) * 10) + w((egt - 110 + 40) * 10)
+            0x85 -> listOf(0x05) + w((0.04 + fuelRateLh() * 0.03) / 0.005) + listOf(0, 0, b(62.0 * 255 / 100))
+            // dizel: regeneracija filtra (izmišljeno: poteka, ko je izpuh vroč), zapolnjenost in povprečna razdalja
+            0x8B -> listOf(0x51, if (egt > 600) 1 else 0, b(if (egt > 600) 85.0 else 34.0), 0, 0) + w(412.0)
+            0x65 -> listOf(0x08, if (coolant < 20) 0x08 else 0)
+            // star avto: ozkopasovni lambda sondi pred in za katalizatorjem
+            0x14 -> listOf(b((0.45 + 0.4 * sin(elapsed * 7)) * 200), b(128 + noise(4.0)))
+            0x15 -> listOf(b((if (fault == Fault.CATALYST) 0.5 + 0.33 * sin(elapsed * 7 + 0.6) else 0.66 + noise(0.02)) * 200), 0xFF)
             0xA4 -> listOf(0x03, (if (speedMps < 0.5) 0 else gear) shl 4) + w(gearRatio[gear] * 1000)
             else -> null
         }
     } }
 
-    fun batteryVoltage() = lock.withLock { 14.25 + noise(0.06) }
+    fun batteryVoltage() = lock.withLock {
+        if (fault == Fault.ALTERNATOR) 12.45 - min(0.5, elapsed / 900) + noise(0.03) else 14.25 + noise(0.06)
+    }
 
-    val supported: Set<Int> = setOf(
-        0x01, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x1F, 0x21, 0x2F, 0x31, 0x33,
-        0x3C, 0x42, 0x44, 0x46, 0x49, 0x5C, 0x5E, 0xA6,
-        0x67, 0x68, 0x70, 0x73, 0x74, 0x75, 0x77, 0x78, 0xA4,
-    )
+    /** puščanje zraka mimo merilnika: delež neizmerjenega zraka je največji pri majhnem pretoku (prosti tek) */
+    private fun leakPct(): Double = if (fault != Fault.VACUUM_LEAK) 0.0 else min(22.0, 60.0 / max(maf(), 1.0))
+
+    /** šoba izven tolerance: v prostem teku obrati nihajo (motor »cuka«), med vožnjo občasen sunek */
+    private fun injectorShake(): Double = if (fault != Fault.INJECTOR) 0.0
+        else if (speedMps < 1.5) 130 * sin(elapsed * 2.6) + noise(70.0) else noise(35.0)
+
+    val supported: Set<Int> = car.pids
 
     /** Demo napaki za Mode 03 (CAN zapis): P0171 (prerevna mešanica), P0420 (učinkovitost katalizatorja). */
-    var storedCodes = listOf(0x01 to 0x71, 0x04 to 0x20); private set
+    var storedCodes = when (fault) {
+        Fault.NONE -> if (car.electric) emptyList() else listOf(0x01 to 0x71, 0x04 to 0x20)
+        Fault.INJECTOR -> listOf(0x03 to 0x01) // P0301
+        Fault.ALTERNATOR -> listOf(0x05 to 0x62) // P0562
+        Fault.THERMOSTAT -> listOf(0x01 to 0x28) // P0128
+        Fault.VACUUM_LEAK -> listOf(0x01 to 0x71) // P0171
+        Fault.CATALYST -> listOf(0x04 to 0x20) // P0420
+        Fault.BOOST_LEAK -> listOf(0x02 to 0x99) // P0299
+        Fault.DPF_CLOGGED -> listOf(0x20 to 0x02) // P2002
+    }; private set
 
     /** Demo čakajoča napaka (Mode 07): P0128 (termostat – motor se počasi segreje), še ni potrjena. */
-    var pendingCodes = listOf(0x01 to 0x28); private set
+    var pendingCodes = if (fault == Fault.NONE && !car.electric) listOf(0x01 to 0x28) else emptyList(); private set
 
     /** demo: brisanje napak (Mode 04) izbriše shranjene in čakajoče, trajne ostanejo */
     fun clearCodes() { storedCodes = emptyList(); pendingCodes = emptyList() }
 
     /** Demo trajna napaka (Mode 0A): P0420 – ostane, dokler vozilo samo ne potrdi popravila. */
-    val permanentCodes = listOf(0x04 to 0x20)
+    val permanentCodes = if (fault == Fault.NONE) listOf(0x04 to 0x20) else storedCodes
 
     companion object {
         /** Izmišljen VIN za demo (zaporedna številka 000001, ni pravo vozilo); 10. znak R = modelno leto 2024. */

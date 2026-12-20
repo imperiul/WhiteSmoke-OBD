@@ -231,11 +231,41 @@ object DtcLibrary {
 
     private fun E.copy(title: L) = E(sev, title, causes, fixes)
 
+    /** izpadi pri dizlu: ni svečk in tuljav – vzrok so šobe, kompresija, grelne svečke */
+    private val dieselMisfire = E(H_, L("", ""),
+        L("šoba tega valja izven tolerance ali pušča (najpogosteje), nizka kompresija, okvarjena grelna svečka (ob hladnem motorju), zrak v gorivu",
+            "the injector of this cylinder is out of tolerance or leaking (most common), low compression, a faulty glow plug (when cold), air in the fuel"),
+        L("servis preveri korekcijske vrednosti šob in naredi test povratnega goriva (leak-off); slabo šobo zamenja in kodira v krmilnik. Ne vozite dolgo s to napako – nezgorelo gorivo redči olje.",
+            "a workshop checks the injector correction values and does a leak-off (back-flow) test, then replaces the faulty injector and codes it into the ECU. Do not drive long with this fault – unburnt fuel dilutes the oil."))
+
+    /** kode, katerih pomen določi proizvajalec (C1xxx …): le za znamke, pri katerih je pomen javno znan */
+    private val toyota: Map<String, E> = mapOf(
+        "C1201" to E(M_, L("Napaka sistema motorja (Toyota/Lexus)", "Engine control system malfunction (Toyota/Lexus)"),
+            L("krmilnik motorja ima shranjeno napako; zato se izklopita VSC in TRC in prižgejo lučke VSC (pri nekaterih modelih tudi ABS). Zavore niso okvarjene.",
+                "the engine control unit has a stored fault, so VSC and TRC switch off and the VSC lights (on some models also ABS) come on. The brakes are not faulty."),
+            L("najprej preberite in odpravite napako motorja; nato izbrišite napake – C1201 izgine skupaj z njo",
+                "read and repair the engine fault first, then clear the codes – C1201 goes away with it")),
+        "C1203" to E(M_, L("Napaka komunikacije s krmilnikom motorja (Toyota/Lexus)", "Engine control unit communication fault (Toyota/Lexus)"),
+            L("krmilnik zavor ne dobi pravilnih podatkov od krmilnika motorja: napačna nastavitev po menjavi krmilnika, slab vtič ali napaka motorja",
+                "the brake control unit does not get correct data from the engine control unit: wrong setup after a module change, a bad connector or an engine fault"),
+            L("preberite napake motorja; če jih ni, servis preveri povezavo in nastavitev krmilnikov", "read the engine codes; if there are none, a workshop checks the wiring and module setup")),
+        "B1421" to E(L_, L("Tipalo sončnega sevanja (Toyota/Lexus)", "Solar sensor circuit (Toyota/Lexus)"),
+            L("tipalo na armaturni plošči pod vetrobranskim steklom: pokrito, umazano ali prekinjen vodnik; pogosto se zapiše v temi ali garaži",
+                "the sensor on the dashboard under the windscreen: covered, dirty or a broken wire; often stored in the dark or in a garage"),
+            L("običajno ni okvara – napako izbrišite in preverite na dnevni svetlobi; klima lahko nekoliko slabše uravnava temperaturo",
+                "usually not a fault – clear it and check in daylight; the climate control may regulate slightly worse")),
+        "C1241" to E(L_, L("Prenizka napetost napajanja (Toyota/Lexus)", "Low battery positive voltage (Toyota/Lexus)"),
+            L("krmilnik ABS/VSC je zaznal prenizko napetost: slab akumulator, alternator ne polni, zagon s kabli ali menjava akumulatorja",
+                "the ABS/VSC unit saw too low a voltage: weak battery, alternator not charging, a jump start or a battery change"),
+            L("preverite polnjenje (13,5–14,7 V pri delujočem motorju); če je v redu, napako izbrišite", "check charging (13.5–14.7 V with the engine running); if it is fine, clear the code")),
+    )
+
     /** Razlaga kode: podroben vnos, vzorec (npr. P0301 = valj 1) ali splošna razlaga iz zgradbe. */
-    fun explain(code: String): DtcInfo {
+    fun explain(code: String, make: String? = null, diesel: Boolean = false): DtcInfo {
         val c = code.uppercase()
         entries[c]?.let { return DtcInfo(c, it.title, it.causes, it.fixes, it.sev, true) }
-        pattern(c)?.let { return it }
+        if (make?.lowercase() in setOf("toyota", "lexus")) toyota[c]?.let { return DtcInfo(c, it.title, it.causes, it.fixes, it.sev, true) }
+        pattern(c, diesel)?.let { return it }
         val generic = DtcDecoder.describe(c)
         val mfr = c.getOrNull(1) == '1' || c.getOrNull(1) == '3'
         return DtcInfo(
@@ -249,13 +279,14 @@ object DtcLibrary {
         )
     }
 
-    private fun pattern(c: String): DtcInfo? {
+    private fun pattern(c: String, diesel: Boolean = false): DtcInfo? {
         if (c.length != 5) return null
         val n = c.substring(3).toIntOrNull() ?: return null
         return when {
             c.startsWith("P03") && c[3] == '0' && n in 1..12 -> {
                 val t = L("Izpuščanje vžigov v valju $n", "Cylinder $n misfire detected")
-                DtcInfo(c, t, misfire.causes, misfire.fixes, misfire.sev, true)
+                val m = if (diesel) dieselMisfire else misfire
+                DtcInfo(c, t, m.causes, m.fixes, m.sev, true)
             }
             c.startsWith("P02") && c[3] == '0' && n in 1..12 -> DtcInfo(c,
                 L("Šoba za gorivo valja $n – tokokrog", "Injector circuit – cylinder $n"),
