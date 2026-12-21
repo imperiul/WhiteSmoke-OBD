@@ -30,7 +30,11 @@ import si.whitesmoke.obd.platform.nanoTime
  * Napredni podatki pogonske baterije in hibridnega sklopa: Toyota / Lexus (FS-TOY) ter električna in hibridna vozila
  * drugih znamk (FS-EV). Samo branje iz zaprtih katalogov; [supported] = standardni PID-i, ki jih vozilo pozna.
  */
-internal class HybridReader(private val supported: () -> Set<Int>) {
+internal class HybridReader(
+    private val supported: () -> Set<Int>,
+    /** pravkar prebrane vrednosti elektromotorja in baterije za graf in rekord (FS-NAV-04) */
+    private val power: si.whitesmoke.obd.measure.HybridPower? = null,
+) {
 
     private val _data = MutableStateFlow<HybridData?>(null)
     /** zadnji podatki hibridnega sistema (null = še nič prebrano) */
@@ -92,12 +96,25 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
     /** Ali kdo podatke prikazuje in jih to vozilo lahko da. */
     fun wanted(bus: EcuBus): Boolean = owners.isNotEmpty() && canRead(bus)
 
+    /**
+     * Ali naj se za rekord navora in moči v ozadju bere električni del (FS-NAV-04): vozilo je že odgovorilo ali kaže, da
+     * je hibrid (PID 5B), in vsaj eden od obeh podatkov ni označen kot neznan. Sicer bi zaman upočasnjevali branje.
+     */
+    fun powerReadable(bus: EcuBus): Boolean {
+        val c = hvChoice ?: return false
+        if (!canRead(bus)) return false
+        if (!c.toyota) return hvActive != null
+        val d = _data.value
+        if (d != null && ToyotaHybridCatalog.powerHybrid.all { it in d.unsupported }) return false
+        return d?.responding == true || 0x5B in supported()
+    }
+
     /** Ali se napredni podatki pri tem vozilu sploh lahko berejo (druge znamke: vsak CAN, Toyota: 11-bitni). */
     fun canRead(bus: EcuBus): Boolean = if (hvChoice?.toyota != false) bus.canAddressEcus else bus.info.isCan
 
     // ---------------------------------------------------------------- druge znamke: električna in hibridna (FS-EV)
 
-    @Volatile private var hvChoice: HvChoice? = null
+    @Volatile var hvChoice: HvChoice? = null; private set
     @Volatile private var hvActive: HvVariant? = null
     private val hvMisses = concurrentMap<String, Int>()
     private val hvSign = CurrentSign()
@@ -116,12 +133,17 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
         hvActive = null; hvNextProbeMs = 0.0; lastSlowMs = 0.0
     }
 
+    /** čas in moč baterije iz zadnjega kroga [readHv]; null = napetost ali tok v tem krogu nista prišla */
+    private var freshPower: Pair<Double, Double>? = null
+
     /** Prebere [commands] (združene po krmilnikih) in vpiše vrednosti v [start]. */
     private suspend fun readHv(
         bus: EcuBus, v: HvVariant, commands: List<HvCommand>, start: HybridData,
     ): HybridData {
         var d = start
         var cellOk = 0; var cellAsked = 0
+        // le vrednosti iz tega kroga – za sočasno napetost in tok
+        var fresh = HybridData(); var freshMs = 0.0
         for ((ecu, list) in commands.groupBy { it.ecu }) {
             val todo = list.filter { (hvMisses[v.id + it.cmd + ecu?.header] ?: 0) < ObdManager.NO_DATA_LIMIT && (ecu != null || it.cmd.drop(2).toInt(16) in supported()) }
             if (todo.isEmpty()) continue
@@ -133,6 +155,9 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
                     if (c.cells != null || c.fields.any { it.key == HvKey.CELL_MIN || it.key == HvKey.CELL_MAX }) { cellAsked++; if (p != null) cellOk++ }
                     if (p != null) {
                         d = HvDecoder.apply(d, v, c, p)
+                        val before = fresh
+                        fresh = HvDecoder.apply(fresh, v, c, p)
+                        if (fresh.hvCurrent != before.hvCurrent) freshMs = r.sampleTimeNanos / 1e6
                         hvMisses.remove(key)
                         continue
                     }
@@ -143,6 +168,7 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
             }
         }
         cellsFresh = cellAsked > 0 && cellOk == cellAsked
+        freshPower = fresh.powerKw?.let { freshMs to it }
         return d
     }
 
@@ -166,12 +192,12 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
         _data.value = HybridData(noResponse = true)
     }
 
-    private suspend fun pollHv(bus: EcuBus, choice: HvChoice) {
+    private suspend fun pollHv(bus: EcuBus, choice: HvChoice, powerOnly: Boolean) {
         val now = nanoTime() / 1e6
         if (now - lastMs < INTERVAL_MS) return
         lastMs = now
         val v = hvActive ?: run { if (now >= hvNextProbeMs) probeHv(bus, choice); return }
-        val slow = now - lastSlowMs >= SLOW_MS
+        val slow = !powerOnly && now - lastSlowMs >= SLOW_MS
         if (slow) lastSlowMs = now
         val before = (_data.value ?: HybridData()).let { if (hvSign.inverted && it.hvCurrent != null) it.copy(hvCurrent = -it.hvCurrent) else it }
         // med testom baterije se celice berejo vsak krog
@@ -184,6 +210,7 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
             if (hvSign.inverted) d = d.copy(hvCurrent = -a)
             resistance.add(u, d.hvCurrent ?: a)
         }
+        freshPower?.let { (t, kw) -> power?.addBattery(t, if (hvSign.inverted) -kw else kw) }
         // vsi osnovni ukazi so utihnili (kontakt izključen, drugo vozilo) – ponovno prepoznavanje
         if (v.fast.all { (hvMisses[v.id + it.cmd + it.ecu?.header] ?: 0) >= ObdManager.NO_DATA_LIMIT }) {
             hvActive = null; hvMisses.clear(); hvNextProbeMs = now + PROBE_RETRY_MS
@@ -219,12 +246,13 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
         return sb.toString()
     }
 
-    suspend fun poll(bus: EcuBus) {
-        hvChoice?.let { if (!it.toyota) { pollHv(bus, it); return } }
+    /** En krog branja; [powerOnly] = le moč baterije in elektromotor (graf in rekord navora in moči), brez počasnih podatkov. */
+    suspend fun poll(bus: EcuBus, powerOnly: Boolean = false) {
+        hvChoice?.let { if (!it.toyota) { pollHv(bus, it, powerOnly); return } }
         val now = nanoTime() / 1e6
         if (now - lastMs < INTERVAL_MS) return
         lastMs = now
-        val slow = now - lastSlowMs >= SLOW_MS
+        val slow = !powerOnly && now - lastSlowMs >= SLOW_MS
         if (slow) lastSlowMs = now
         var d = _data.value ?: HybridData()
         val unsupported = d.unsupported.toMutableSet()
@@ -239,6 +267,13 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
             val p = ToyotaHybridDecoder.payload(bytes, did)
             if (p != null) {
                 d = ToyotaHybridDecoder.apply(d, did, p)
+                // v graf in rekord gredo samo vrednosti iz tega odgovora, nikoli stare
+                if (power != null && did in ToyotaHybridCatalog.powerHybrid) {
+                    val f = ToyotaHybridDecoder.apply(HybridData(), did, p)
+                    val t = r.sampleTimeNanos / 1e6
+                    f.powerKw?.let { power.addBattery(t, it) }
+                    if (f.motorRpm != null && f.motorTorque != null) power.addMotor(t, f.motorRpm, f.motorTorque)
+                }
                 if (did == ToyotaHybridCatalog.CELL_VOLTAGES || did == ToyotaHybridCatalog.BLOCK_VOLTAGES) cellsFresh = true
                 responding = true
                 misses.remove(key)
@@ -257,7 +292,7 @@ internal class HybridReader(private val supported: () -> Set<Int>) {
         var before: Double? = null; var after: Double? = null
         val testing = test != null && !slow
         bus.withEcu(ToyotaEcu.HYBRID) { s ->
-            ToyotaHybridCatalog.fastHybrid.forEach { read(s, ToyotaEcu.HYBRID, it, 1_000) }
+            (if (powerOnly) ToyotaHybridCatalog.powerHybrid else ToyotaHybridCatalog.fastHybrid).forEach { read(s, ToyotaEcu.HYBRID, it, 1_000) }
             if (testing && d.blocks.isNotEmpty()) {
                 before = d.hvCurrent
                 read(s, ToyotaEcu.HYBRID, ToyotaHybridCatalog.BLOCK_VOLTAGES, 2_000)

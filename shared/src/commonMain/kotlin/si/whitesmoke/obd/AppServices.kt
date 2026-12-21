@@ -14,11 +14,14 @@ import si.whitesmoke.obd.health.BatteryWatch
 import si.whitesmoke.obd.health.HealthMonitor
 import si.whitesmoke.obd.i18n.Lang
 import si.whitesmoke.obd.measure.MeasurementController
+import si.whitesmoke.obd.measure.PowerWatch
 import si.whitesmoke.obd.measure.TripWatch
 import si.whitesmoke.obd.obd.ObdManager
 import si.whitesmoke.obd.obd.vin.VinInfo
 import si.whitesmoke.obd.platform.AppPlatform
 import si.whitesmoke.obd.platform.PlatformUi
+import si.whitesmoke.obd.service.BackgroundWatch
+import si.whitesmoke.obd.service.CarLogWatch
 import si.whitesmoke.obd.update.Updater
 
 /**
@@ -34,6 +37,9 @@ class AppServices(val platform: AppPlatform, val ui: PlatformUi) {
     val coffee = Coffee.Store(platform.prefs)
     val battery: BatteryWatch
     val trip: TripWatch
+    val power: PowerWatch
+    val log: CarLogWatch
+    val background: BackgroundWatch
     val recorder: Recorder
     val updates = Updater(platform.prefs, platform.versionName, platform.updates)
 
@@ -45,6 +51,9 @@ class AppServices(val platform: AppPlatform, val ui: PlatformUi) {
         health = HealthMonitor(obd, settings)
         battery = BatteryWatch(obd)
         trip = TripWatch(obd, settings)
+        power = PowerWatch(obd, settings)
+        log = CarLogWatch(obd, trip, settings)
+        background = BackgroundWatch(obd, health, settings, platform)
         recorder = Recorder(obd, platform.records)
         MainScope().launch { obd.vehicle.collect { info -> if (info != null && obd.demoVehicle == null) matchVehicle(settings, info) } }
         // podatki vozila iz vozila samega (FS-VOZ-10): izpolnijo se le prazna polja, nič se ne prepiše

@@ -57,8 +57,73 @@ class TorquePowerTest {
         val t0 = v.getValue(0x63).timeMs
         delay(1_500)
         assertEquals(t0, obd.values.value.getValue(0x63).timeMs, 0.0)
+        // krivulja za rekorde: bencinski demo pošilja trenje, največja vrednost pasov = največja vrednost vožnje
+        obd.setDemand("t", emptySet()); delay(500)
+        val r = obd.powerSession()!!
+        assertTrue(r.net)
+        assertEquals(r.nm, r.curve.maxOf { it.nm }, 1e-9)
+        assertEquals(r.kw, r.curve.maxOf { it.kw }, 1e-9)
         obd.resetPeaks()
         assertNull(obd.peak.value)
+        assertNull(obd.powerSession())
+        obd.disconnect()
+    }
+
+    /** FS-NAV-03: rekord nastaja, ko je na zaslonu nekaj drugega; brez vklopa v ozadju se navor ne bere. */
+    @Test fun recordRunsInBackgroundWhileAnotherSensorIsShown() = runBlocking {
+        val obd = ObdManager()
+        obd.connect(SimulatedElm327Transport(VehicleSimulator(car = DemoCar.FORD_DIESEL), latencyMs = 0L..0L), demo = true)
+        withTimeout(20_000) { while (obd.state.value !is ConnectionState.Connected) delay(20) }
+        obd.setDemand("t", setOf(0x05))
+        delay(1_500)
+        assertNull(obd.powerSession())
+        obd.setTorqueRecording(true)
+        withTimeout(40_000) { while ((obd.powerSession()?.curve?.size ?: 0) < 3) delay(50) }
+        val p = obd.dynoPoints(3_600_000.0).last()
+        assertEquals(p.nm * p.rpm / 9549.3, p.kw, 1e-6)
+        // prikazani senzor se bere naprej
+        val t = obd.values.value.getValue(0x05).timeMs
+        withTimeout(5_000) { while (obd.values.value.getValue(0x05).timeMs == t) delay(20) }
+        obd.disconnect()
+    }
+
+    /** Med meritvijo osnovni adapter bere samo hitrost – beleženje navora ne sme pokvariti natančnosti. */
+    @Test fun basicAdapterDoesNotReadTorqueDuringMeasurement() = runBlocking {
+        val obd = ObdManager()
+        obd.connect(SimulatedElm327Transport(VehicleSimulator(car = DemoCar.FORD_DIESEL), latencyMs = 0L..0L), demo = true)
+        withTimeout(20_000) { while (obd.state.value !is ConnectionState.Connected) delay(20) }
+        obd.setSpeedPriority(true)
+        obd.setDemand("measure", setOf(PidKeys.SPEED))
+        obd.setTorqueRecording(true)
+        withTimeout(10_000) { while (obd.values.value[PidKeys.SPEED] == null) delay(20) }
+        delay(2_000)
+        assertNull(obd.values.value[PidKeys.ACTUAL_TORQUE])
+        obd.disconnect()
+    }
+
+    /** Zmogljiv adapter navor med meritvijo prebere v isti poizvedbi kot hitrost, zato meritev ostane gosta. */
+    @Test fun capableAdapterRecordsTorqueDuringMeasurement() = runBlocking {
+        val obd = ObdManager()
+        obd.connect(SimulatedElm327Transport(VehicleSimulator(car = DemoCar.FORD_DIESEL), latencyMs = 5L..5L, stn = true), demo = true)
+        withTimeout(20_000) { while (obd.state.value !is ConnectionState.Connected) delay(20) }
+        obd.setSpeedPriority(true)
+        obd.setDemand("measure", setOf(PidKeys.SPEED))
+        obd.setTorqueRecording(true)
+        withTimeout(20_000) { while (obd.dynoPoints(3_600_000.0).size < 10) delay(20) }
+        val speed = obd.values.value.getValue(PidKeys.SPEED).timeMs
+        val torque = obd.values.value.getValue(PidKeys.ACTUAL_TORQUE).timeMs
+        assertTrue("hitrost in navor nista iz istega kroga", kotlin.math.abs(speed - torque) < 300)
+        obd.disconnect()
+    }
+
+    @Test fun withoutFrictionTheRecordIsMarkedGross() = runBlocking {
+        val obd = ObdManager()
+        obd.connect(SimulatedElm327Transport(VehicleSimulator(car = DemoCar.FORD_DIESEL), latencyMs = 0L..0L), demo = true)
+        withTimeout(20_000) { while (obd.state.value !is ConnectionState.Connected) delay(20) }
+        assertFalse(PidKeys.FRICTION_TORQUE in obd.supported.value)
+        obd.setDemand("t", setOf(PidKeys.ENGINE_POWER))
+        withTimeout(30_000) { while (obd.powerSession() == null) delay(50) }
+        assertFalse(obd.powerSession()!!.net)
         obd.disconnect()
     }
 

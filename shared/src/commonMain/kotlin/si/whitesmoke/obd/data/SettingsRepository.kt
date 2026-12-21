@@ -13,6 +13,11 @@ import si.whitesmoke.obd.json.JSONArray
 import si.whitesmoke.obd.json.JSONObject
 import si.whitesmoke.obd.measure.AccelResult
 import si.whitesmoke.obd.measure.BrakeEvent
+import si.whitesmoke.obd.measure.CombinedPoint
+import si.whitesmoke.obd.measure.CombinedRecord
+import si.whitesmoke.obd.measure.ElectricRecord
+import si.whitesmoke.obd.measure.PowerPoint
+import si.whitesmoke.obd.measure.PowerRecord
 import si.whitesmoke.obd.measure.BrakeSpec
 import si.whitesmoke.obd.measure.PerfChartType
 import si.whitesmoke.obd.measure.RunSpec
@@ -21,6 +26,7 @@ import si.whitesmoke.obd.obd.PollingProfile
 import si.whitesmoke.obd.obd.pid.PidCatalog
 import si.whitesmoke.obd.obd.pid.PidKeys
 import si.whitesmoke.obd.platform.Prefs
+import si.whitesmoke.obd.service.CarLog
 
 /** Naključna oznaka vozila ali zapisa (kot UUID.randomUUID). */
 @OptIn(ExperimentalUuidApi::class)
@@ -131,6 +137,10 @@ data class Settings(
     val combinedKeys: List<Int> = emptyList(),
     /** videz prve strani (FS-DSH-13) */
     val homeStyle: HomeStyle = HomeStyle.CLEAR,
+    /** povezava teče naprej, ko aplikacija ni na zaslonu (FS-OZD-01) */
+    val keepRunning: Boolean = true,
+    /** zvočno obvestilo ob nevarni vrednosti (FS-OZD-02) */
+    val alerts: Boolean = true,
 )
 
 /**
@@ -169,6 +179,14 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
     private val _brakes = MutableStateFlow(loadBrakes())
     val brakeEvents: StateFlow<List<BrakeEvent>> = _brakes.asStateFlow()
 
+    /** največji navor in moč po vožnjah aktivnega vozila (FS-NAV-02), najnovejša prva */
+    private val _power = MutableStateFlow(loadPower())
+    val powerRecords: StateFlow<List<PowerRecord>> = _power.asStateFlow()
+
+    /** servisna knjižica, števec kilometrov, dnevnik DPF in cena goriva aktivnega vozila (FS-SRV-01) */
+    private val _carLog = MutableStateFlow(loadCarLog())
+    override val carLog: StateFlow<CarLog> = _carLog.asStateFlow()
+
     /** povzetki voženj aktivnega vozila za trende (FS-HLT-03), najstarejši prvi */
     private val _drives = MutableStateFlow(loadDrives())
     override val drives: StateFlow<List<DriveSummary>> = _drives.asStateFlow()
@@ -197,6 +215,8 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
             .putInt("chartWindowS", s.chartWindowS)
             .putString("combinedKeys", s.combinedKeys.joinToString(","))
             .putString("homeStyle", s.homeStyle.name)
+            .putBoolean("keepRunning", s.keepRunning)
+            .putBoolean("alerts", s.alerts)
             .apply()
     }
 
@@ -225,6 +245,8 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
             chartWindowS = prefs.getInt("chartWindowS", d.chartWindowS),
             combinedKeys = prefs.getString("combinedKeys", null).orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() }.take(4),
             homeStyle = enumOr(prefs.getString("homeStyle", null), d.homeStyle),
+            keepRunning = prefs.getBoolean("keepRunning", d.keepRunning),
+            alerts = prefs.getBoolean("alerts", d.alerts),
             perfChart = enumOr(prefs.getString("perfChart", null), d.perfChart),
         )
     }
@@ -294,7 +316,7 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
     /** Izbriše vozilo in njegove podatke. Zadnjega vozila ni mogoče izbrisati. */
     fun deleteVehicle(id: String) {
         if (_vehicles.value.size <= 1) return
-        prefs.edit().apply { listOf("dashboard", "homeTiles", "accel", "brakes", "drives").forEach { remove(vk(it, id)) } }.apply()
+        prefs.edit().apply { Backup.PER_VEHICLE.forEach { remove(vk(it, id)) } }.apply()
         setVehicles(_vehicles.value.filter { it.id != id })
         if (_activeId.value == id) selectVehicle(_vehicles.value.first().id)
     }
@@ -307,7 +329,30 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
         _homeTiles.value = loadHomeTiles()
         _accel.value = loadAccel()
         _brakes.value = loadBrakes()
+        _power.value = loadPower()
+        _carLog.value = loadCarLog()
         _drives.value = loadDrives()
+    }
+
+    // -------------------------------------------------------------------------------- servisna knjižica
+    fun updateCarLog(change: (CarLog) -> CarLog) {
+        val v = change(_carLog.value)
+        _carLog.value = v
+        prefs.edit().putString(vk("carlog"), v.toJson().toString()).apply()
+    }
+
+    private fun loadCarLog(): CarLog =
+        prefs.getString(vk("carlog"), null)?.let { runCatching { CarLog.fromJson(JSONObject(it)) }.getOrNull() } ?: CarLog()
+
+    // -------------------------------------------------------------------------------- varnostna kopija
+    fun backup(appVersion: String, nowMs: Long): String = Backup.create(prefs, _vehicles.value.map { it.id }, appVersion, nowMs)
+
+    /** Zamenja vse podatke z vsebino kopije (po potrditvi uporabnika). Sprejeti pogoji in prvi vstop ostanejo, kot so. */
+    fun restore(c: Backup.Content) {
+        Backup.apply(prefs, c, _vehicles.value.map { it.id })
+        _settings.value = loadSettings()
+        _vehicles.value = loadVehicles()
+        selectVehicle(prefs.getString("activeVehicle", null)?.takeIf { id -> _vehicles.value.any { it.id == id } } ?: _vehicles.value.first().id)
     }
 
     // -------------------------------------------------------------------------------- prva stran
@@ -390,6 +435,63 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
     /** rezultati meritev poljubnega vozila – za rekorde vseh vozil (FS-MER-08) */
     fun resultsOf(vehicleId: String): Pair<List<AccelResult>, List<BrakeEvent>> = loadAccel(vehicleId) to loadBrakes(vehicleId)
 
+    /** Vožnja, ki je že zapisana pri katerem od vozil, se posodobi tam (vozilo se lahko med vožnjo zamenja), sicer pri aktivnem. */
+    override fun savePower(r: PowerRecord) {
+        val id = _vehicles.value.firstOrNull { v -> powerOf(v.id).any { it.startMs == r.startMs } }?.id ?: _activeId.value
+        writePower(id, PowerRecord.merge(powerOf(id), r))
+    }
+
+    fun deletePower(vehicleId: String, r: PowerRecord) = writePower(vehicleId, powerOf(vehicleId).filter { it.startMs != r.startMs })
+
+    fun powerOf(vehicleId: String): List<PowerRecord> = if (vehicleId == _activeId.value) _power.value else loadPower(vehicleId)
+
+    private fun writePower(id: String, list: List<PowerRecord>) {
+        if (id == _activeId.value) _power.value = list
+        val arr = JSONArray()
+        list.forEach { r ->
+            val c = JSONArray()
+            r.curve.forEach { c.put(JSONArray().put(it.rpm).put(it.nm).put(it.kw)) }
+            arr.put(JSONObject().put("ts", r.startMs).put("kw", r.kw).put("kwRpm", r.kwRpm).put("nm", r.nm).put("nmRpm", r.nmRpm)
+                .put("net", r.net).put("curve", c).apply {
+                    r.electric?.let { e ->
+                        val ec = JSONArray()
+                        e.curve.forEach { ec.put(JSONArray().put(it.rpm).put(it.nm).put(it.kw)) }
+                        put("el", JSONObject().put("kw", e.kw).put("curve", ec).apply {
+                            e.kwRpm?.let { put("kwRpm", it) }; e.nm?.let { put("nm", it) }; e.nmRpm?.let { put("nmRpm", it) }
+                        })
+                    }
+                    r.combined?.let { m ->
+                        val t = JSONArray()
+                        m.trace.forEach { t.put(JSONArray().put(it.timeMs).put(it.engineKw).put(it.batteryKw)) }
+                        put("sum", JSONObject().put("ice", m.engineKw).put("bat", m.batteryKw).put("trace", t))
+                    }
+                })
+        }
+        prefs.edit().putString(vk("power", id), arr.toString()).apply()
+    }
+
+    private fun powerPoints(c: JSONArray): List<PowerPoint> =
+        (0 until c.length()).map { k -> c.getJSONArray(k).let { PowerPoint(it.getDouble(0), it.getDouble(1), it.getDouble(2)) } }
+
+    private fun loadPower(id: String = _activeId.value): List<PowerRecord> = runCatching {
+        val arr = JSONArray(prefs.getString(vk("power", id), "[]"))
+        (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            val c = o.getJSONArray("curve")
+            PowerRecord(o.getLong("ts"), o.getDouble("kw"), o.getDouble("kwRpm"), o.getDouble("nm"), o.getDouble("nmRpm"), o.optBoolean("net"),
+                powerPoints(c),
+                o.optJSONObject("el")?.let { e ->
+                    fun num(k: String) = if (e.has(k)) e.getDouble(k) else null
+                    ElectricRecord(e.getDouble("kw"), num("kwRpm"), num("nm"), num("nmRpm"), powerPoints(e.getJSONArray("curve")))
+                },
+                o.optJSONObject("sum")?.let { m ->
+                    val t = m.getJSONArray("trace")
+                    CombinedRecord(m.getDouble("ice"), m.getDouble("bat"),
+                        (0 until t.length()).map { k -> t.getJSONArray(k).let { CombinedPoint(it.getDouble(0), it.getDouble(1), it.getDouble(2)) } })
+                })
+        }
+    }.getOrElse { emptyList() }
+
     private fun saveAccel(list: List<AccelResult>) {
         _accel.value = list
         val arr = JSONArray()
@@ -450,6 +552,9 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
     companion object {
         /** id prvega vozila – uporablja prvotne ključe iz različice 1.0 */
         const val FIRST_ID = "first"
+
+        /** oznake vozil iz zapisa `vehicles` (za preverjanje varnostne kopije) */
+        internal fun vehicleIds(raw: String): List<String> = JSONArray(raw).let { a -> (0 until a.length()).map { i -> a.getJSONObject(i).also { o -> o.getString("name") }.getString("id") } }
 
         fun defaultDashboard() = listOf(
             DashboardItem(kind = WidgetKind.KEY_BARS),

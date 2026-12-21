@@ -36,7 +36,10 @@ class HealthMonitor(private val obd: ObdManager, private val settings: AppStore)
         // branje v ozadju: samo ob povezavi in če je vklopljeno
         scope.launch {
             combine(obd.state, settings.healthBackground) { st, bg -> st is ConnectionState.Connected && bg }
-                .collect { on -> obd.setBackgroundDemand(if (on) HealthKeys.BACKGROUND.toSet() else emptySet(), HealthKeys.BACKGROUND_INTERVAL_MS) }
+                .collect { on ->
+                    obd.setTorqueRecording(on)
+                    obd.setBackgroundDemand(if (on) HealthKeys.BACKGROUND.toSet() else emptySet(), HealthKeys.BACKGROUND_INTERVAL_MS)
+                }
         }
         // »Beri vse« (FS-ELM-09): vsi podprti senzorji in hibridni podatki, tudi neprikazani
         scope.launch {
@@ -63,7 +66,8 @@ class HealthMonitor(private val obd: ObdManager, private val settings: AppStore)
                 fun v(k: Int) = values[k]?.takeIf { now - it.timeMs < 30_000 }?.value
                 tracker.sample(now, ::v)?.let { if (!demo) settings.addDrive(it) }
                 val dtc = obd.dtc.value as? DtcResult.Codes
-                _insights.value = HealthAnalyzer.analyze(HealthInput(
+                val service = if (demo) emptyList() else settings.carLog.value.insights(si.whitesmoke.obd.service.Days.of(si.whitesmoke.obd.platform.currentTimeMillis()))
+                _insights.value = service + HealthAnalyzer.analyze(HealthInput(
                     value = ::v,
                     history = { k, w -> obd.history(k, w) },
                     spec = settings.activeSpec,

@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.data.HomeStyle
@@ -70,7 +71,9 @@ import si.whitesmoke.obd.ui.screens.HybridScreen
 import si.whitesmoke.obd.ui.screens.BodyScreen
 import si.whitesmoke.obd.ui.screens.PerformanceScreen
 import si.whitesmoke.obd.ui.screens.SensorsScreen
+import si.whitesmoke.obd.ui.screens.ServiceScreen
 import si.whitesmoke.obd.ui.screens.SettingsScreen
+import si.whitesmoke.obd.ui.screens.TerminalScreen
 import si.whitesmoke.obd.ui.theme.LocalStatus
 import si.whitesmoke.obd.ui.theme.WhiteSmokeTheme
 
@@ -86,6 +89,10 @@ enum class Tab(val label: Int, val icon: ImageVector, val inBar: Boolean = true)
     HYBRID(R.string.hyb_title, AppIcons.Car, inBar = false),
     // stanje naprav: luči, vrata, klima (FS-NAP-03); odpre se z vrstice na Moji strani
     BODY(R.string.body_title, AppIcons.Car, inBar = false),
+    // servisna knjižica in dnevnik DPF (FS-SRV-01); odpre se iz zavihka Vozilo
+    SERVICE(R.string.srv_title, AppIcons.Tune, inBar = false),
+    // terminal za ukaze (FS-TRM-01); odpre se iz Nastavitev
+    TERMINAL(R.string.term_title, AppIcons.Pulse, inBar = false),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,7 +109,15 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
         val state by app.obd.state.collectAsStateWithLifecycle()
         val insights by app.health.insights.collectAsStateWithLifecycle()
         val warnings = insights.count { it.severity >= Severity.WARN }
-        PlatformBackHandler(!tab.inBar) { tab = beforeSettings }
+        // terminal se odpre iz Nastavitev, zato »Nazaj« vodi tja
+        val back = { tab = if (tab == Tab.TERMINAL) Tab.SETTINGS else beforeSettings }
+        PlatformBackHandler(!tab.inBar) { back() }
+        // samodejna prekinitev v ozadju (FS-OZD-03) sme delovati le, ko aplikacija ni na zaslonu
+        LifecycleStartEffect(Unit) {
+            app.background.visible = true
+            onStopOrDispose { app.background.visible = false }
+        }
+        app.ui.NotificationPermission(app)
         val vehicles by app.settings.vehicles.collectAsStateWithLifecycle()
         val activeId by app.settings.activeId.collectAsStateWithLifecycle()
         val activeVehicle = vehicles.firstOrNull { it.id == activeId }
@@ -116,7 +131,7 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
                         titleContentColor = MaterialTheme.colorScheme.onBackground,
                     ),
                     navigationIcon = {
-                        if (!tab.inBar) IconButton(onClick = { tab = beforeSettings }) {
+                        if (!tab.inBar) IconButton(onClick = back) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                         }
                     },
@@ -128,7 +143,7 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
                     },
                     actions = {
                         CoffeeButton(app)
-                        if (tab != Tab.SETTINGS) IconButton(onClick = { beforeSettings = if (tab.inBar) tab else Tab.DASHBOARD; tab = Tab.SETTINGS }) {
+                        if (tab != Tab.SETTINGS && tab != Tab.TERMINAL) IconButton(onClick = { beforeSettings = if (tab.inBar) tab else Tab.DASHBOARD; tab = Tab.SETTINGS }) {
                             Icon(Icons.Filled.Settings, stringResource(R.string.tab_settings))
                         } else Spacer(Modifier.width(12.dp))
                     },
@@ -173,8 +188,10 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
                     Tab.SENSORS -> SensorsScreen(app)
                     Tab.PERFORMANCE -> PerformanceScreen(app)
                     Tab.DIAGNOSIS -> DiagnosisScreen(app)
-                    Tab.CONNECTION -> ConnectionScreen(app)
-                    Tab.SETTINGS -> SettingsScreen(app)
+                    Tab.CONNECTION -> ConnectionScreen(app) { beforeSettings = Tab.CONNECTION; tab = Tab.SERVICE }
+                    Tab.SETTINGS -> SettingsScreen(app) { tab = Tab.TERMINAL }
+                    Tab.SERVICE -> ServiceScreen(app)
+                    Tab.TERMINAL -> TerminalScreen(app)
                     Tab.HYBRID -> HybridScreen(app)
                     Tab.BODY -> BodyScreen(app)
                 }

@@ -63,6 +63,10 @@ enum class Basis(val estimate: Boolean, val text: Int) {
     TURBO(true, R.string.est_turbo),
     BATTERY_TEST(false, R.string.est_battery_test),
     ENGINE_POWER(false, R.string.est_engine_power),
+    SYSTEM_POWER(false, R.string.est_system_power),
+    TRIP_COST(false, R.string.est_trip_cost),
+    ODOMETER(true, R.string.est_odometer),
+    DPF_LOG(true, R.string.est_dpf_log),
     EV_SHARE(false, R.string.est_ev_share),
     ;
 

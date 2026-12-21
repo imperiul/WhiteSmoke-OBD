@@ -441,6 +441,7 @@ private fun AddWidgetDialog(app: AppServices, existing: List<DashboardItem>, onD
     val supported by app.obd.supported.collectAsStateWithLifecycle()
     val state by app.obd.state.collectAsStateWithLifecycle()
     val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
+    val hasTorque = si.whitesmoke.obd.ui.components.rememberHasTorque(app)
     val defs = (if (state is ConnectionState.Connected) PidCatalog.displayable(supported).filter { it.key !in unavailable } else PidCatalog.all)
         .sortedBy { it.category.ordinal }
     val used = existing.mapNotNull { it.pid }.toSet()
@@ -475,7 +476,7 @@ private fun AddWidgetDialog(app: AppServices, existing: List<DashboardItem>, onD
                     Text(stringResource(R.string.cc_title),
                         Modifier.fillMaxWidth().clickable { onAdd(DashboardItem(kind = WidgetKind.COMBINED)) }.padding(vertical = 12.dp))
                 }
-                if (existing.none { it.kind == WidgetKind.TORQUE_POWER } && defs.any { it.key == si.whitesmoke.obd.obd.pid.PidKeys.ENGINE_POWER }) item {
+                if (existing.none { it.kind == WidgetKind.TORQUE_POWER } && hasTorque) item {
                     Text(stringResource(R.string.tp_title),
                         Modifier.fillMaxWidth().clickable { onAdd(DashboardItem(kind = WidgetKind.TORQUE_POWER)) }.padding(vertical = 12.dp))
                 }

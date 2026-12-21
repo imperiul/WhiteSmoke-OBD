@@ -141,10 +141,12 @@ private fun InsightsPane(app: AppServices, insights: List<Insight>, openCodes: (
 private fun ReportCard(app: AppServices, insights: List<Insight>) {
     val scope = rememberCoroutineScope()
     var busy by androidx.compose.runtime.remember { mutableStateOf(false) }
+    var withVin by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var pdf by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<ByteArray?>(null) }
     var text by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     SectionCard(title = stringResource(R.string.report_title)) {
         Text(stringResource(R.string.report_text), style = MaterialTheme.typography.bodySmall)
-        Button(enabled = !busy, onClick = {
+        fun make(asPdf: Boolean) {
             busy = true
             scope.launch {
                 try {
@@ -153,12 +155,31 @@ private fun ReportCard(app: AppServices, insights: List<Insight>) {
                     if (app.obd.freezeFrame.value == null) app.obd.readFreezeFrame()
                     val ecus = app.obd.ecuCodes.value.mapNotNull { (e, r) -> (r as? EcuDtc.Codes)?.let { e.label.get() to it.codes } }.toMap() +
                         app.obd.modules.value?.results.orEmpty().map { (m, r) -> m.label.get() to r.codes }
-                    text = VehicleReport.build(app.settings.activeVehicle, app.obd.dtc.value, app.obd.freezeFrame.value,
-                        app.obd.readiness.value, insights, app.obd.values.value, ecus,
-                        si.whitesmoke.obd.platform.formatDateTimeShort(si.whitesmoke.obd.platform.currentTimeMillis(), Lang.current.name.lowercase()))
+                    val whenText = si.whitesmoke.obd.platform.formatDateTimeShort(si.whitesmoke.obd.platform.currentTimeMillis(), Lang.current.name.lowercase())
+                    if (asPdf) {
+                        pdf = app.platform.renderPdf { c -> si.whitesmoke.obd.health.ReportPdf.draw(c, reportDoc(app, insights, ecus, whenText, withVin)) }
+                        if (pdf == null) app.platform.toast(si.whitesmoke.obd.i18n.string(R.string.pdf_failed))
+                    } else text = VehicleReport.build(app.settings.activeVehicle, app.obd.dtc.value, app.obd.freezeFrame.value,
+                        app.obd.readiness.value, insights, app.obd.values.value, ecus, whenText)
                 } finally { busy = false }
             }
-        }) { Text(stringResource(R.string.report_make)) }
+        }
+        Button(enabled = !busy, onClick = { make(false) }) { Text(stringResource(R.string.report_make)) }
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Text(stringResource(R.string.pdf_text), style = MaterialTheme.typography.bodySmall)
+        Toggle(withVin, stringResource(R.string.pdf_vin), stringResource(R.string.pdf_vin_text)) { withVin = it }
+        si.whitesmoke.obd.ui.components.OutlinedButton(enabled = !busy, onClick = { make(true) }) { Text(stringResource(R.string.pdf_make)) }
+    }
+    val save = app.ui.rememberFileSaver { ok -> app.platform.toast(si.whitesmoke.obd.i18n.string(if (ok) R.string.file_saved else R.string.file_failed)) }
+    pdf?.let { bytes ->
+        val name = "WhiteSmoke-OBD-report.pdf"
+        AlertDialog(
+            onDismissRequest = { pdf = null },
+            title = { Text(stringResource(R.string.pdf_ready)) },
+            text = { Text(stringResource(R.string.pdf_ready_text)) },
+            confirmButton = { Button(onClick = { app.platform.shareFile(name, "application/pdf", bytes); pdf = null }) { Text(stringResource(R.string.pdf_share)) } },
+            dismissButton = { TextButton(onClick = { save(name, "application/pdf", bytes); pdf = null }) { Text(stringResource(R.string.save)) } },
+        )
     }
     text?.let { t ->
         AlertDialog(

@@ -24,6 +24,13 @@
         android:usesPermissionFlags="neverForLocation"
         tools:targetApi="s" />
 
+    <!-- branje med vožnjo, ko je odprta druga aplikacija ali je zaslon ugasnjen (FS-OZD-01): stalno obvestilo, budnost
+         procesorja le med povezavo; obvestila tudi ob nevarnih vrednostih (FS-OZD-02) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
@@ -52,6 +59,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".background.ConnectionService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
         <!-- deljenje posnetka CSV (FS-SNE-01): samo mapa posnetkov v predpomnilniku, dostop le z začasnim dovoljenjem -->
         <provider
             android:name="androidx.core.content.FileProvider"

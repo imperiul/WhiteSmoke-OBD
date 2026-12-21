@@ -4,14 +4,22 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 import si.whitesmoke.obd.data.FuelType
+import si.whitesmoke.obd.data.Backup
 import si.whitesmoke.obd.data.HomeStyle
+import si.whitesmoke.obd.data.ThemeMode
 import si.whitesmoke.obd.data.HomeTiles
 import si.whitesmoke.obd.data.SettingsRepository
 import si.whitesmoke.obd.health.CarSystem
 import si.whitesmoke.obd.health.SystemOverview
 import si.whitesmoke.obd.health.SystemStatus.Level
+import si.whitesmoke.obd.measure.CombinedPoint
+import si.whitesmoke.obd.measure.CombinedRecord
+import si.whitesmoke.obd.measure.ElectricRecord
+import si.whitesmoke.obd.measure.PowerPoint
+import si.whitesmoke.obd.measure.PowerRecord
 import si.whitesmoke.obd.obd.DtcKind
 import si.whitesmoke.obd.obd.DtcResult
 import si.whitesmoke.obd.obd.EcuDtc
@@ -42,6 +50,37 @@ class HomeAndSystemsTest {
 
     private val supported = setOf(0x04, 0x05, 0x0B, 0x0C, 0x0D, 0x0F, 0x2F, 0x46, 0x5B, 0x5C, 0x5E, 0x70, 0x78)
 
+    @Test fun `varnostna kopija prenese vse na nov telefon`() {
+        val old = MemPrefs(); val a = SettingsRepository(old)
+        a.update { it.copy(theme = ThemeMode.DARK, chartWindowS = 300, keepRunning = false) }
+        a.updateCarLog { it.copy(odoKm = 12_345.0, fuelPrice = 1.5) }
+        val second = a.addVehicle("Drugi")
+        a.selectVehicle(second.id)
+        a.updateCarLog { it.copy(odoKm = 777.0) }
+        val text = a.backup("2.1.7", 1_000L)
+        assertFalse("sprejem pogojev se ne prenaša", text.contains("termsAccepted"))
+
+        val fresh = MemPrefs(); val b = SettingsRepository(fresh)
+        b.updateCarLog { it.copy(odoKm = 1.0) }
+        b.restore(Backup.read(text)!!)
+        for (r in listOf(b, SettingsRepository(fresh))) { // takoj in po ponovnem zagonu
+            assertEquals(a.settings.value, r.settings.value)
+            assertEquals(a.vehicles.value, r.vehicles.value)
+            assertEquals(second.id, r.activeVehicle.id)
+            assertEquals(777.0, r.carLog.value.odoKm!!, 0.0)
+        }
+        b.selectVehicle(SettingsRepository.FIRST_ID)
+        assertEquals(12_345.0, b.carLog.value.odoKm!!, 0.0)
+    }
+
+    @Test fun `pokvarjena ali tuja datoteka se zavrne`() {
+        val good = SettingsRepository(MemPrefs()).let { it.addVehicle("X"); it.backup("2.1.7", 1L) }
+        assertNotNull(Backup.read(good))
+        for (bad in listOf("", "{}", "abc", good.dropLast(20), good.replace(Backup.FORMAT, "x"), good.replace("\"version\":1", "\"version\":99"),
+            good.replace("\\\"id\\\":\\\"first\\\"", "\\\"id\\\":\\\"a.b/../c\\\"")))
+            assertNull(bad.take(60), Backup.read(bad))
+    }
+
     @Test fun `izbira videza in ploscic se ohrani`() {
         val prefs = MemPrefs()
         val a = SettingsRepository(prefs)
@@ -54,6 +93,44 @@ class HomeAndSystemsTest {
         assertEquals(listOf(PidKeys.SPEED, 0x5C), b.homeTiles.value)
         b.setHomeTiles(null)
         assertNull(SettingsRepository(prefs).homeTiles.value)
+    }
+
+    @Test fun `rekord hibrida se shrani in prebere, stari zapisi ostanejo berljivi`() {
+        val prefs = MemPrefs()
+        val a = SettingsRepository(prefs)
+        val el = ElectricRecord(70.5, 6000.0, 202.0, 1500.0, listOf(PowerPoint(1750.0, 202.0, 32.0)))
+        val sum = CombinedRecord(80.0, 25.0, listOf(CombinedPoint(-500.0, 70.0, 20.0), CombinedPoint(0.0, 80.0, 25.0)))
+        val full = PowerRecord(1, 80.0, 5000.0, 180.0, 4400.0, false, listOf(PowerPoint(4375.0, 180.0, 80.0)), el, sum)
+        val battery = PowerRecord(2, 0.0, 0.0, 0.0, 0.0, true, emptyList(), ElectricRecord(42.0, null, null, null, emptyList()))
+        a.savePower(full); a.savePower(battery)
+        assertEquals(listOf(battery, full), SettingsRepository(prefs).powerOf(a.activeId.value))
+        // zapis različice pred tem (brez električnega dela)
+        val key = prefs.m.keys.first { it.contains("power") }
+        prefs.edit().putString(key, """[{"ts":5,"kw":90,"kwRpm":4000,"nm":300,"nmRpm":2000,"net":true,"curve":[[1875,300,80]]}]""").apply()
+        val old = SettingsRepository(prefs).powerOf(a.activeId.value).single()
+        assertNull(old.electric); assertNull(old.combined); assertTrue(old.hasEngine)
+    }
+
+    @Test fun `rekord navora in moci se shrani in posodobi pri pravem vozilu`() {
+        val prefs = MemPrefs()
+        fun rec(ts: Long, kw: Double, nm: Double) = PowerRecord(ts, kw, 2422.0, nm, 1930.0, false, listOf(PowerPoint(1875.0, nm, 80.0), PowerPoint(2125.0, 300.0, kw)))
+        val a = SettingsRepository(prefs)
+        val first = a.activeId.value
+        a.savePower(rec(1, 60.0, 250.0))
+        val second = a.addVehicle("B").id
+        a.savePower(rec(1, 90.0, 320.0)) // ista vožnja ostane pri prvem vozilu
+        a.savePower(rec(2, 50.0, 200.0))
+        val b = SettingsRepository(prefs)
+        assertEquals(listOf(rec(1, 90.0, 320.0)), b.powerOf(first))
+        assertEquals(listOf(rec(2, 50.0, 200.0)), b.powerOf(second))
+        b.deletePower(first, rec(1, 0.0, 0.0))
+        assertTrue(SettingsRepository(prefs).powerOf(first).isEmpty())
+        // najboljši zapis ostane, tudi ko ga izrinejo novejši
+        var list = listOf(rec(1, 130.0, 100.0), rec(2, 20.0, 400.0))
+        for (t in 3L..60L) list = PowerRecord.merge(list, rec(t, 30.0, 150.0))
+        assertEquals(PowerRecord.MAX_KEPT, list.size)
+        assertEquals(130.0, list.maxOf { it.kw }, 0.0)
+        assertEquals(400.0, list.maxOf { it.nm }, 0.0)
     }
 
     @Test fun `samodejne ploscice ustrezajo pogonu`() {

@@ -27,6 +27,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import si.whitesmoke.obd.BuildConfig
+import si.whitesmoke.obd.background.Notifications
+import si.whitesmoke.obd.health.PdfCanvas
 import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.i18n.string
 
@@ -63,6 +65,20 @@ class AndroidPlatform(private val ctx: Context) : AppPlatform {
     }
 
     override fun toast(text: String) { Toast.makeText(ctx, text, Toast.LENGTH_LONG).show() }
+
+    override fun alert(title: String, text: String) = Notifications.alert(ctx, title, text)
+
+    override fun renderPdf(draw: (PdfCanvas) -> Unit): ByteArray? = runCatching { AndroidPdf().render(draw) }.getOrNull()
+
+    override fun shareFile(name: String, mime: String, bytes: ByteArray): Boolean = runCatching {
+        // ena sama začasna datoteka v mapi, ki jo FileProvider sme deliti
+        val dir = File(ctx.cacheDir, "reports").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+        val f = File(dir, name.replace(Regex("[^A-Za-z0-9._-]"), "_")).apply { writeBytes(bytes) }
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+        val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, f.name)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri(f.name, uri) }
+        start(Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }.getOrDefault(false)
 
     override fun exitApp() { activity?.get()?.finish() }
 }

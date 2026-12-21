@@ -1,7 +1,8 @@
 # WhiteSmoke OBD – user guide
 
-> This guide covers version 2.1.6. New in this version: the "Read everything the car sends" setting (8), a fuel tank and
-> battery power without a minus sign on the hybrid drawing (7.1) and help with the service reminder (6.4).
+> This guide covers version 2.1.7. New in this version: torque and power records (on hybrids also the electric motor and
+> combined power), running in the background with a sound alert, a service book, a particulate filter log, trip costs, a PDF
+> report, backup to a file and a command terminal.
 > See the release notes on GitHub for the full list.
 
 ## 1. What is WhiteSmoke OBD
@@ -23,7 +24,7 @@ Every value has a short explanation of what it means and which values are normal
 This section describes Android. For the **iPhone**, see chapter 11. Step-by-step instructions for both, with
 screens to expect and troubleshooting, are also in `INSTALL.md` on the project's GitHub page.
 
-1. Download `WhiteSmokeOBD-2.1.6-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
+1. Download `WhiteSmokeOBD-2.1.7-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
    cloud …).
 2. Open it. The phone asks you to allow "Install unknown apps" for the app you opened the file with (e.g. Files) –
    allow it.
@@ -199,6 +200,13 @@ When the adapter is connected, some special cards are at the top of the list (yo
   which both are drawn live. **Over time** shows the last minute (or the chosen period), **By engine speed** shows a
   curve like a dynamometer. Below the chart are the highest power and torque of this drive. The app calculates the
   values from the engine control unit's data (marked "calculated") – this is engine power; at the wheels it is a bit lower.
+  The highest values and the curve of every drive are saved in **Performance → Records** (recording runs for the
+  whole drive, even when you look at something else in the app; it follows the setting "Monitor key sensors in the background"). If the car does not send engine friction, the numbers can be higher than the factory figures – the app says so.
+  A **hybrid** has three views: **Combined** (the main one – combined power, with engine and battery drawn separately on
+  the same chart), **Engine** and **Electric motor** (torque and power). Combined power is engine power plus battery power;
+  the torques are not added together because the two motors turn at different speeds. Only what the car really sends is
+  shown: if it does not send engine torque, only the Electric motor view remains. The electric motor is not recorded
+  during an acceleration or braking measurement, when speed has priority.
 - **Build your own chart:** pick up to 4 sensors (or a suggestion, e.g. speed + rpm) and follow them together. With two,
   each has its own axis with values; with three or four each curve is stretched to its own range, so you can see what
   changes at the same time. You can add the chart to My view as well.
@@ -558,6 +566,27 @@ labelled "SETTING", so you do not confuse it with a reading.
   invitation appears after connecting to a vehicle – "your car needs oil, the developer needs coffee"; if the app helps
   you, you can toss a coin for a coffee. No pressure – close it with **Maybe next time**.
 - **About:** version, what the app does, limitation of liability, privacy, open-source libraries.
+
+- **Keep working when the app is not open** (on by default): the connection stays on with the screen off or navigation open; a
+  permanent notification with a **Disconnect** button shows it. If the car stands for 20 minutes with the engine off, the
+  connection ends by itself. If you swipe the app away from the list of open apps, it ends at once.
+- **Sound alert for dangerous values:** for example engine overheating. The phone asks for permission to send notifications
+  at the first connection.
+- **Backup:** **Save backup** creates one file with vehicles, records, drives, the service book and settings. On a new phone
+  choose **Restore from backup** – it replaces all data of the app. The file contains the VIN, so do not post it publicly.
+- **Command terminal:** for the curious. It sends only reading commands (e.g. `010C` = engine speed) and shows the raw answer;
+  it refuses other commands and explains why.
+
+### 8.0 Service book, DPF, costs and PDF
+
+- **Vehicle → Service book:** enter the odometer reading, the last service and the interval from your car's service manual
+  (kilometres, months or both). The app reminds you when less than 1,000 km or 30 days are left. When the work is done, press
+  **Done**. Nothing is written to the car, so it does not reset the reminder on the dashboard.
+- **DPF cleaning** (diesel, if the car sends it): when it ran, for how long and how many kilometres passed. It logs only while
+  connected.
+- **Trip costs:** enter the fuel price on the trip card in Sensors; it shows the cost of the trip and per 100 km.
+- **PDF report:** Diagnosis → Warnings → **Create PDF** – codes, battery, measurements and completed services for a mechanic or
+  for selling the car. The VIN is included only if you switch it on.
 
 ### 8.1 Updates
 

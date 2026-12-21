@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -137,6 +138,21 @@ class IosUi(private val location: IosLocation) : PlatformUi {
 
     @Composable
     override fun rememberLocationRequest(onResult: () -> Unit): () -> Unit = remember(onResult) { { location.request(onResult) } }
+
+    @Composable
+    override fun NotificationPermission(app: AppServices) {
+        val state by app.obd.state.collectAsStateWithLifecycle()
+        val s by app.settings.settings.collectAsStateWithLifecycle()
+        LaunchedEffect(state is ConnectionState.Connected, s.alerts) { if (state is ConnectionState.Connected && s.alerts) IosNotifications.request() }
+    }
+
+    /** iPhone datoteko shrani prek okna za deljenje (»Shrani v Datoteke«). */
+    @Composable
+    override fun rememberFileSaver(onDone: (Boolean) -> Unit): (String, String, ByteArray) -> Unit =
+        { name, _, bytes -> if (!shareBytes(name, bytes, onDone)) onDone(false) }
+
+    @Composable
+    override fun rememberTextPicker(onText: (String?) -> Unit): () -> Unit = { TextPicker.open(onText) }
 }
 
 @Composable

@@ -3,6 +3,7 @@ package si.whitesmoke.obd.platform
 import androidx.compose.runtime.Composable
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.data.Vehicle
+import si.whitesmoke.obd.health.PdfCanvas
 import si.whitesmoke.obd.i18n.tr
 import si.whitesmoke.obd.update.UpdateInstaller
 
@@ -27,6 +28,12 @@ interface AppPlatform {
     fun readClipboard(): String?
     /** Kratko obvestilo na zaslonu. */
     fun toast(text: String)
+    /** Obvestilo z zvokom ob nevarni vrednosti (FS-OZD-02); vidno tudi, ko je odprta druga aplikacija. */
+    fun alert(title: String, text: String) {}
+    /** Nariše PDF (FS-POR-01); null, če ni uspelo. */
+    fun renderPdf(draw: (PdfCanvas) -> Unit): ByteArray? = null
+    /** Odpre okno telefona za deljenje datoteke; false, če ni uspelo. */
+    fun shareFile(name: String, mime: String, bytes: ByteArray): Boolean = false
     /** Zapre aplikacijo (zavrnitev pogojev uporabe). Na iPhonu se aplikacija ne zapira – ostane pri pogojih. */
     fun exitApp()
 }
@@ -101,6 +108,18 @@ interface PlatformUi {
     /** Vrne funkcijo, ki vpraša za dovoljenje za lokacijo; [onResult] se pokliče po odgovoru. */
     @Composable
     fun rememberLocationRequest(onResult: () -> Unit): () -> Unit
+
+    /** Prošnja za dovoljenje za obvestila ob prvi povezavi (Android 13+, iPhone); pri zavrnitvi se nič drugega ne spremeni. */
+    @Composable
+    fun NotificationPermission(app: AppServices) {}
+
+    /** Vrne funkcijo (ime, vrsta, vsebina), ki uporabnika vpraša, kam shrani datoteko; [onDone] pove, ali je uspelo. */
+    @Composable
+    fun rememberFileSaver(onDone: (Boolean) -> Unit): (String, String, ByteArray) -> Unit
+
+    /** Vrne funkcijo, ki odpre izbiro datoteke in prebere besedilo; null = datoteke ni mogoče prebrati. */
+    @Composable
+    fun rememberTextPicker(onText: (String?) -> Unit): () -> Unit
 }
 
 /** Odgovor spletnega vira (koda HTTP in besedilo). */

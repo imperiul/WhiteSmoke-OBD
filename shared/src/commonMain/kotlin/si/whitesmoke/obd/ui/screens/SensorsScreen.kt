@@ -82,6 +82,7 @@ fun SensorsScreen(app: AppServices) {
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     var expanded by remember { mutableStateOf<Int?>(null) }
+    val hasTorque = si.whitesmoke.obd.ui.components.rememberHasTorque(app)
     val connected = state is ConnectionState.Connected
     // podprte v vozilu (brez senzorjev, ki jih odgovor ne vsebuje), razvrščene po skupinah
     val available = (if (connected) PidCatalog.displayable(supported).filter { it.key !in unavailable } else PidCatalog.all)
@@ -128,8 +129,8 @@ fun SensorsScreen(app: AppServices) {
         }
         if (connected && category == null && query.isBlank()) item(key = "battery") { SectionCard { si.whitesmoke.obd.ui.components.BatteryCard(app) } }
         if (connected && category == null && query.isBlank()) item(key = "trip") { SectionCard { TripCard(app) } }
-        // navor in moč motorja v živo (FS-NAV-01) – le, če vozilo pošlje dejanski in referenčni navor
-        if (connected && category == null && query.isBlank() && available.any { it.key == PidKeys.ENGINE_POWER || it.key == PidKeys.ENGINE_TORQUE })
+        // navor in moč v živo (FS-NAV-01, FS-NAV-04) – le, če vozilo pošlje navor motorja ali podatke elektromotorja
+        if (connected && category == null && query.isBlank() && hasTorque)
             item(key = "torque") { SectionCard { si.whitesmoke.obd.ui.components.TorquePowerCard(app) } }
         // sestavljeni graf: poljubni senzorji skupaj (FS-GRF-05)
         if (connected && category == null && query.isBlank()) item(key = "combined") { SectionCard { si.whitesmoke.obd.ui.components.CombinedChartCard(app) } }

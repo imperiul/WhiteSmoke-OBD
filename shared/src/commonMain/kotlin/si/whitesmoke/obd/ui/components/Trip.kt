@@ -10,6 +10,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +34,8 @@ fun TripCard(app: AppServices, compact: Boolean = false) {
         onDispose { app.obd.setDemand(id, emptySet()) }
     }
     val s by app.trip.state.collectAsStateWithLifecycle()
+    val log by app.settings.carLog.collectAsStateWithLifecycle()
+    var askPrice by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.trip_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         if (!compact) TextButton(onClick = { app.trip.reset() }) { Text(stringResource(R.string.trip_reset)) }
@@ -54,10 +59,21 @@ fun TripCard(app: AppServices, compact: Boolean = false) {
             KeyValue(stringResource(R.string.trip_time), formatDuration(s.drivingS))
             KeyValue(stringResource(R.string.trip_avg_speed), s.avgKmh?.let { Fmt.num(it, 0) + " km/h" } ?: "–")
             if (fuel) KeyValue(stringResource(R.string.trip_fuel), s.fuelL?.let { Fmt.num(it, 2) + " L" } ?: "–", est)
+            // strošek vožnje (FS-STR-01): le z vpisano ceno goriva
+            if (fuel) log.fuelPrice?.let { price ->
+                KeyValue(stringResource(R.string.cost_drive), s.fuelL?.let { Fmt.num(it * price, 2) + " " + log.currency } ?: "–", Basis.TRIP_COST)
+                KeyValue(stringResource(R.string.cost_100), s.avgL100?.let { Fmt.num(it * price, 2) + " " + log.currency } ?: "–", Basis.TRIP_COST)
+            }
             // hibrid: delež vožnje z ugasnjenim motorjem (le, če se je to zgodilo – pri navadnem motorju ostane skrito)
             if (s.evS > 0) KeyValue(stringResource(R.string.trip_ev), stringResource(R.string.trip_ev_value,
                 s.evSharePct?.let { Fmt.num(it, 0) + " %" } ?: "–", Fmt.num(s.evKm, 1)), Basis.EV_SHARE)
         }
+    }
+    if (!compact && fuel) TextButton(onClick = { askPrice = true }) {
+        Text(log.fuelPrice?.let { stringResource(R.string.cost_change, Fmt.num(it, 3) + " " + log.currency + "/L") } ?: stringResource(R.string.cost_enter))
+    }
+    if (askPrice) FuelPriceDialog(log.fuelPrice, log.currency, { askPrice = false }) { p, c ->
+        app.settings.updateCarLog { it.copy(fuelPrice = p, currency = c) }; askPrice = false
     }
     if (!compact && fuel) Text(
         stringResource(if (s.fuelEstimated) R.string.trip_estimated else R.string.trip_note),

@@ -61,6 +61,9 @@ object ToyotaHybridCatalog {
     /** pogosto brani (vsak krog, ko je zaslon Hibrid odprt) */
     val fastHybrid = listOf(SOC, HV_POWER, MOTOR, REGEN)
 
+    /** le moč baterije in elektromotor – za graf in rekord navora in moči (FS-NAV-04) */
+    val powerHybrid = listOf(HV_POWER, MOTOR)
+
     /** redko brani (približno vsakih 5 s) */
     val slowHybrid = listOf(GEN_INVERTER_T, MOTOR_INVERTER_T, BOOST_V, INVERTER_COOLANT_T, SOC_WINDOW, BATTERY_FAN, BLOCK_VOLTAGES, BATTERY_TEMPS)
     val slowBattery = listOf(CELL_VOLTAGES, BATTERY_TEMPS)

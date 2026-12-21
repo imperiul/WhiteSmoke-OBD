@@ -36,6 +36,8 @@ targets:
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false
+        # povezava z adapterjem BLE teče naprej, ko je odprta druga aplikacija (FS-OZD-01); Wi-Fi tega ne omogoča
+        UIBackgroundModes: [bluetooth-central]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: si.whitesmoke.obd
@@ -45,7 +47,7 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         FRAMEWORK_SEARCH_PATHS: ["$(inherited)", "$(SRCROOT)/../shared/build/xcode/$(PLATFORM_NAME)"]
-        OTHER_LDFLAGS: ["$(inherited)", "-framework", "Shared", "-framework", "CoreBluetooth", "-framework", "CoreLocation", "-lc++"]
+        OTHER_LDFLAGS: ["$(inherited)", "-framework", "Shared", "-framework", "CoreBluetooth", "-framework", "CoreLocation", "-framework", "UserNotifications", "-framework", "UniformTypeIdentifiers", "-lc++"]
         ENABLE_BITCODE: NO
         # ogrodje Kotlin je samo arm64 (iPhone in simulator na Macu z Apple Silicon)
         EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64

@@ -34,7 +34,7 @@ import si.whitesmoke.obd.ui.components.SectionCard
 
 /** Povezava, diagnostika in pasivno branje napak (FS-POV, FS-DIA, FS-DTC). */
 @Composable
-fun ConnectionScreen(app: AppServices) {
+fun ConnectionScreen(app: AppServices, openService: () -> Unit) {
     val state by app.obd.state.collectAsStateWithLifecycle()
     val diag by app.obd.diagnostics.collectAsStateWithLifecycle()
     val log by app.obd.log.collectAsStateWithLifecycle()
@@ -68,6 +68,7 @@ fun ConnectionScreen(app: AppServices) {
         }
 
         VehiclesCard(app, vehicles, active)
+        ServiceSummaryCard(app, openService)
 
         Notice(stringResource(R.string.read_only_text), NoticeKind.INFO, stringResource(R.string.read_only_title))
 

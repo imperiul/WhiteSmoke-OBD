@@ -27,6 +27,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +41,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import si.whitesmoke.obd.AppServices
+import si.whitesmoke.obd.data.Backup
 import si.whitesmoke.obd.data.SavedDevice
 import si.whitesmoke.obd.data.Vehicle
 import si.whitesmoke.obd.i18n.R
@@ -113,6 +120,60 @@ object AndroidUi : PlatformUi {
     override fun rememberLocationRequest(onResult: () -> Unit): () -> Unit {
         val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onResult() }
         return { launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
+    }
+
+    /** Android 13+: ob prvi povezavi enkrat vpraša za obvestila (sistem ob zavrnitvi sam poskrbi, da se ne ponavlja). */
+    @Composable
+    override fun NotificationPermission(app: AppServices) {
+        if (Build.VERSION.SDK_INT < 33) return
+        val ctx = LocalContext.current
+        val state by app.obd.state.collectAsStateWithLifecycle()
+        val s by app.settings.settings.collectAsStateWithLifecycle()
+        var asked by rememberSaveable { mutableStateOf(false) }
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        LaunchedEffect(state is ConnectionState.Connected, s.keepRunning || s.alerts) {
+            if (asked || state !is ConnectionState.Connected || !(s.keepRunning || s.alerts)) return@LaunchedEffect
+            if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return@LaunchedEffect
+            asked = true
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    @Composable
+    override fun rememberFileSaver(onDone: (Boolean) -> Unit): (String, String, ByteArray) -> Unit {
+        val ctx = LocalContext.current
+        val scope = rememberCoroutineScope()
+        val pending = remember { arrayOfNulls<ByteArray>(1) }
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+            val bytes = pending[0]; pending[0] = null
+            if (uri != null && bytes != null) scope.launch {
+                onDone(withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) } }.isSuccess })
+            }
+        }
+        return { name, _, bytes -> pending[0] = bytes; if (runCatching { launcher.launch(name) }.isFailure) onDone(false) }
+    }
+
+    @Composable
+    override fun rememberTextPicker(onText: (String?) -> Unit): () -> Unit {
+        val ctx = LocalContext.current
+        val scope = rememberCoroutineScope()
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) scope.launch { onText(withContext(Dispatchers.IO) { runCatching { readLimited(ctx, uri) }.getOrNull() }) }
+        }
+        // vrste datoteke ne omejujemo: upravljalniki datotek .json pogosto označijo kot neznano vrsto; vsebina se preveri
+        return { if (runCatching { launcher.launch(arrayOf("*/*")) }.isFailure) onText(null) }
+    }
+
+    private fun readLimited(ctx: Context, uri: android.net.Uri): String? = ctx.contentResolver.openInputStream(uri)?.use { input ->
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            if (out.size() + n > Backup.MAX_CHARS) return null
+            out.write(buf, 0, n)
+        }
+        out.toString("UTF-8")
     }
 }
 

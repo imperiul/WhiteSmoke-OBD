@@ -90,6 +90,10 @@ class IosPlatform : AppPlatform {
         }
     }
 
+    override fun alert(title: String, text: String) = IosNotifications.show(title, text)
+    override fun renderPdf(draw: (si.whitesmoke.obd.health.PdfCanvas) -> Unit): ByteArray? = runCatching { IosPdf().render(draw) }.getOrNull()
+    override fun shareFile(name: String, mime: String, bytes: ByteArray): Boolean = shareBytes(name, bytes)
+
     /** Aplikacij na iPhonu se ne zapira (Applova pravila) – ob zavrnitvi pogojev ostane okno s pogoji. */
     override fun exitApp() {}
 }

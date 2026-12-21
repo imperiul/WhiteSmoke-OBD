@@ -58,7 +58,7 @@ import si.whitesmoke.obd.ui.components.UpdateSettings
  * podatki o aplikaciji so v običajni kartici pod ločenim naslovom.
  */
 @Composable
-fun SettingsScreen(app: AppServices) {
+fun SettingsScreen(app: AppServices, openTerminal: () -> Unit) {
     val s by app.settings.settings.collectAsStateWithLifecycle()
     val drives by app.settings.drives.collectAsStateWithLifecycle()
     var showTerms by remember { mutableStateOf(false) }
@@ -100,6 +100,12 @@ fun SettingsScreen(app: AppServices) {
             }
             Toggle(s.readAll, stringResource(R.string.read_all), stringResource(R.string.read_all_text)) { on ->
                 app.settings.update { it.copy(readAll = on) }
+            }
+            Toggle(s.keepRunning, stringResource(R.string.bg_setting), stringResource(R.string.bg_setting_text)) { on ->
+                app.settings.update { it.copy(keepRunning = on) }
+            }
+            Toggle(s.alerts, stringResource(R.string.alert_setting), stringResource(R.string.alert_setting_text)) { on ->
+                app.settings.update { it.copy(alerts = on) }
             }
             // Toyota / Lexus hibrid – napredni podatki in napake drugih krmilnikov (FS-TOY-02, preizkusno)
             // ponudi se le, kar za to vozilo pride v poštev (FS-UI-15)
@@ -146,6 +152,8 @@ fun SettingsScreen(app: AppServices) {
             }
         }
 
+        BackupCard(app)
+
         UpdateSettings(app)
 
         SettingsCard(stringResource(R.string.coffee_title), AppIcons.Coffee) {
@@ -156,6 +164,11 @@ fun SettingsScreen(app: AppServices) {
         SettingsCard(stringResource(R.string.dev_report_problem), AppIcons.Globe) {
             Text(stringResource(R.string.dev_report_problem_text), style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = { DevReport.send(app, "Problem report", null) }) { Text(stringResource(R.string.dev_report_open)) }
+        }
+
+        SettingsCard(stringResource(R.string.term_title), AppIcons.Pulse) {
+            Text(stringResource(R.string.term_card), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = openTerminal) { Text(stringResource(R.string.term_open)) }
         }
 
         GroupHeader(stringResource(R.string.about_title), Icons.Filled.Info)

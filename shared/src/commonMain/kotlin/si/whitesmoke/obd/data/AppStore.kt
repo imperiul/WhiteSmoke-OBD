@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.flowOf
 import si.whitesmoke.obd.health.DriveSummary
 import si.whitesmoke.obd.measure.AccelResult
 import si.whitesmoke.obd.measure.BrakeEvent
+import si.whitesmoke.obd.measure.PowerRecord
 
 /**
  * Kar skupna koda (meritve, opozorila, potovalni računalnik) potrebuje od lokalne hrambe.
@@ -23,4 +24,8 @@ interface AppStore {
     fun addDrive(d: DriveSummary)
     fun addAccel(r: AccelResult)
     fun addBrake(e: BrakeEvent)
+    /** servisna knjižica aktivnega vozila (opomniki med opozorili) */
+    val carLog: StateFlow<si.whitesmoke.obd.service.CarLog> get() = kotlinx.coroutines.flow.MutableStateFlow(si.whitesmoke.obd.service.CarLog())
+    /** največji navor in moč vožnje (FS-NAV-02); isti [PowerRecord.startMs] = posodobitev */
+    fun savePower(r: PowerRecord) {}
 }
