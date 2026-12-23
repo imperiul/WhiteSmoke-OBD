@@ -1,0 +1,87 @@
+﻿1
+00:00:01,600 --> 00:00:03,460
+A light comes on.
+
+2
+00:00:03,661 --> 00:00:05,846
+Your car knows why.
+
+3
+00:00:06,046 --> 00:00:08,079
+It just can't tell you.
+
+4
+00:00:09,333 --> 00:00:10,978
+Until now.
+
+5
+00:00:11,078 --> 00:00:17,124
+Plug a small adapter into the diagnostic socket, and your car starts to talk.
+
+6
+00:00:19,066 --> 00:00:22,160
+This is WhiteSmoke OBD.
+
+7
+00:00:24,000 --> 00:00:27,528
+See what is happening under the hood, live.
+
+8
+00:00:27,629 --> 00:00:33,910
+Temperatures, pressures, revs, and speed. Everything your car is willing to share.
+
+9
+00:00:35,266 --> 00:00:39,121
+When something is wrong, it reads the fault codes,
+
+10
+00:00:39,221 --> 00:00:42,185
+explains them in plain words,
+
+11
+00:00:42,285 --> 00:00:45,097
+and shows you what to check first.
+
+12
+00:00:46,433 --> 00:00:51,103
+Drive, and it can record torque and power across the rev range.
+
+13
+00:00:51,203 --> 00:00:57,197
+In a hybrid, you see the engine and the electric motor, separately and together.
+
+14
+00:00:58,633 --> 00:01:01,116
+Hybrid or electric?
+
+15
+00:01:01,216 --> 00:01:05,660
+Compare the battery, block by block, and spot the weak one.
+
+16
+00:01:07,000 --> 00:01:12,201
+Away from public roads, time your acceleration and your braking.
+
+17
+00:01:12,301 --> 00:01:15,667
+Then compare the runs side by side.
+
+18
+00:01:17,033 --> 00:01:20,338
+No ads. No account. No tracking.
+
+19
+00:01:20,388 --> 00:01:27,082
+It only reads. Clearing fault codes is the one exception, and you confirm that twice.
+
+20
+00:01:28,733 --> 00:01:31,302
+WhiteSmoke OBD.
+
+21
+00:01:31,452 --> 00:01:35,615
+Free and open source, for Android and iPhone.
+
+22
+00:01:35,765 --> 00:01:38,011
+Listen to your car.
