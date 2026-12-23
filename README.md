@@ -12,9 +12,9 @@ plain language. No ads, no tracking, no account. Licensed under Apache 2.0 – u
 
 ## Video
 
-<p align="center"><a href="docs/promo/film.mp4"><img src="docs/promo/film.webp" width="720" alt="WhiteSmoke OBD film: a warning light, the adapter, live data, fault codes, torque and power, battery test"></a></p>
+<p align="center"><a href="../../raw/main/docs/promo/film.mp4"><img src="docs/promo/film.webp" width="720" alt="WhiteSmoke OBD film: a warning light, the adapter, live data, fault codes, torque and power, battery test"></a></p>
 
-**[Watch the film](docs/promo/film.mp4)** (1:42, with sound) · [Full HD](https://github.com/imperiul/WhiteSmoke-OBD/releases/download/v2.1.7/WhiteSmoke-OBD-film.mp4) ·
+**[Download the film](../../raw/main/docs/promo/film.mp4)** (1:42, with sound, 8 MB) · [Full HD](https://github.com/imperiul/WhiteSmoke-OBD/releases/download/v2.1.7/WhiteSmoke-OBD-film.mp4) (92 MB) ·
 [subtitles](docs/promo/film.srt). App screens come from the built-in demo with simulated data; the 3D scenes are an illustration. The voice is computer
 generated (Kokoro-82M).
 
