@@ -40,6 +40,7 @@ import si.whitesmoke.obd.data.Vehicle
 import si.whitesmoke.obd.health.WarmUp
 import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.i18n.stringResource
+import si.whitesmoke.obd.obd.ConnectionState
 import si.whitesmoke.obd.obd.pid.PidCatalog
 import si.whitesmoke.obd.obd.pid.PidDef
 import si.whitesmoke.obd.obd.pid.PidKeys
@@ -81,7 +82,10 @@ object KeyBars {
 fun KeyBarsCard(app: AppServices) {
     val supported by app.obd.supported.collectAsStateWithLifecycle()
     val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
-    val values by app.obd.values.collectAsStateWithLifecycle()
+    val live by app.obd.values.collectAsStateWithLifecycle()
+    val state by app.obd.state.collectAsStateWithLifecycle()
+    // po prekinjeni povezavi stare številke niso več podatek
+    val values = if (state is ConnectionState.Connected) live else emptyMap()
     val vehicle = LocalVehicle.current
     val fuel = si.whitesmoke.obd.ui.screens.rememberFuel(app, vehicle)
     val hybrid = fuel == FuelType.HYBRID || (0x5B in supported && fuel == FuelType.UNKNOWN)

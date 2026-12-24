@@ -78,19 +78,21 @@ import si.whitesmoke.obd.ui.components.CompassView
 import si.whitesmoke.obd.ui.components.EmptyState
 import si.whitesmoke.obd.ui.components.Fmt
 import si.whitesmoke.obd.ui.components.HudDialog
+import si.whitesmoke.obd.ui.components.rememberReorder
+import si.whitesmoke.obd.ui.components.reorderContainer
+import si.whitesmoke.obd.ui.components.reorderItem
+import si.whitesmoke.obd.ui.components.moved
+import si.whitesmoke.obd.ui.components.stepped
 import si.whitesmoke.obd.ui.components.LocalVehicle
 import si.whitesmoke.obd.ui.components.SectionCard
 import si.whitesmoke.obd.ui.components.SensorDetailDialog
-import si.whitesmoke.obd.ui.components.CombustionDiagram
-import si.whitesmoke.obd.ui.components.CombustionParts
-import si.whitesmoke.obd.ui.components.ModeTitle
 import si.whitesmoke.obd.ui.components.PanelShape
-import si.whitesmoke.obd.data.SpecFromCar
 import si.whitesmoke.obd.obd.pid.TypicalRanges
 import si.whitesmoke.obd.ui.theme.Overline
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
@@ -105,7 +107,7 @@ import si.whitesmoke.obd.ui.theme.Numerals
 @Composable
 fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiagnosis: () -> Unit, goHybrid: () -> Unit, goBody: () -> Unit) {
     val state by app.obd.state.collectAsStateWithLifecycle()
-    val values by app.obd.values.collectAsStateWithLifecycle()
+    val live by app.obd.values.collectAsStateWithLifecycle()
     val supported by app.obd.supported.collectAsStateWithLifecycle()
     val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
     val chosen by app.settings.homeTiles.collectAsStateWithLifecycle()
@@ -113,28 +115,36 @@ fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiag
     val hv = rememberHvChoice(app)
     val bodyFamily = rememberBodyFamily(app)
     val body by app.obd.body.collectAsStateWithLifecycle()
-    val battery by app.obd.hybrid.collectAsStateWithLifecycle()
     val vehicle = LocalVehicle.current
     val set = rememberFuel(app, vehicle)
     val fuel = if (set == FuelType.UNKNOWN && hv != null) (if (hv.electric) FuelType.ELECTRIC else FuelType.HYBRID) else set
     val electric = fuel == FuelType.ELECTRIC
     val connected = state is ConnectionState.Connected
+    // stran je ista tudi brez povezave, le s črticami namesto (starih) številk
+    val values = if (connected) live else emptyMap()
     val auto = remember(fuel, supported, unavailable, cockpit) { HomeTiles.auto(fuel, supported, unavailable, cockpit) }
     // izbrane ploščice, ki jih povezano vozilo ne pošilja, se ne pokažejo (FS-UI-15)
-    val keys = chosen?.let { c -> if (connected) c.filter { PidCatalog.available(it, supported, unavailable) } else c } ?: auto
+    val base = HomeTiles.visible(chosen, auto) { !connected || PidCatalog.available(it, supported, unavailable) }
+    // vrstni red med premikanjem s prstom (FS-DSH-17); shrani se, ko uporabnik prst dvigne
+    var order by remember { mutableStateOf<List<Int>?>(null) }
+    LaunchedEffect(base) { order = null }
+    val keys = order ?: base
+    fun saveOrder(new: List<Int>) {
+        // izbrane ploščice, ki jih to vozilo trenutno ne pošilja, ostanejo v izboru
+        if (new != base) app.settings.setHomeTiles(new + chosen.orEmpty().filter { it !in new }) else order = null
+    }
+    val scroll = rememberScrollState()
+    val reorder = rememberReorder(scroll, onMove = { a, b -> order = keys.moved(a as Int, b as Int) }, onDrop = { order?.let(::saveOrder) })
     val tiles = keys.mapNotNull { PidCatalog[it] }
     val main = if (electric) PidKeys.SPEED else PidKeys.RPM
 
-    // shema motorja z notranjim izgorevanjem, dokler ni (ali ni mogoče dobiti) naprednih podatkov hibrida
-    val hvPending = hv != null && app.obd.canReadHybrid && battery?.silent != true
-    val combustion = connected && !electric && !hvPending && PidCatalog.available(PidKeys.RPM, supported, unavailable)
-    val drive = if (combustion && !cockpit) CombustionKeys.filter { PidCatalog.available(it, supported, unavailable) }.toSet() else emptySet()
-    DisposableEffect(keys, main, drive) {
-        app.obd.setDemand("home", keys.toSet() + drive + if (electric) setOf(main) else setOf(main, PidKeys.COOLANT, 0x5C))
+    val shown = keys.toSet()
+    DisposableEffect(shown, main) {
+        app.obd.setDemand("home", shown + if (electric) setOf(main) else setOf(main, PidKeys.COOLANT, 0x5C))
         onDispose { app.obd.setDemand("home", emptySet()) }
     }
     // potek na ploščicah teče naprej tudi, ko je odprt drug zaslon
-    LaunchedEffect(keys) { app.obd.setCharted(keys.filterNot(PidKeys::isGps).toSet()) }
+    LaunchedEffect(shown) { app.obd.setCharted(shown.filterNot(PidKeys::isGps).toSet()) }
 
     var detail by remember { mutableStateOf<PidDef?>(null) }
     var editing by remember { mutableStateOf(false) }
@@ -147,7 +157,7 @@ fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiag
         val columns = if (maxWidth >= 600.dp) 4 else 2
         // »Jasno stanje« sega od roba do roba (servisna risba); »Kokpit« ostane z merilniki v okvirjih
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (cockpit) 12.dp else 0.dp, vertical = 8.dp),
+            Modifier.fillMaxSize().reorderContainer(reorder).verticalScroll(scroll).padding(horizontal = if (cockpit) 12.dp else 0.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(if (cockpit) 10.dp else 12.dp),
         ) {
             if (!connected) {
@@ -156,54 +166,52 @@ fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiag
                         Button(onClick = goConnect) { Text(stringResource(R.string.connect_adapter)) }
                     }
                 }
-            } else {
-                if (cockpit) {
-                    MainGauge(main, values[main], warm, vehicle?.spec?.redlineRpm, fuel == FuelType.DIESEL) { detail = PidCatalog[main] }
-                    // hladen motor je označen na števcu; pasica se pokaže le ob opozorilu
-                    insights.filter { it.severity >= Severity.WARN }.maxByOrNull(::urgency)?.let { StatusCard(listOf(it), null, rpm, goDiagnosis) }
-                } else StatusCard(insights, warm, rpm, goDiagnosis)
-                if (hv != null) HybridMiniCard(app, hv, goHybrid)
-                if (combustion && !cockpit) CombustionCard(app, values, supported, unavailable, vehicle?.spec?.turbo == true, fuel == FuelType.DIESEL)
-                // brez naprednih podatkov povemo, zakaj je pri električnem vozilu malo vrednosti
-                if (electric && (hv == null || battery?.silent == true)) SectionCard { Text(stringResource(R.string.ev_notice), style = MaterialTheme.typography.bodySmall) }
-                val hair = MaterialTheme.colorScheme.outlineVariant
-                if (!cockpit) SectionCard(title = stringResource(R.string.bars_title), aside = stringResource(R.string.home_band), flush = true) {
-                    Column {
-                        tiles.chunked(columns).forEach { row ->
-                            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).hairline(hair, top = true)) {
-                                row.forEachIndexed { i, def ->
-                                    val m = Modifier.weight(1f).fillMaxHeight().hairline(hair, end = i < columns - 1)
-                                    if (PidKeys.isGps(def.key) && def.key != PidKeys.GPS_SPEED && def.key != PidKeys.GPS_ALT && def.key != PidKeys.GPS_ACC)
-                                        Box(m.padding(8.dp)) { CompassView(app, compact = true) }
-                                    else ValueCell(m, def, values[def.key], engineOn) { detail = def }
-                                }
-                                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+            if (cockpit) {
+                MainGauge(main, values[main], warm, vehicle?.spec?.redlineRpm, fuel == FuelType.DIESEL) { detail = PidCatalog[main] }
+                // hladen motor je označen na števcu; pasica se pokaže le ob opozorilu
+                if (connected) insights.filter { it.severity >= Severity.WARN }.maxByOrNull(::urgency)?.let { StatusCard(listOf(it), null, rpm, goDiagnosis) }
+            } else if (connected) StatusCard(insights, warm, rpm, goDiagnosis)
+            DriveSection(app, goHybrid)
+            val hair = MaterialTheme.colorScheme.outlineVariant
+            if (!cockpit) SectionCard(title = stringResource(R.string.bars_title), aside = stringResource(R.string.home_band), flush = true) {
+                Column {
+                    tiles.chunked(columns).forEach { row ->
+                        Row(Modifier.zIndex(if (row.any { it.key == reorder.dragging }) 1f else 0f).fillMaxWidth().height(IntrinsicSize.Min).hairline(hair, top = true)) {
+                            row.forEachIndexed { i, def ->
+                                val m = Modifier.weight(1f).fillMaxHeight().reorderItem(reorder, def.key) { saveOrder(keys.stepped(def.key, it)) }.hairline(hair, end = i < columns - 1)
+                                if (PidKeys.isGps(def.key) && def.key != PidKeys.GPS_SPEED && def.key != PidKeys.GPS_ALT && def.key != PidKeys.GPS_ACC)
+                                    Box(m.padding(8.dp)) { CompassView(app, compact = true) }
+                                else ValueCell(m, def, values[def.key], engineOn) { detail = def }
                             }
+                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
-                if (cockpit) tiles.chunked(columns).forEach { row ->
-                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { def ->
-                            val m = Modifier.weight(1f).fillMaxHeight()
-                            when {
-                                def.key == PidKeys.GPS_LAT || def.key == PidKeys.GPS_LON || def.key == PidKeys.GPS_BEARING ->
-                                    SectionCard(m) { CompassView(app, compact = true) }
-                                else -> GaugeTile(m, def, values[def.key], engineOn) { detail = def }
-                            }
+            }
+            if (cockpit) tiles.chunked(columns).forEach { row ->
+                Row(Modifier.zIndex(if (row.any { it.key == reorder.dragging }) 1f else 0f).fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { def ->
+                        val m = Modifier.weight(1f).fillMaxHeight().reorderItem(reorder, def.key) { saveOrder(keys.stepped(def.key, it)) }
+                        when {
+                            def.key == PidKeys.GPS_LAT || def.key == PidKeys.GPS_LON || def.key == PidKeys.GPS_BEARING ->
+                                SectionCard(m) { CompassView(app, compact = true) }
+                            else -> GaugeTile(m, def, values[def.key], engineOn) { detail = def }
                         }
-                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
-                if (body.usable(bodyFamily)) BodyEntryCard(goBody)
-                Row(Modifier.padding(horizontal = if (cockpit) 0.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { hud = true }) { Text(stringResource(R.string.hud_open)) }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { editing = true }) {
-                        Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.home_edit))
-                    }
+            }
+            Text(stringResource(R.string.drag_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = if (cockpit) 4.dp else 16.dp))
+            if (connected && body.usable(bodyFamily)) BodyEntryCard(goBody)
+            Row(Modifier.padding(horizontal = if (cockpit) 0.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (connected) TextButton(onClick = { hud = true }) { Text(stringResource(R.string.hud_open)) }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { editing = true }) {
+                    Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.home_edit))
                 }
             }
         }
@@ -326,38 +334,6 @@ private fun ValueScale(def: PidDef, value: Double?) {
             val vx = x(value)
             drawPath(Path().apply { moveTo(vx, y + 4.dp.toPx()); lineTo(vx - 5.dp.toPx(), y - 7.dp.toPx()); lineTo(vx + 5.dp.toPx(), y - 7.dp.toPx()); close() }, st.accent)
         }
-    }
-}
-
-/** PID-i sheme motorja z notranjim izgorevanjem (berejo se le, če jih vozilo podpira) */
-private val CombustionKeys = listOf(PidKeys.ENGINE_LOAD, 0x0B, 0x33, 0x2F, 0x3C, PidKeys.sub(0x7A, 0), PidKeys.ADAPTER_VOLTAGE)
-
-/** Razdelek »Motor in pogon«: shema v obrisu avta z živimi vrednostmi (FS-DSH-16). */
-@Composable
-private fun CombustionCard(app: AppServices, values: Map<Int, LiveValue>, supported: Set<Int>, unavailable: Set<Int>, turboSpec: Boolean, diesel: Boolean) {
-    fun v(k: Int) = values[k]?.value?.takeIf { PidCatalog.available(k, supported, unavailable) }
-    val rpm = v(PidKeys.RPM)
-    val kmh = v(PidKeys.SPEED)
-    val load = v(PidKeys.ENGINE_LOAD)
-    val on = (rpm ?: 0.0) > 400
-    val turbo = turboSpec || supported.any { it in SpecFromCar.TURBO_PIDS }
-    val boost = if (turbo) v(0x0B)?.let { ((it - (v(0x33) ?: 101.0)) / 100).coerceAtLeast(0.0) } else null
-    val dpfKey = PidKeys.sub(0x7A, 0)
-    val parts = CombustionParts(
-        engineOn = on, moving = (kmh ?: 0.0) > 1, rpm = rpm, turbo = turbo, boostBar = boost,
-        dpf = diesel && PidCatalog.available(dpfKey, supported, unavailable), dpfKpa = v(dpfKey), catC = v(0x3C),
-        fuelPct = v(0x2F), volts = values[PidKeys.ADAPTER_VOLTAGE]?.value ?: v(0x42),
-    )
-    val mode = stringResource(when {
-        !on -> R.string.state_engine_off
-        (kmh ?: 0.0) < 2 -> R.string.drv_idle
-        load != null && load < 12 -> R.string.drv_coast
-        load != null && load > 60 -> R.string.drv_load
-        else -> R.string.drv_drive
-    }).replaceFirstChar { it.uppercase() }
-    SectionCard(title = stringResource(R.string.drv_ice_title)) {
-        ModeTitle(mode, kmh?.takeIf { on }?.let { Fmt.num(it, 0) + " km/h" + (load?.let { l -> " · " + Fmt.num(l, 0) + " %" } ?: "") })
-        CombustionDiagram(parts)
     }
 }
 

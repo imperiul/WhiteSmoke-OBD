@@ -41,6 +41,16 @@ object HomeTiles {
     }
 
     /**
+     * Ploščice na zaslonu: izbrane, ki jih vozilo pošilja; prosta mesta zapolnijo samodejne, da izbor z drugega vozila
+     * ne pusti skoraj prazne strani (FS-DSH-14).
+     */
+    fun visible(chosen: List<Int>?, auto: List<Int>, available: (Int) -> Boolean): List<Int> {
+        if (chosen == null) return auto
+        val ok = chosen.filter(available)
+        return ok + auto.filter { it !in ok }.take(chosen.size - ok.size)
+    }
+
+    /**
      * [supported] = PID-i, ki jih vozilo podpira (prazno = še ni znano), [unavailable] = senzorji, ki jih odgovor
      * ne vsebuje. Vrne sodo število ploščic (do 6, v Kokpitu do 4), da v dveh stolpcih ni luknje.
      */

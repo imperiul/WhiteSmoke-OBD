@@ -5,6 +5,7 @@ local.properties
 .idea/
 *.iml
 .venv/
+.cache/
 # podpisni ključ in gesla NIKOLI v git (GR-VAR-16, GR-PWA-05)
 podpis/
 keystore.properties

@@ -43,7 +43,19 @@ enum class GaugeStyle(val mode: DisplayMode) { DIGITAL(DisplayMode.NUMBER), ANAL
 
 /** Dejanski prikaz kartice: AUTO sledi splošni nastavitvi. */
 fun DisplayMode.resolve(style: GaugeStyle): DisplayMode = if (this == DisplayMode.AUTO) style.mode else this
-enum class WidgetKind { SENSOR, BEST_ACCEL, LAST_BRAKE, BATTERY, TRIP, KEY_BARS, COMBINED, TORQUE_POWER }
+enum class WidgetKind { SENSOR, BEST_ACCEL, LAST_BRAKE, BATTERY, TRIP, KEY_BARS, COMBINED, TORQUE_POWER, DRIVETRAIN }
+
+/** Kartici, ki sta na prvi strani vedno (FS-DSH-10, zahteva lastnika 24. 12. 2026): premakneta se, odstraniti ju ni mogoče. */
+val PINNED = listOf(WidgetKind.KEY_BARS, WidgetKind.DRIVETRAIN)
+
+/** Doda manjkajoči stalni kartici: stolpci na vrh, slika pogona takoj za njimi. */
+fun withPinned(items: List<DashboardItem>): List<DashboardItem> {
+    val out = items.toMutableList()
+    if (out.none { it.kind == WidgetKind.KEY_BARS }) out.add(0, DashboardItem(kind = WidgetKind.KEY_BARS))
+    if (out.none { it.kind == WidgetKind.DRIVETRAIN }) out.add(out.indexOfFirst { it.kind == WidgetKind.KEY_BARS } + 1, DashboardItem(kind = WidgetKind.DRIVETRAIN))
+    return out
+}
+
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** Velikost kartice na prvi strani: pol širine (dve v vrsti), cela širina, velika (velike številke). */
@@ -65,7 +77,7 @@ data class DashboardItem(
 /** Razporedi kartice v vrstice: dve zaporedni kartici pol širine sta v isti vrstici. */
 /** Ali je kartica polovične širine (tudi v kompaktnem prikazu). */
 fun isHalf(d: DashboardItem, compact: Boolean) =
-    d.size == TileSize.HALF || (compact && d.size == TileSize.FULL && d.kind != WidgetKind.KEY_BARS)
+    d.kind != WidgetKind.DRIVETRAIN && (d.size == TileSize.HALF || (compact && d.size == TileSize.FULL && d.kind != WidgetKind.KEY_BARS))
 
 fun dashboardRows(items: List<DashboardItem>, compact: Boolean = false): List<List<DashboardItem>> {
     // kompakten prikaz (FS-UI-10): kartice cele širine se obnašajo kot pol širine; velike ostanejo velike
@@ -382,12 +394,8 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
     private fun loadDashboard(): List<DashboardItem> {
         val raw = prefs.getString(vk("dashboard"), null) ?: return defaultDashboard()
         val list = parseDashboard(raw) ?: return defaultDashboard()
-        // 2.0.0 (FS-DSH-10): stolpčni prikaz ključnih vrednosti se enkrat doda na vrh obstoječe prve strani
-        if (!prefs.getBoolean(vk("barsAdded"), false)) {
-            prefs.edit().putBoolean(vk("barsAdded"), true).apply()
-            if (list.none { it.kind == WidgetKind.KEY_BARS }) return (listOf(DashboardItem(kind = WidgetKind.KEY_BARS)) + list).also { writeDashboard(it) }
-        }
-        return list
+        // stalni kartici se vrneta tudi, če ju je uporabnik v starejši različici odstranil
+        return withPinned(list).also { if (it.size != list.size) writeDashboard(it) }
     }
 
     private fun parseDashboard(raw: String): List<DashboardItem>? {
@@ -558,6 +566,7 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
 
         fun defaultDashboard() = listOf(
             DashboardItem(kind = WidgetKind.KEY_BARS),
+            DashboardItem(kind = WidgetKind.DRIVETRAIN),
             DashboardItem(pid = PidKeys.RPM, display = DisplayMode.AUTO),
             DashboardItem(pid = PidKeys.SPEED, display = DisplayMode.NUMBER),
             DashboardItem(pid = PidKeys.COOLANT, display = DisplayMode.BAR),

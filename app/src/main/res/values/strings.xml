@@ -32,13 +32,12 @@
     <string name="status_failed">Povezava ni uspela</string>
     <string name="status_disconnected">Ni povezave</string>
 
-    <string name="dash_hint">Kartice uredite s svinčnikom desno.</string>
+    <string name="dash_hint">Kartico pridržite in povlecite, da jo premaknete. Ostalo uredite s svinčnikom.</string>
+    <string name="drag_hint">Vrednost pridržite in povlecite, da spremenite vrstni red.</string>
     <string name="dash_editing_hint">Urejanje: vrstni red, oblika prikaza, dodajanje in odstranjevanje.</string>
     <string name="edit_dashboard">Uredi prvo stran</string>
     <string name="dash_empty_title">Vozilo ni povezano</string>
     <string name="dash_empty_text">Priključite adapter ELM327 in se povežite pod Vozilo, da vidite žive vrednosti.</string>
-    <string name="dash_none_title">Prva stran je prazna</string>
-    <string name="dash_none_text">Dodajte senzorje ali rezultate meritev, ki jih želite videti.</string>
     <string name="display_number">Digitalno</string>
     <string name="display_chart">Graf</string>
     <string name="display_gauge">Oboje</string>
@@ -175,7 +174,7 @@
     <string name="disclaimer_text">Prikazani podatki in razlage so informativni. Vrednosti so odvisne od vozila in adapterja; za diagnozo in popravila se obrnite na servis. Aplikacija ni nadomestilo za opozorilne lučke vozila.</string>
     <string name="privacy_text">Zasebnost: nastavitve in rezultati meritev ostanejo samo na tem telefonu. Internet aplikacija uporabi le za dvoje: ko pri podatkih vozila pritisnete iskanje na spletu (pošlje samo VIN ali znamko, model in letnik) in za preverjanje ter prenos nove različice z GitHuba (podatkov o vas ali vozilu ne pošlje; izklopite ga lahko v Nastavitvah).</string>
     <string name="whats_new_title">Kaj je novega v %1$s</string>
-    <string name="whats_new_text">Novo v 2.1.7:\n• Rekordi navora in moči s krivuljo, beleženje tudi v ozadju; pri hibridu še elektromotor in skupna moč\n• Delovanje v ozadju z zvočnim opozorilom ob nevarni vrednosti\n• Servisna knjižica z opomniki\n• Dnevnik čiščenja filtra delcev (dizel)\n• Stroški vožnje\n• Poročilo PDF o vozilu\n• Varnostna kopija v datoteko\n• Terminal za ukaze (samo branje)</string>
+    <string name="whats_new_text">Novo v 2.1.8:\n• Stolpci ključnih vrednosti (temperature …) in slika vozila z motorjem so vedno na prvi strani, v vseh videzih\n• Kartico ali vrednost pridržite s prstom in jo premaknite\n• Senzorji ne izginejo več, ko avto nekaj časa ne odgovori (npr. ugasnjen kontakt)</string>
     <string name="licenses_title">Odprtokodne knjižnice</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) in Kotlin / kotlinx.coroutines – licenca Apache 2.0. Grafi in merilniki so lastna izvedba. Aplikacija je brezplačna in ne vsebuje oglasov ali sledilnikov.</string>
     <string name="category_all">Vse</string>

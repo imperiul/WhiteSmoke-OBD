@@ -1,9 +1,7 @@
 # WhiteSmoke OBD – user guide
 
-> This guide covers version 2.1.7. New in this version: torque and power records (on hybrids also the electric motor and
-> combined power), running in the background with a sound alert, a service book, a particulate filter log, trip costs, a PDF
-> report, backup to a file and a command terminal.
-> See the release notes on GitHub for the full list.
+> This guide covers version 2.1.8. New in this version: the key values (temperatures …) and the picture of the car with its
+> engine are always on the home screen, and you change the order by holding and dragging.
 
 ## 1. What is WhiteSmoke OBD
 
@@ -24,7 +22,7 @@ Every value has a short explanation of what it means and which values are normal
 This section describes Android. For the **iPhone**, see chapter 11. Step-by-step instructions for both, with
 screens to expect and troubleshooting, are also in `INSTALL.md` on the project's GitHub page.
 
-1. Download `WhiteSmokeOBD-2.1.7-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
+1. Download `WhiteSmokeOBD-2.1.8-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
    cloud …).
 2. Open it. The phone asks you to allow "Install unknown apps" for the app you opened the file with (e.g. Files) –
    allow it.
@@ -137,13 +135,16 @@ the default. Tapping a tile opens the sensor page (chapter 4).
 
 ### 3.2 Custom cards
 
-With this look My view is entirely yours: it shows only the cards you choose.
+With this look you build My view yourself: besides the two fixed cards below it shows only the cards you choose.
 
 - **Key values** (at the top): up to six of the most important values as horizontal bars – oil and coolant
   temperature, battery voltage, boost pressure (turbo), intake air temperature, fuel level; on hybrids the charge of the
   main battery comes first. The light green band is the normal range, the dark vertical line the current value; colour,
   icon and text show the state (within range / below range / above range).
-- **Quick remove:** every card has an **×** button at the top right. The card disappears and an **Undo** strip appears
+- **Always there:** the key value bars (temperatures …) and the picture of the car with its engine are always on the home
+  screen, in every look. You can move them, but not remove them.
+- **Move with your finger:** hold a card (or a value in *Clear status* and *Cockpit*) and drag it to a new place.
+- **Quick remove:** every other card has an **×** button at the top right. The card disappears and an **Undo** strip appears
   at the bottom for a few seconds in case you made a mistake.
 - **Edit:** tap the pencil at the top right. For every card you can:
   - change the **display**: *As in general setting* (default), *Digital* (large number, min/max of this session and a

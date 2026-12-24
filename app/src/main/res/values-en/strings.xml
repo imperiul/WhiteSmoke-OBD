@@ -31,13 +31,12 @@
     <string name="status_failed">Connection failed</string>
     <string name="status_disconnected">Not connected</string>
 
-    <string name="dash_hint">Edit cards with the pencil on the right.</string>
+    <string name="dash_hint">Hold and drag a card to move it. Edit the rest with the pencil.</string>
+    <string name="drag_hint">Hold and drag a value to change the order.</string>
     <string name="dash_editing_hint">Editing: order, display style, add and remove.</string>
     <string name="edit_dashboard">Edit dashboard</string>
     <string name="dash_empty_title">No vehicle connected</string>
     <string name="dash_empty_text">Plug in an ELM327 adapter and connect under Vehicle to see live values.</string>
-    <string name="dash_none_title">The dashboard is empty</string>
-    <string name="dash_none_text">Add the sensors or measurement results you want to see.</string>
     <string name="display_number">Digital</string>
     <string name="display_chart">Chart</string>
     <string name="display_gauge">Both</string>
@@ -174,7 +173,7 @@
     <string name="disclaimer_text">Displayed data and explanations are informative. Values depend on the vehicle and adapter; for diagnosis and repairs consult a workshop. The app does not replace the vehicle\'s warning lights.</string>
     <string name="privacy_text">Privacy: settings and measurement results stay on this phone only. The app uses the internet for two things only: when you press an online lookup in the vehicle details (it sends only the VIN or the make, model and year), and to check for and download a new version from GitHub (no data about you or the car is sent; you can turn it off in Settings).</string>
     <string name="whats_new_title">What\'s new in %1$s</string>
-    <string name="whats_new_text">New in 2.1.7:\n• Torque and power records with the curve, recorded in the background too; on hybrids also the electric motor and combined power\n• Keeps working in the background, with a sound alert for dangerous values\n• Service book with reminders\n• Diesel particulate filter cleaning log\n• Trip costs\n• PDF report of the vehicle\n• Backup to a file\n• Command terminal (read only)</string>
+    <string name="whats_new_text">New in 2.1.8:\n• Key value bars (temperatures …) and the picture of the car and engine are always on the home screen, in every look\n• Hold a card or value with your finger and move it\n• Sensors no longer disappear when the car stops answering for a while (e.g. ignition off)</string>
     <string name="licenses_title">Open-source libraries</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) and Kotlin / kotlinx.coroutines – Apache 2.0 licence. Charts and gauges are custom-built. The app is free and contains no ads or trackers.</string>
     <string name="category_all">All</string>

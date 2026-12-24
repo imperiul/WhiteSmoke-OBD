@@ -29,13 +29,12 @@
     <string name="status_connecting">Łączenie … %1$s</string>
     <string name="status_failed">Połączenie nieudane</string>
     <string name="status_disconnected">Brak połączenia</string>
-    <string name="dash_hint">Edytuj karty ołówkiem po prawej.</string>
+    <string name="dash_hint">Przytrzymaj kartę i przeciągnij, aby ją przenieść. Resztę edytuj ołówkiem.</string>
+    <string name="drag_hint">Przytrzymaj wartość i przeciągnij, aby zmienić kolejność.</string>
     <string name="dash_editing_hint">Edycja: kolejność, wyświetlanie, dodawanie i usuwanie.</string>
     <string name="edit_dashboard">Edytuj ekran główny</string>
     <string name="dash_empty_title">Brak połączonego pojazdu</string>
     <string name="dash_empty_text">Podłącz adapter ELM327 i połącz się w zakładce Pojazd, aby zobaczyć wartości na żywo.</string>
-    <string name="dash_none_title">Ekran główny jest pusty</string>
-    <string name="dash_none_text">Dodaj czujniki lub wyniki pomiarów, które chcesz widzieć.</string>
     <string name="display_number">Cyfrowo</string>
     <string name="display_chart">Wykres</string>
     <string name="display_gauge">Oba</string>
@@ -167,7 +166,7 @@
     <string name="disclaimer_text">Wyświetlane dane i wyjaśnienia są orientacyjne. Wartości zależą od pojazdu i adaptera; w sprawie diagnozy i naprawy zwróć się do warsztatu. Aplikacja nie zastępuje kontrolek pojazdu.</string>
     <string name="privacy_text">Prywatność: ustawienia i wyniki pomiarów pozostają tylko na tym telefonie. Aplikacja korzysta z internetu tylko w dwóch celach: gdy naciśniesz wyszukiwanie online w danych pojazdu (wysyła tylko VIN lub markę, model i rok) oraz aby sprawdzić i pobrać nową wersję z GitHuba (bez danych o Tobie i aucie; można wyłączyć w Ustawieniach).</string>
     <string name="whats_new_title">Nowości w %1$s</string>
-    <string name="whats_new_text">Nowości w 2.1.7:\n• Rekordy momentu i mocy z krzywą, zapisywane także w tle; w hybrydach także silnik elektryczny i moc łączna\n• Działa w tle, z ostrzeżeniem dźwiękowym o niebezpiecznych wartościach\n• Książka serwisowa z przypomnieniami\n• Dziennik wypalania filtra cząstek stałych (diesel)\n• Koszty jazdy\n• Raport PDF o pojeździe\n• Kopia zapasowa w pliku\n• Terminal poleceń (tylko odczyt)</string>
+    <string name="whats_new_text">Nowości w 2.1.8:\n• Paski najważniejszych wartości (temperatury …) oraz rysunek samochodu i silnika są zawsze na ekranie głównym, w każdym wyglądzie\n• Przytrzymaj kartę lub wartość palcem i przenieś ją\n• Czujniki nie znikają już, gdy samochód przez chwilę nie odpowiada (np. wyłączony zapłon)</string>
     <string name="licenses_title">Biblioteki open source</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) oraz Kotlin / kotlinx.coroutines – licencja Apache 2.0. Wykresy i wskaźniki są wykonane samodzielnie. Aplikacja jest darmowa, bez reklam i śledzenia.</string>
     <string name="category_all">Wszystkie</string>

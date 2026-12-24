@@ -59,10 +59,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.data.DashboardItem
 import si.whitesmoke.obd.data.DisplayMode
+import si.whitesmoke.obd.data.PINNED
 import si.whitesmoke.obd.data.TileSize
 import si.whitesmoke.obd.data.WidgetKind
 import si.whitesmoke.obd.data.dashboardRows
@@ -92,6 +94,11 @@ import si.whitesmoke.obd.ui.components.GpsPermissionNotice
 import si.whitesmoke.obd.ui.components.HudDialog
 import si.whitesmoke.obd.ui.components.KeyBarsCard
 import si.whitesmoke.obd.ui.components.MinMaxRow
+import si.whitesmoke.obd.ui.components.moved
+import si.whitesmoke.obd.ui.components.rememberReorder
+import si.whitesmoke.obd.ui.components.reorderContainer
+import si.whitesmoke.obd.ui.components.reorderItem
+import si.whitesmoke.obd.ui.components.stepped
 import si.whitesmoke.obd.ui.components.SectionCard
 import si.whitesmoke.obd.ui.components.SensorGraph
 import si.whitesmoke.obd.ui.components.SensorInfoButton
@@ -104,12 +111,15 @@ import si.whitesmoke.obd.ui.theme.LocalStatus
 /** Moj pogled – prilagodljiva prva stran (FS-DSH-01 … -05). */
 @Composable
 fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> Unit = {}, goHybrid: () -> Unit = {}, goBody: () -> Unit = {}) {
-    val hv = rememberHvChoice(app)
     val bodyFamily = rememberBodyFamily(app)
     val body by app.obd.body.collectAsStateWithLifecycle()
     val supported by app.obd.supported.collectAsStateWithLifecycle()
     val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
-    val items by app.settings.dashboard.collectAsStateWithLifecycle()
+    val stored by app.settings.dashboard.collectAsStateWithLifecycle()
+    // vrstni red med premikanjem s prstom (FS-DSH-17); shrani se, ko uporabnik prst dvigne
+    var order by remember { mutableStateOf<List<DashboardItem>?>(null) }
+    LaunchedEffect(stored) { order = null }
+    val items = order ?: stored
     val values by app.obd.values.collectAsStateWithLifecycle()
     val state by app.obd.state.collectAsStateWithLifecycle()
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -135,9 +145,17 @@ fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> 
     LaunchedEffect(items) { app.obd.setCharted(items.filter { it.kind == WidgetKind.SENSOR }.mapNotNull { it.pid }.filterNot(PidKeys::isGps).toSet()) }
 
     fun save(newList: List<DashboardItem>) = app.settings.setDashboard(newList)
+    val reorder = rememberReorder(list, onMove = { a, b ->
+        val from = items.firstOrNull { it.id == a }; val to = items.firstOrNull { it.id == b }
+        if (from != null && to != null) {
+            order = items.moved(from, to)
+            // seznam ne sme slediti kartici, ki je bila prva na zaslonu
+            list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
+        }
+    }, onDrop = { order?.let { if (it != stored) save(it) else order = null } })
 
     LazyColumn(
-        state = list, modifier = Modifier.fillMaxSize(),
+        state = list, modifier = Modifier.fillMaxSize().reorderContainer(reorder),
         contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "header") {
@@ -180,32 +198,20 @@ fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> 
             }
         }
         if (state is ConnectionState.Connected && !editing) item(key = "health") { HealthBanner(app, goDiagnosis) }
-        // hibrid ali električno vozilo: dinamična slika pretoka energije (FS-TOY-01, FS-EV-05)
-        if (state is ConnectionState.Connected && !editing && hv != null) item(key = "hybrid") { HybridMiniCard(app, hv, goHybrid) }
         if (state is ConnectionState.Connected && !editing && body.usable(bodyFamily)) item(key = "body") { BodyEntryCard(goBody) }
-        if (items.isNotEmpty()) item(key = "estimated") { EstimatedRangesNotice() }
+        item(key = "estimated") { EstimatedRangesNotice() }
         if (items.any { it.pid?.let(PidKeys::isGps) == true }) {
             item(key = "gps") { GpsPermissionNotice(app) }
         }
-        if (items.isEmpty()) {
-            item(key = "none") {
-                SectionCard { EmptyState(Icons.Filled.Add, stringResource(R.string.dash_none_title), stringResource(R.string.dash_none_text)) {
-                    Button(onClick = { adding = true }) { Text(stringResource(R.string.add)) }
-                } }
-            }
-        }
         // dve zaporedni kartici pol širine sta v isti vrstici (FS-DSH-06)
         items(dashboardRows(shown, dashSettings.compact), key = { row -> row.joinToString(",") { it.id } }) { row ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.zIndex(if (row.any { it.id == reorder.dragging }) 1f else 0f).fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { item ->
                     DashboardCard(
-                        Modifier.weight(1f).fillMaxHeight(),
-                        app, item, values, editing, canUp = item != items.first(), canDown = item != items.last(),
+                        Modifier.weight(1f).fillMaxHeight().reorderItem(reorder, item.id) { save(items.stepped(item, it)) },
+                        app, item, goHybrid, values, editing, canUp = item != items.first(), canDown = item != items.last(),
                         onChange = { changed -> save(items.map { if (it.id == changed.id) changed else it }) },
-                        onMove = { dir ->
-                            val i = items.indexOf(item); val j = i + dir
-                            if (j in items.indices) save(items.toMutableList().apply { add(j, removeAt(i)) })
-                        },
+                        onMove = { dir -> save(items.stepped(item, dir)) },
                         onRemove = { save(items - item) },
                         onQuickRemove = { undo = items; save(items - item) },
                     )
@@ -222,13 +228,17 @@ fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> 
 @Composable
 private fun DashboardCard(
     modifier: Modifier,
-    app: AppServices, item: DashboardItem, values: Map<Int, LiveValue>, editing: Boolean, canUp: Boolean, canDown: Boolean,
+    app: AppServices, item: DashboardItem, goHybrid: () -> Unit, values: Map<Int, LiveValue>, editing: Boolean, canUp: Boolean, canDown: Boolean,
     onChange: (DashboardItem) -> Unit, onMove: (Int) -> Unit, onRemove: () -> Unit, onQuickRemove: () -> Unit,
 ) {
     // hitra odstranitev (FS-DSH-11): majhen gumb × v kotu kartice, brez vstopa v urejanje; »Razveljavi« na vrhu
     Box(modifier) {
-    SectionCard(Modifier.fillMaxSize()) {
+    if (item.kind == WidgetKind.DRIVETRAIN) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        DriveSection(app, goHybrid)
+        if (editing) EditPanel { MoveRow(canUp, canDown, onMove, null) }
+    } else SectionCard(Modifier.fillMaxSize()) {
         when (item.kind) {
+            WidgetKind.DRIVETRAIN -> Unit // ima svoj razdelek
             WidgetKind.SENSOR -> {
                 val def = item.pid?.let { PidCatalog[it] } ?: return@SectionCard
                 SensorWidget(app, def, values[def.key], item) { w -> onChange(item.copy(windowS = w)) }
@@ -242,12 +252,7 @@ private fun DashboardCard(
             WidgetKind.TORQUE_POWER -> si.whitesmoke.obd.ui.components.TorquePowerCard(app)
         }
         if (editing) EditPanel {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { onMove(-1) }, enabled = canUp) { Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.move_up)) }
-                IconButton(onClick = { onMove(1) }, enabled = canDown) { Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.move_down)) }
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = onRemove) { Icon(Icons.Filled.Delete, stringResource(R.string.remove)) }
-            }
+            MoveRow(canUp, canDown, onMove, onRemove.takeIf { item.kind !in PINNED })
             Text(stringResource(R.string.edit_size), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TileSize.entries.forEach { s ->
@@ -269,7 +274,8 @@ private fun DashboardCard(
             }
         }
     }
-    if (!editing) Box(
+    // stolpci in slika pogona sta na prvi strani vedno, zato nimata gumba ×
+    if (!editing && item.kind !in PINNED) Box(
         Modifier.align(Alignment.TopEnd).padding(2.dp).size(30.dp).clip(CircleShape)
             .clickable(onClickLabel = stringResource(R.string.remove_from_view), onClick = onQuickRemove),
         contentAlignment = Alignment.Center,
@@ -280,6 +286,16 @@ private fun DashboardCard(
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Filled.Close, stringResource(R.string.remove_from_view), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
+    }
+}
+
+@Composable
+private fun MoveRow(canUp: Boolean, canDown: Boolean, onMove: (Int) -> Unit, onRemove: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { onMove(-1) }, enabled = canUp) { Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.move_up)) }
+        IconButton(onClick = { onMove(1) }, enabled = canDown) { Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.move_down)) }
+        Spacer(Modifier.weight(1f))
+        if (onRemove != null) IconButton(onClick = onRemove) { Icon(Icons.Filled.Delete, stringResource(R.string.remove)) }
     }
 }
 
@@ -459,10 +475,6 @@ private fun AddWidgetDialog(app: AppServices, existing: List<DashboardItem>, onD
                 item {
                     Text(stringResource(R.string.widget_last_brake),
                         Modifier.fillMaxWidth().clickable { onAdd(DashboardItem(kind = WidgetKind.LAST_BRAKE)) }.padding(vertical = 12.dp))
-                }
-                if (existing.none { it.kind == WidgetKind.KEY_BARS }) item {
-                    Text(stringResource(R.string.bars_title),
-                        Modifier.fillMaxWidth().clickable { onAdd(DashboardItem(kind = WidgetKind.KEY_BARS)) }.padding(vertical = 12.dp))
                 }
                 if (existing.none { it.kind == WidgetKind.BATTERY }) item {
                     Text(stringResource(R.string.bat_title),

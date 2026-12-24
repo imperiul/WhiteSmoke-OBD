@@ -883,6 +883,8 @@ class ObdManager {
         val r = s.exec(defs.first().command + if (useSuffix) "1" else "", effective.timeoutMs)
         if (r.status == ElmStatus.UNKNOWN_COMMAND && useSuffix) { suffixDisabled = true; return false }
         if (r.status == ElmStatus.NO_DATA) {
+            // senzor, ki je v tej povezavi že poslal vrednost, obstaja: avto molči le začasno (kontakt, start-stop), zato se ne skrije
+            if (defs.any { it.key in _values.value }) return false
             // po NO_DATA_LIMIT zaporednih NO DATA se senzor skrije in ne bere več (ne upočasnjuje ostalih)
             val n = (noData[pid] ?: 0) + 1
             noData[pid] = n

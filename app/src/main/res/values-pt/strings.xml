@@ -29,13 +29,12 @@
     <string name="status_connecting">A ligar … %1$s</string>
     <string name="status_failed">Falha na ligação</string>
     <string name="status_disconnected">Não ligado</string>
-    <string name="dash_hint">Edite os cartões com o lápis à direita.</string>
+    <string name="dash_hint">Mantenha premido um cartão e arraste para o mover. O resto edita-se com o lápis.</string>
+    <string name="drag_hint">Mantenha premido um valor e arraste para mudar a ordem.</string>
     <string name="dash_editing_hint">Edição: ordem, apresentação, adicionar e remover.</string>
     <string name="edit_dashboard">Editar ecrã inicial</string>
     <string name="dash_empty_title">Nenhum veículo ligado</string>
     <string name="dash_empty_text">Ligue um adaptador ELM327 e estabeleça a ligação em Veículo para ver valores em tempo real.</string>
-    <string name="dash_none_title">O ecrã inicial está vazio</string>
-    <string name="dash_none_text">Adicione os sensores ou resultados de medição que quer ver.</string>
     <string name="display_number">Digital</string>
     <string name="display_chart">Gráfico</string>
     <string name="display_gauge">Ambos</string>
@@ -167,7 +166,7 @@
     <string name="disclaimer_text">Os dados e as explicações apresentados são indicativos. Os valores dependem do veículo e do adaptador; para diagnóstico e reparação, recorra a uma oficina. A app não substitui as luzes de aviso do veículo.</string>
     <string name="privacy_text">Privacidade: as definições e os resultados de medição ficam apenas neste telemóvel. A app só usa a internet para duas coisas: quando prime uma pesquisa online nos dados do veículo (envia apenas o VIN ou a marca, o modelo e o ano) e para verificar e transferir uma nova versão do GitHub (sem dados sobre si ou o carro; pode desativar nas Definições).</string>
     <string name="whats_new_title">Novidades na %1$s</string>
-    <string name="whats_new_text">Novidades na 2.1.7:\n• Recordes de binário e potência com a curva, registados também em segundo plano; nos híbridos também o motor elétrico e a potência total\n• Funciona em segundo plano, com alerta sonoro para valores perigosos\n• Livro de manutenção com lembretes\n• Registo da limpeza do filtro de partículas (diesel)\n• Custo das viagens\n• Relatório PDF do veículo\n• Cópia de segurança num ficheiro\n• Terminal de comandos (só leitura)</string>
+    <string name="whats_new_text">Novidades na 2.1.8:\n• As barras dos valores principais (temperaturas …) e a imagem do carro e do motor estão sempre no ecrã inicial, em todos os aspetos\n• Mantenha premido um cartão ou valor com o dedo e mova-o\n• Os sensores já não desaparecem quando o carro deixa de responder por algum tempo (p. ex., ignição desligada)</string>
     <string name="licenses_title">Bibliotecas de código aberto</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) e Kotlin / kotlinx.coroutines – licença Apache 2.0. Gráficos e mostradores são feitos à medida. A app é gratuita e não tem publicidade nem rastreamento.</string>
     <string name="category_all">Todos</string>

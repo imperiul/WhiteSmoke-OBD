@@ -29,13 +29,12 @@
     <string name="status_connecting">Connexion … %1$s</string>
     <string name="status_failed">Échec de la connexion</string>
     <string name="status_disconnected">Non connecté</string>
-    <string name="dash_hint">Modifiez les cartes avec le crayon à droite.</string>
+    <string name="dash_hint">Maintenez une carte et faites-la glisser pour la déplacer. Le reste se modifie avec le crayon.</string>
+    <string name="drag_hint">Maintenez une valeur et faites-la glisser pour changer l’ordre.</string>
     <string name="dash_editing_hint">Modification : ordre, affichage, ajout et suppression.</string>
     <string name="edit_dashboard">Modifier l’accueil</string>
     <string name="dash_empty_title">Aucun véhicule connecté</string>
     <string name="dash_empty_text">Branchez un adaptateur ELM327 et connectez-vous dans Véhicule pour voir les valeurs en direct.</string>
-    <string name="dash_none_title">L’accueil est vide</string>
-    <string name="dash_none_text">Ajoutez les capteurs ou résultats de mesure que vous voulez voir.</string>
     <string name="display_number">Numérique</string>
     <string name="display_chart">Graphique</string>
     <string name="display_gauge">Les deux</string>
@@ -167,7 +166,7 @@
     <string name="disclaimer_text">Les données et explications affichées sont indicatives. Les valeurs dépendent du véhicule et de l’adaptateur ; pour le diagnostic et les réparations, adressez-vous à un garage. L’application ne remplace pas les voyants du véhicule.</string>
     <string name="privacy_text">Confidentialité : les réglages et résultats de mesure restent uniquement sur ce téléphone. L’application n’utilise Internet que pour deux choses : la recherche en ligne que vous lancez dans les données du véhicule (elle n’envoie que le VIN ou la marque, le modèle et l’année) et la vérification et le téléchargement d’une nouvelle version depuis GitHub (aucune donnée sur vous ou la voiture ; désactivable dans les Réglages).</string>
     <string name="whats_new_title">Nouveautés de %1$s</string>
-    <string name="whats_new_text">Nouveau dans la 2.1.7 :\n• Records de couple et de puissance avec la courbe, enregistrés aussi en arrière-plan ; sur les hybrides, aussi le moteur électrique et la puissance totale\n• Fonctionne en arrière-plan, avec alerte sonore en cas de valeur dangereuse\n• Carnet d’entretien avec rappels\n• Journal de régénération du filtre à particules (diesel)\n• Coût des trajets\n• Rapport PDF du véhicule\n• Sauvegarde dans un fichier\n• Terminal de commandes (lecture seule)</string>
+    <string name="whats_new_text">Nouveau dans la 2.1.8 :\n• Les barres des valeurs clés (températures …) et l’image de la voiture et du moteur sont toujours sur l’écran d’accueil, dans chaque présentation\n• Maintenez une carte ou une valeur avec le doigt et déplacez-la\n• Les capteurs ne disparaissent plus quand la voiture ne répond pas pendant un moment (p. ex. contact coupé)</string>
     <string name="licenses_title">Bibliothèques open source</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) et Kotlin / kotlinx.coroutines – licence Apache 2.0. Les graphiques et cadrans sont développés sur mesure. L’application est gratuite, sans publicité ni traceur.</string>
     <string name="category_all">Tous</string>

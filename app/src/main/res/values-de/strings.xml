@@ -29,13 +29,12 @@
     <string name="status_connecting">Verbinde … %1$s</string>
     <string name="status_failed">Verbindung fehlgeschlagen</string>
     <string name="status_disconnected">Nicht verbunden</string>
-    <string name="dash_hint">Karten mit dem Stift rechts bearbeiten.</string>
+    <string name="dash_hint">Karte gedrückt halten und ziehen, um sie zu verschieben. Alles Weitere mit dem Stift.</string>
+    <string name="drag_hint">Wert gedrückt halten und ziehen, um die Reihenfolge zu ändern.</string>
     <string name="dash_editing_hint">Bearbeiten: Reihenfolge, Anzeige, hinzufügen und entfernen.</string>
     <string name="edit_dashboard">Startseite bearbeiten</string>
     <string name="dash_empty_title">Kein Fahrzeug verbunden</string>
     <string name="dash_empty_text">Stecken Sie einen ELM327-Adapter ein und verbinden Sie ihn unter Fahrzeug, um Live-Werte zu sehen.</string>
-    <string name="dash_none_title">Die Startseite ist leer</string>
-    <string name="dash_none_text">Fügen Sie die Sensoren oder Messergebnisse hinzu, die Sie sehen möchten.</string>
     <string name="display_number">Digital</string>
     <string name="display_chart">Diagramm</string>
     <string name="display_gauge">Beides</string>
@@ -167,7 +166,7 @@
     <string name="disclaimer_text">Angezeigte Daten und Erklärungen dienen nur zur Information. Werte hängen vom Fahrzeug und Adapter ab; für Diagnose und Reparaturen wenden Sie sich an eine Werkstatt. Die App ersetzt nicht die Warnleuchten des Fahrzeugs.</string>
     <string name="privacy_text">Datenschutz: Einstellungen und Messergebnisse bleiben nur auf diesem Telefon. Das Internet nutzt die App nur für zwei Dinge: wenn Sie in den Fahrzeugdaten die Online-Suche drücken (gesendet werden nur die FIN oder Marke, Modell und Baujahr) und um eine neue Version auf GitHub zu prüfen und zu laden (keine Daten über Sie oder das Auto; in den Einstellungen abschaltbar).</string>
     <string name="whats_new_title">Neu in %1$s</string>
-    <string name="whats_new_text">Neu in 2.1.7:\n• Drehmoment- und Leistungsrekorde mit Kurve, auch im Hintergrund aufgezeichnet; beim Hybrid auch Elektromotor und Gesamtleistung\n• Läuft im Hintergrund weiter, mit akustischer Warnung bei gefährlichen Werten\n• Serviceheft mit Erinnerungen\n• Protokoll der Partikelfilter-Reinigung (Diesel)\n• Fahrtkosten\n• PDF-Bericht zum Fahrzeug\n• Sicherung in eine Datei\n• Befehlsterminal (nur Lesen)</string>
+    <string name="whats_new_text">Neu in 2.1.8:\n• Balken der wichtigsten Werte (Temperaturen …) und das Bild von Fahrzeug und Motor sind immer auf der Startseite, in jeder Ansicht\n• Karte oder Wert mit dem Finger gedrückt halten und verschieben\n• Sensoren verschwinden nicht mehr, wenn das Auto eine Weile nicht antwortet (z. B. Zündung aus)</string>
     <string name="licenses_title">Open-Source-Bibliotheken</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) und Kotlin / kotlinx.coroutines – Apache-2.0-Lizenz. Diagramme und Anzeigen sind selbst entwickelt. Die App ist kostenlos und enthält keine Werbung und keine Tracker.</string>
     <string name="category_all">Alle</string>
