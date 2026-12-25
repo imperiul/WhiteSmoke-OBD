@@ -68,6 +68,7 @@ enum class Basis(val estimate: Boolean, val text: Int) {
     ODOMETER(true, R.string.est_odometer),
     DPF_LOG(true, R.string.est_dpf_log),
     EV_SHARE(false, R.string.est_ev_share),
+    LIFETIME_SPEED(false, R.string.est_life_speed),
     ;
 
     companion object {

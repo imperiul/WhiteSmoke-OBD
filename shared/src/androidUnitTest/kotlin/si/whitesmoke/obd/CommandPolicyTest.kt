@@ -44,9 +44,15 @@ class ToyotaPolicyTest {
         listOf("ATSH7D2", "ATSH747", "ATSH7B0", "ATSH780", "ATSH7C0", "ATSH7C4", "ATSH7DF", "ATCRA7DA", "ATCRA74F", "ATCRA7B8", "ATAR").forEach {
             assertTrue("mora biti dovoljen: $it", CommandPolicy.isAllowed(it))
         }
-        listOf("ATSH7F0", "ATSH7F1", "ATSH750", "ATSH18DA10F1", "ATSH", "ATCRA", "ATCRA7F8", "ATCEA2A", "ATFCSH7D2", "ATWS").forEach {
+        listOf("ATSH7F0", "ATSH7F1", "ATSH755", "ATSH18DA10F1", "ATSH", "ATCRA", "ATCRA7F8", "ATCEAFF", "ATFCSH7D2", "ATWS").forEach {
             assertFalse("mora biti zavrnjen: $it", CommandPolicy.isAllowed(it))
         }
+    }
+
+    /** 750 (tipala tlaka v kolesih): odprto z odločitvijo lastnika 24. 12. 2026 – le branje iz CarCatalog */
+    @Test fun tyreUnitIsReadOnly() {
+        assertTrue(CommandPolicy.isAllowed("ATSH750"))
+        listOf("2EF190", "14FFFFFF", "19020D", "1003", "2701", "3001", "2F0101", "04", "22F190").forEach { assertFalse(it, CommandPolicy.isAllowed(it, null, "750")) }
     }
 
     @Test fun mode22OnlyFromCatalogueOfSelectedEcu() {

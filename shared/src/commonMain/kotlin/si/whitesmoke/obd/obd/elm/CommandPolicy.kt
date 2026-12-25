@@ -2,6 +2,7 @@ package si.whitesmoke.obd.obd.elm
 
 import si.whitesmoke.obd.i18n.tr
 import si.whitesmoke.obd.obd.body.BodyCatalog
+import si.whitesmoke.obd.obd.car.CarCatalog
 import si.whitesmoke.obd.obd.ev.HvCatalog
 import si.whitesmoke.obd.obd.modules.ModuleCatalog
 import si.whitesmoke.obd.obd.toyota.ToyotaEcu
@@ -38,6 +39,10 @@ import si.whitesmoke.obd.obd.toyota.ToyotaHybridCatalog
  *    na njih le branje napak "19020D" (UDS), na naslovih OBD 7E0–7E7 še "03"; brisanja tu ni. Za drugo vodilo
  *    (MS-CAN, Ford / Mazda) nastavitev adapterja "STP53" (le čip STN; kloni vrnejo »?«), nazaj z ATSP6/8.
  *
+ *  - podatki več krmilnikov (kilometri, pnevmatike, akumulator, olje, motor …; zahteva lastnika 24. 12. 2026, FS-KRM):
+ *    naslovi in ukazi Mode 21 / 22 samo iz [CarCatalog] in samo za TRENUTNO izbrani krmilnik; nastavitvi adapterja ATCEA
+ *    (razširjeni naslov) in ATTA (naslov testerja) le z vrednostmi iz istega seznama.
+ *
  * Brisanje napak (edina izjema od branja) je dovoljeno le z izrecnim dovoljenjem [ClearPermit], ki ga ustvari samo
  * [si.whitesmoke.obd.obd.ObdManager] po dvojni potrditvi uporabnika:
  *  - "04" na privzetem naslovu (krmilnik motorja – odločitev 7. 12. 2026, FS-DTC-09),
@@ -53,7 +58,7 @@ object CommandPolicy {
         "ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0", "ATI", "ATRV", "ATDPN",
         "ATAT0", "ATAT1", "ATAT2", "AT@1", "ATAR",
         "STI", "STDI", ModuleCatalog.MS_CAN,
-        "ATSP6", "ATSP7", "ATSP8", "ATSP9", "ATFCSD300000", "ATFCSM0", "ATFCSM1",
+        "ATSP6", "ATSP7", "ATSP8", "ATSP9", "ATFCSD300000", "ATFCSM0", "ATFCSM1", "ATCEA",
     )
     private val atTimeout = Regex("^ATST[0-9A-F]{2}$")
     private val mode01 = Regex("^01[0-9A-F]{2}[1-9]?$")
@@ -71,8 +76,8 @@ object CommandPolicy {
     /** privzeti (funkcionalni) naslov OBD za 29-bitni CAN */
     const val DEFAULT_HEADER_29 = "DB33F1"
 
-    private val headers = ToyotaEcu.entries.map { it.tx }.toSet() + HvCatalog.allowed.keys + BodyCatalog.allowed.keys + ModuleCatalog.headers + DEFAULT_HEADER + DEFAULT_HEADER_29
-    private val receive = ToyotaEcu.entries.map { it.rx }.toSet() + HvCatalog.receive + BodyCatalog.receive + ModuleCatalog.receive
+    private val headers = ToyotaEcu.entries.map { it.tx }.toSet() + HvCatalog.allowed.keys + BodyCatalog.allowed.keys + ModuleCatalog.headers + CarCatalog.allowed.keys + DEFAULT_HEADER + DEFAULT_HEADER_29
+    private val receive = ToyotaEcu.entries.map { it.rx }.toSet() + HvCatalog.receive + BodyCatalog.receive + ModuleCatalog.receive + CarCatalog.receive
 
     /** branje napak na drugih krmilnikih (le, ko je izbran krmilnik iz [ToyotaEcu]) */
     private val ecuReadCodes = setOf("19020D", "13")
@@ -98,10 +103,14 @@ object CommandPolicy {
         if (c.startsWith("ATSH")) return c.removePrefix("ATSH") in headers
         if (c.startsWith("ATCRA")) return c.removePrefix("ATCRA") in receive
 
-        if (c.startsWith("ATFCSH")) return c.removePrefix("ATFCSH") .let { it in HvCatalog.flowHeaders || it in BodyCatalog.flowHeaders }
-        if (c.startsWith("ATCP")) return c.removePrefix("ATCP") .let { it in HvCatalog.priorities || it in BodyCatalog.priorities }
+        if (c.startsWith("ATFCSH")) return c.removePrefix("ATFCSH") .let { it in HvCatalog.flowHeaders || it in BodyCatalog.flowHeaders || it in CarCatalog.flowHeaders }
+        if (c.startsWith("ATCP")) return c.removePrefix("ATCP") .let { it in HvCatalog.priorities || it in BodyCatalog.priorities || it in CarCatalog.priorities }
+        if (c.startsWith("ATCEA")) return c.removePrefix("ATCEA") in CarCatalog.extended
+        if (c.startsWith("ATTA")) return c.removePrefix("ATTA") in CarCatalog.testers
+        if (c.startsWith("ATFCSD")) return c.removePrefix("ATFCSD").let { it.endsWith("300000") && it.removeSuffix("300000") in CarCatalog.extended }
 
         if (header != null && BodyCatalog.allowed[header]?.contains(c) == true) return true // stanje naprav: le naštete poizvedbe
+        if (header != null && CarCatalog.allowed[header]?.contains(c) == true) return true // podatki krmilnikov: le naštete poizvedbe
         if (header != null && ModuleCatalog.allows(header, c)) return true // napake krmilnikov drugih znamk: le branje
         HvCatalog.allowed[header]?.let { return c in it } // električna in hibridna vozila: le naštete poizvedbe
         val default = header == null || header == DEFAULT_HEADER || header == DEFAULT_HEADER_29

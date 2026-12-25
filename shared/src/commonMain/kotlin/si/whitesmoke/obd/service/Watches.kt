@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import si.whitesmoke.obd.obd.car.CarChecks
 import si.whitesmoke.obd.data.SettingsRepository
 import si.whitesmoke.obd.health.HealthKeys
 import si.whitesmoke.obd.health.HealthMonitor
@@ -68,6 +69,7 @@ class CarLogWatch(private val obd: ObdManager, private val trip: TripWatch, priv
             var pending = 0.0
             var odoSeen = -1.0
             var live = false
+            var ecuSeen = -1.0
             while (true) {
                 delay(3_000)
                 val connected = obd.state.value is ConnectionState.Connected && obd.demoVehicle == null
@@ -85,6 +87,12 @@ class CarLogWatch(private val obd: ObdManager, private val trip: TripWatch, priv
                 pending += (total - lastTrip).takeIf { it > 0 } ?: 0.0
                 lastTrip = total
                 val a6 = v[ODOMETER]
+                // brez PID A6: števec iz krmilnikov, če se ti med seboj ujemajo; vmes se prišteva prevožena pot
+                val ecu = if (a6 != null) null else obd.car.value?.let { CarChecks.mileage(it.odometers) }?.takeIf { it.state == CarChecks.Mileage.MATCH || it.state == CarChecks.Mileage.ONE }?.referenceKm
+                if (ecu != null && ecu != ecuSeen) {
+                    ecuSeen = ecu; pending = 0.0
+                    settings.updateCarLog { it.copy(odoKm = ecu, odoMeasured = true) }
+                }
                 if (a6 != null && a6.timeMs > odoSeen && a6.value > 0) {
                     odoSeen = a6.timeMs; pending = 0.0
                     if (settings.carLog.value.odoKm != a6.value) settings.updateCarLog { it.copy(odoKm = a6.value, odoMeasured = true) }

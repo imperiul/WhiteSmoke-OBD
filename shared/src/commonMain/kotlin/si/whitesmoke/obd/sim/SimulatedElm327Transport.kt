@@ -1,5 +1,7 @@
 package si.whitesmoke.obd.sim
 
+import si.whitesmoke.obd.obd.car.CarFamily
+import si.whitesmoke.obd.obd.vin.VinDecoder
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.random.Random
@@ -31,6 +33,8 @@ class SimulatedElm327Transport(
     override val label: String = "Demo ELM327",
     /** obnašaj se kot OBDLink MX+ (čip STN): STI/STDI, ATAT2 in več PID-ov v eni poizvedbi */
     private val stn: Boolean = false,
+    /** znamka, po kateri odgovarjajo krmilniki (FS-KRM); privzeto po VIN, mešani demo kot Ford */
+    carFamily: CarFamily? = if (car == DemoCar.MIXED) CarFamily.FORD else CarFamily.of(car.vin?.let { VinDecoder.decode(it).make }),
 ) : ChannelTransport() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -60,6 +64,13 @@ class SimulatedElm327Transport(
     private val modules = SimModules(car, vehicle)
     /** adapter je preklopljen na vodilo MS-CAN (STP53, le čip STN) */
     private var ms = false
+    /** razširjeni naslov (ATCEA) */
+    private var ext: String? = null
+    val carData = SimCar(carFamily, car.electric)
+    /** false = poceni klon, ki razširjenega naslova (ATCEA) ne pozna */
+    var extendedSupported = true
+    /** naslov in ukaz vsake poizvedbe na izbrani krmilnik (za preizkuse) */
+    val sentTo = mutableListOf<String>()
 
     override suspend fun open() {}
 
@@ -102,6 +113,9 @@ class SimulatedElm327Transport(
             cmd.startsWith("ATSH") -> { header = cmd.removePrefix("ATSH").takeIf { it != "7DF" && it != "DB33F1" }; return listOf("OK") }
             cmd in listOf("ATSP6", "ATSP7", "ATSP8") -> { ms = false; return listOf("OK") }
             cmd == "STP53" -> return if (stn) { ms = true; listOf("OK") } else listOf("?")
+            cmd.startsWith("ATTA") -> return listOf("OK")
+            cmd.startsWith("ATCEA") && !extendedSupported -> return listOf("?")
+            cmd.startsWith("ATCEA") -> { ext = cmd.removePrefix("ATCEA").ifEmpty { null }; return listOf("OK") }
             cmd.startsWith("ATCRA") || cmd == "ATAR" || cmd.startsWith("ATFCS") || cmd.startsWith("ATCP") -> return listOf("OK")
         }
         header?.let { h -> return answerEcu(h, cmd) }
@@ -111,7 +125,7 @@ class SimulatedElm327Transport(
             return SimDiagnostics.answer(cmd)?.let { multi(it) } ?: listOf("NO DATA")
         }
         when {
-            cmd == "ATZ" -> { header = null; ms = false; echo = true; spaces = true; headers = false; searched = false; return listOf("", "ELM327 v2.1") }
+            cmd == "ATZ" -> { header = null; ext = null; ms = false; echo = true; spaces = true; headers = false; searched = false; return listOf("", "ELM327 v2.1") }
             stn && cmd == "STI" -> return listOf("STN2255 v5.6.19")
             stn && cmd == "STDI" -> return listOf("OBDLink MX+ r3.1.1")
             stn && cmd.startsWith("ATAT") -> return listOf("OK")
@@ -174,6 +188,14 @@ class SimulatedElm327Transport(
 
     /** Odgovori izbranega krmilnika (Toyota): Mode 22, napake, brisanje. */
     private fun answerEcu(h: String, cmd: String): List<String> {
+        if (!cmd.startsWith("AT")) sentTo += "$h $cmd"
+        // ostali izmišljeni krmilniki imajo prednost; podatki po znamki (FS-KRM) dopolnijo, česar ti ne poznajo
+        val known = if (ext == null) answerKnown(h, cmd) else listOf("NO DATA")
+        if (!car.protocol.startsWith("A6") || ms || (known != listOf("NO DATA") && !known.first().replace(" ", "").startsWith("7F"))) return known
+        return carData.answer(h, ext, cmd)?.let(::multi) ?: known
+    }
+
+    private fun answerKnown(h: String, cmd: String): List<String> {
         if (!car.toyota || h !in TOYOTA_HEADERS) {
             if (!car.protocol.startsWith("A6")) return listOf("NO DATA")
             if (!car.toyota) modules.answer(h, cmd, ms)?.let { return multi(it) }

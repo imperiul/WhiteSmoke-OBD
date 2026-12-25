@@ -31,10 +31,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
@@ -50,12 +53,12 @@ import si.whitesmoke.obd.ui.theme.Numerals
  * Shema pogona v obrisu avta (podoba »servisna risba«, odločitev lastnika 20. 12. 2026): avto od zgoraj, spredaj je
  * desno, sestavni deli kot na risbi iz servisnega priročnika. Energija teče po črtkani obarvani črti (rjavo gorivo,
  * modro elektrika, zeleno polnjenje); obarva se tudi gnana os. Narisano je le, kar vozilo ima in pošilja.
- * Risba je v enotah 400 × 230.
+ * Od 25. 12. 2026 (slike potrdil lastnik) ima avto stekla in luči, ob kolesih pa so vrednosti; pogleda »Kolesa« in
+ * »Temperature« sta v CarViews.kt. Risba je široka 400 enot, višina je odvisna od napisov ob kolesih.
  */
 private const val W = 400f
-private const val H = 230f
-private const val AX_R = 90f
-private const val AX_F = 310f
+internal const val AX_R = 93f
+internal const val AX_F = 311f
 
 /** Podatki za shemo motorja z notranjim izgorevanjem; null = vozilo tega ne pošilja (del se ne nariše ali ostane brez številke). */
 class CombustionParts(
@@ -70,14 +73,21 @@ class CombustionParts(
     val catC: Double?,
     val fuelPct: Double?,
     val volts: Double?,
+    val gear: Int? = null,
+    /** zasedenost filtra delcev (%), kot jo sporoča avto */
+    val sootPct: Double? = null,
 )
 
-private class Ink(val line: Color, val text: Color, val muted: Color, val hair: Color, val fill: Color, val tyre: Color, val track: Color)
+/** Vrednosti ob kolesih; vrstni red: spredaj levo, spredaj desno, zadaj levo, zadaj desno. null = tega kolesa avto ne pošlje. */
+class WheelLabels(val values: List<String?>, val unit: String, val low: List<Boolean> = List(4) { false }, val second: List<String?> = emptyList())
+
+internal class Ink(val line: Color, val text: Color, val muted: Color, val hair: Color, val fill: Color, val tyre: Color, val track: Color, val glass: Color, val bad: Color)
 
 @Composable
-private fun ink(): Ink {
+internal fun ink(): Ink {
     val cs = MaterialTheme.colorScheme
-    return Ink(cs.onSurface, cs.onSurface, cs.onSurfaceVariant, cs.outlineVariant, cs.surface, lerp(cs.outline, Color.Black, 0.35f), cs.surfaceVariant)
+    return Ink(cs.onSurface, cs.onSurface, cs.onSurfaceVariant, cs.outlineVariant, cs.surface, lerp(cs.outline, Color.Black, 0.35f), cs.surfaceVariant,
+        lerp(cs.surface, cs.primary, 0.12f), LocalStatus.current.danger)
 }
 
 /** Faza črtkanja: črte se premikajo v smeri pretoka, hitreje pri večji moči. */
@@ -96,9 +106,12 @@ private fun rememberPhase(speed: Float): Float {
     return phase
 }
 
-private class Pen(val scope: DrawScope, val u: Float, val m: TextMeasurer, val k: Ink, val phase: Float) {
-    fun o(x: Float, y: Float) = Offset(x * u, y * u)
-    fun path(vararg pts: Pair<Float, Float>) = Path().apply { pts.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x * u, y * u) else lineTo(x * u, y * u) } }
+internal class Pen(val scope: DrawScope, val u: Float, val m: TextMeasurer, val k: Ink, val phase: Float, val dy: Float) {
+    fun o(x: Float, y: Float) = Offset(x * u, (y + dy) * u)
+    fun path(vararg pts: Pair<Float, Float>) = Path().apply { pts.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x * u, (y + dy) * u) else lineTo(x * u, (y + dy) * u) } }
+    fun Path.move(x: Float, y: Float) = moveTo(x * u, (y + dy) * u)
+    fun Path.line(x: Float, y: Float) = lineTo(x * u, (y + dy) * u)
+    fun Path.quad(x: Float, y: Float, x2: Float, y2: Float) = quadraticTo(x * u, (y + dy) * u, x2 * u, (y2 + dy) * u)
 
     /** povezava: dejavna = debela črtkana v barvi, ki teče ([reverse] = proti smeri risanja); nedejavna = tanka siva */
     fun link(active: Boolean, color: Color, reverse: Boolean, vararg pts: Pair<Float, Float>) = with(scope) {
@@ -119,7 +132,32 @@ private class Pen(val scope: DrawScope, val u: Float, val m: TextMeasurer, val k
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, letterSpacing = (spacing * u / density / fontScale).sp)
         var tl = m.measure(t, style(px), maxLines = 1, softWrap = false)
         if (tl.size.width > maxW * u) tl = m.measure(t, style(px * maxW * u / tl.size.width), maxLines = 1, softWrap = false)
-        drawText(tl, topLeft = Offset(x * u - tl.size.width / 2f, y * u - tl.size.height / 2f))
+        drawText(tl, topLeft = Offset(x * u - tl.size.width / 2f, (y + dy) * u - tl.size.height / 2f))
+    }
+
+    /** številka z manjšo enoto; skupaj s središčem v (x, y) */
+    fun value(v: String, unit: String, x: Float, y: Float, px: Float, color: Color, maxW: Float = 90f, unitColor: Color = k.muted) = with(scope) {
+        fun measured(p: Float) = m.measure(buildAnnotatedString {
+            append(v)
+            if (unit.isNotEmpty()) withStyle(SpanStyle(fontSize = (maxOf(p * 0.62f, 9.5f) * u / density / fontScale).sp, fontWeight = FontWeight.Normal, color = unitColor)) { append(" $unit") }
+        }, Numerals.copy(fontSize = (p * u / density / fontScale).sp, color = color, fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false)
+        var tl = measured(px)
+        if (tl.size.width > maxW * u) tl = measured(px * maxW * u / tl.size.width)
+        drawText(tl, topLeft = Offset(x * u - tl.size.width / 2f, (y + dy) * u - tl.size.height / 2f))
+    }
+
+    /** drobno ime in pod njim vrednost */
+    fun caption(label: String, v: String, unit: String, x: Float, y: Float, color: Color = k.text, maxW: Float = 76f, px: Float = 16f) {
+        text(label.uppercase(), x, y, 9.5f, k.muted, maxW)
+        value(v, unit, x, y + 14f, px, color, maxW)
+    }
+
+    /** posoda, napolnjena do [pct] (rezervoar, filter delcev) */
+    fun tank(x: Float, y: Float, w: Float, h: Float, pct: Double, fill: Color, label: String) = with(scope) {
+        box(x, y, w, h)
+        drawRect(fill.copy(alpha = 0.3f), o(x + 3f, y + 3f), Size((w - 6f) * (pct / 100).toFloat().coerceIn(0f, 1f) * u, (h - 6f) * u))
+        value(Fmt.num(pct, 0), "%", x + w / 2, y + h / 2, if (h > 34f) 17f else 15f, k.text, w - 8f, k.text)
+        text(label.uppercase(), x + w / 2, y + h + 10f, 9.5f, k.muted, w + 16f)
     }
 
     fun machine(x: Float, y: Float, r: Float, t: String, active: Boolean, color: Color) = with(scope) {
@@ -129,120 +167,141 @@ private class Pen(val scope: DrawScope, val u: Float, val m: TextMeasurer, val k
         text(t, x, y, 11f, if (active) color else k.text, r * 1.7f, spacing = 0.4f)
     }
 
-    fun battery(x: Float, y: Float, w: Float, h: Float, n: Int, level: Float, color: Color, label: String, terminalRight: Boolean) = with(scope) {
+    fun battery(x: Float, y: Float, w: Float, h: Float, n: Int, level: Float, color: Color, label: String, terminalRight: Boolean, soc: Double?) = with(scope) {
         box(x, y, w, h)
         drawRect(k.line, o(if (terminalRight) x + w else x - 4f, y + h / 2 - 8f), Size(4f * u, 16f * u))
         val bw = (w - 8f) / n
         val lit = (level * n).roundToInt()
-        for (i in 0 until n) drawRect(if (i < lit) color else k.track, o(x + 4f + i * bw + 1f, y + 4f), Size((bw - 2f) * u, (h - 20f) * u))
-        text(label.uppercase(), x + w / 2, y + h - 8f, 10f, k.muted, w - 8f)
+        for (i in 0 until n) drawRect(if (i < lit) color else k.track, o(x + 4f + i * bw + 1f, y + 4f), Size((bw - 2f) * u, (h - 8f) * u))
+        if (soc != null) {
+            drawRect(k.fill, o(x + w / 2 - 21f, y + h / 2 - 11f), Size(42f * u, 22f * u))
+            value(Fmt.num(soc, 0), "%", x + w / 2, y + h / 2, 17f, k.text, 40f, k.text)
+        }
+        text(label.uppercase(), x + w / 2, y + h + 10f, 9.5f, k.muted, w + 16f)
     }
 
-    fun twelveVolt(volts: Double?) {
-        box(334f, 146f, 38f, 24f)
-        text("12 V", 353f, 158f, 10.5f, k.text, 34f)
-        if (volts != null) text(Fmt.num(volts, 1) + " V", 353f, 184f, 11f, k.text, 50f, bold = false, spacing = 0f)
+    /** akumulator 12 V z napetostjo; brez podatka ostane le ime */
+    fun twelveVolt(volts: Double?) = with(scope) {
+        for (x in listOf(334f, 359f)) drawRect(k.line, o(x, 134f), Size(7f * u, 4f * u), style = Stroke(1.5f * u))
+        box(328f, 138f, 44f, 26f)
+        if (volts != null) value(Fmt.num(volts, 1), "V", 350f, 151f, 14f, k.text, 40f, k.text) else text("12 V", 350f, 151f, 11f, k.muted, 38f)
+        if (volts != null) text("12 V", 350f, 173f, 9.5f, k.muted, 40f)
     }
 }
 
-/** Obris avta od zgoraj: kolesa, ogledali, karoserija, nakazana kabina in osi. */
-private fun Pen.frame() = with(scope) {
-    for ((a, b) in listOf(70f to 110f, 290f to 330f)) for (y in listOf(13f, 199f)) drawRoundRect(k.tyre, o(a, y), Size((b - a) * u, 18f * u), CornerRadius(4f * u))
-    listOf(path(250f to 29f, 257f to 19f, 268f to 19f, 267f to 29f), path(250f to 201f, 257f to 211f, 268f to 211f, 267f to 201f)).forEach {
-        it.close(); drawPath(it, k.fill); drawPath(it, k.line, style = Stroke(1.4f * u))
+/** Avto od zgoraj: kolesa z vrednostmi, ogledali, karoserija, stekla in luči. */
+private fun Pen.frame(w: WheelLabels?) = with(scope) {
+    listOf(AX_F to 5f, AX_F to 209f, AX_R to 5f, AX_R to 209f).forEachIndexed { i, (x, y) ->
+        val low = w?.low?.getOrNull(i) == true
+        drawRoundRect(if (low) k.bad else k.tyre, o(x - 21f, y), Size(42f * u, 17f * u), CornerRadius(5f * u))
+        for (n in 1..5) drawLine(k.fill.copy(alpha = 0.35f), o(x - 21f + n * 7f, y + 3f), o(x - 21f + n * 7f, y + 14f), 0.8f * u)
+        val v = w?.values?.getOrNull(i) ?: return@forEachIndexed
+        val top = y < 100f
+        // znižan tlak: barva, puščica in opozorilo pod risbo
+        value((if (low) "↓ " else "") + v, w.unit, x, if (top) -9f else 239f, 19f, if (low) k.bad else k.text, 110f, if (low) k.bad else k.muted)
+        w.second.getOrNull(i)?.let { text(it, x, if (top) -26f else 256f, 12f, k.muted, 90f, bold = false, spacing = 0f) }
     }
+    for (m in listOf(
+        Path().apply { move(252f, 22f); line(258f, 9f); quad(266f, 6f, 270f, 10f); line(267f, 23f) },
+        Path().apply { move(252f, 209f); line(258f, 222f); quad(266f, 225f, 270f, 221f); line(267f, 208f) },
+    )) { drawPath(m, k.fill); drawPath(m, k.line, style = Stroke(1.3f * u)) }
     val shell = Path().apply {
-        moveTo(62f * u, 28f * u); lineTo(326f * u, 28f * u)
-        quadraticTo(384f * u, 32f * u, 388f * u, 84f * u); lineTo(388f * u, 146f * u)
-        quadraticTo(384f * u, 198f * u, 326f * u, 202f * u); lineTo(62f * u, 202f * u)
-        quadraticTo(16f * u, 200f * u, 12f * u, 156f * u); lineTo(12f * u, 74f * u)
-        quadraticTo(16f * u, 30f * u, 62f * u, 28f * u); close()
+        move(58f, 23f); quad(190f, 16f, 322f, 23f); quad(374f, 27f, 385f, 70f); quad(390f, 116f, 385f, 161f)
+        quad(374f, 204f, 322f, 208f); quad(190f, 215f, 58f, 208f); quad(20f, 203f, 14f, 166f); quad(9f, 116f, 14f, 65f); quad(20f, 28f, 58f, 23f); close()
     }
     drawPath(shell, k.fill)
-    drawPath(shell, k.line, style = Stroke(1.7f * u))
-    val cabin = Path().apply {
-        moveTo(124f * u, 42f * u); lineTo(258f * u, 42f * u); quadraticTo(284f * u, 115f * u, 258f * u, 188f * u)
-        lineTo(124f * u, 188f * u); quadraticTo(106f * u, 115f * u, 124f * u, 42f * u); close()
-    }
-    drawPath(cabin, k.hair, style = Stroke(1.5f * u))
-    drawPath(Path().apply { moveTo(258f * u, 42f * u); quadraticTo(234f * u, 115f * u, 258f * u, 188f * u) }, k.hair, style = Stroke(1f * u))
-    drawPath(Path().apply { moveTo(124f * u, 42f * u); quadraticTo(140f * u, 115f * u, 124f * u, 188f * u) }, k.hair, style = Stroke(1f * u))
-    for (x in listOf(AX_R, AX_F)) drawLine(k.hair, o(x, 30f), o(x, 200f), 2f * u)
+    for (g in listOf(
+        Path().apply { move(246f, 38f); quad(278f, 54f, 280f, 115f); quad(278f, 176f, 246f, 193f); quad(258f, 116f, 246f, 38f); close() },
+        Path().apply { move(72f, 46f); quad(58f, 116f, 72f, 185f); line(98f, 177f); quad(88f, 116f, 98f, 54f); close() },
+        Path().apply { move(108f, 35f); quad(170f, 30f, 236f, 35f); line(230f, 43f); quad(170f, 39f, 114f, 43f); close() },
+        Path().apply { move(108f, 196f); quad(170f, 201f, 236f, 196f); line(230f, 188f); quad(170f, 192f, 114f, 188f); close() },
+    )) drawPath(g, k.glass)
+    for (h in listOf(Path().apply { move(284f, 44f); quad(330f, 50f, 372f, 74f) }, Path().apply { move(284f, 187f); quad(330f, 181f, 372f, 157f) }))
+        drawPath(h, k.hair, style = Stroke(1.3f * u))
+    for (l in listOf(Path().apply { move(350f, 35f); quad(376f, 44f, 380f, 70f); quad(362f, 58f, 350f, 35f); close() },
+        Path().apply { move(350f, 196f); quad(376f, 187f, 380f, 161f); quad(362f, 173f, 350f, 196f); close() })) drawPath(l, k.hair)
+    for (l in listOf(Path().apply { move(22f, 42f); quad(16f, 54f, 16f, 70f); line(22f, 68f); quad(24f, 54f, 30f, 42f); close() },
+        Path().apply { move(22f, 189f); quad(16f, 177f, 16f, 161f); line(22f, 163f); quad(24f, 177f, 30f, 189f); close() })) drawPath(l, k.bad.copy(alpha = 0.55f))
+    drawPath(shell, k.line, style = Stroke(1.8f * u))
 }
 
 @Composable
-private fun Sheet(desc: String, speed: Float, modifier: Modifier, draw: Pen.() -> Unit) {
+internal fun Sheet(desc: String, speed: Float, modifier: Modifier, wheels: WheelLabels? = null, draw: Pen.() -> Unit) {
     val k = ink()
     val m = rememberTextMeasurer()
     val phase = rememberPhase(speed)
-    Canvas(modifier.fillMaxWidth().widthIn(max = 560.dp).aspectRatio(W / H).semantics { contentDescription = desc }) {
-        Pen(this, size.width / W, m, k, phase).apply { frame(); draw() }
+    val labels = wheels?.takeIf { w -> w.values.any { it != null } }
+    val second = labels?.second?.any { it != null } == true
+    val dy = if (labels == null) 2f else if (second) 36f else 22f
+    val height = dy + if (labels == null) 229f else if (second) 266f else 252f
+    val names = listOf(R.string.wheel_fl, R.string.wheel_fr, R.string.wheel_rl, R.string.wheel_rr).map { stringResource(it) }
+    val spoken = desc + labels?.values.orEmpty().mapIndexedNotNull { i, v -> v?.let { ". " + names[i] + " " + it + " " + labels!!.unit } }.joinToString("")
+    Canvas(modifier.fillMaxWidth().widthIn(max = 560.dp).aspectRatio(W / height).semantics { contentDescription = spoken }) {
+        Pen(this, size.width / W, m, k, phase, dy).apply { frame(labels); draw() }
     }
 }
 
-private fun flowSpeed(kw: Double?, on: Boolean) = if (!on) 0f else 14f + abs(kw ?: 0.0).toFloat().coerceAtMost(60f) * 0.8f
+internal fun flowSpeed(kw: Double?, on: Boolean) = if (!on) 0f else 14f + abs(kw ?: 0.0).toFloat().coerceAtMost(60f) * 0.8f
 
 /**
  * Hibrid (FS-TOY-01): motor – MG1 – delilnik moči – MG2 – prednja os; pretvornik in HV baterija pod zadnjo klopjo.
- * MG1 in MG2 sta oznaki iz servisnih priročnikov in se ne prevajata.
+ * MG1 in MG2 sta oznaki iz servisnih priročnikov in se ne prevajata; ob njiju piše, kaj sta (generator, elektromotor).
  */
 @Composable
-fun HybridDiagram(d: HybridData, mode: HybridMode, engineRpm: Double?, kmh: Double?, fuelPct: Double? = null, modifier: Modifier = Modifier) {
+fun HybridDiagram(d: HybridData, mode: HybridMode, engineRpm: Double?, kmh: Double?, fuelPct: Double? = null, wheels: WheelLabels? = null, modifier: Modifier = Modifier) {
     val c = flowColors()
     val soc by animateFloatAsState(((d.socShown ?: 0.0) / 100).toFloat().coerceIn(0f, 1f), tween(600), label = "soc")
     val engineOn = (engineRpm ?: 0.0) > 400
     val moving = (kmh ?: 0.0) > 1
     val charge = mode == HybridMode.REGEN || mode == HybridMode.CHARGING
     val ev = if (charge) c.regen else c.electric
-    val names = listOf(stringResource(R.string.hyb_engine), stringResource(R.string.drv_inverter), stringResource(R.string.drv_hv))
+    val names = listOf(stringResource(R.string.hyb_engine), stringResource(R.string.drv_inverter), stringResource(R.string.drv_hv),
+        stringResource(R.string.pic_generator), stringResource(R.string.hyb_motor))
     val kw = d.powerKw
+    val motorKw = d.motorKw
     val st = LocalStatus.current
-    val fuelName = stringResource(R.string.drv_fuel).uppercase()
+    val fuelName = stringResource(R.string.drv_fuel)
     val desc = modeText(mode) + ". " + names[2] + " " + (d.socShown?.let { Fmt.num(it, 0) + " %" } ?: "–")
-    Sheet(desc, flowSpeed(kw, mode != HybridMode.STOPPED), modifier) {
+    Sheet(desc, flowSpeed(kw, mode != HybridMode.STOPPED), modifier, wheels) {
         val drive = mode == HybridMode.EV || mode == HybridMode.ENGINE_AND_MOTOR
         val engine = mode == HybridMode.ENGINE || mode == HybridMode.ENGINE_AND_MOTOR || mode == HybridMode.CHARGING
         val battery = mode == HybridMode.EV || mode == HybridMode.ENGINE_AND_MOTOR || charge
-        val wheels = moving && mode != HybridMode.STOPPED
+        val rolling = moving && mode != HybridMode.STOPPED
         // gnana os: v pogonu modra ali rjava, pri zaviranju zelena (energija teče od koles nazaj)
         val axle = if (mode == HybridMode.REGEN) c.regen else if (drive) c.electric else c.engine
-        link(wheels, axle, mode == HybridMode.REGEN, AX_F to 31f, AX_F to 199f)
-        link(wheels && mode != HybridMode.ENGINE, axle, mode == HybridMode.REGEN, 277f to 77f, AX_F to 77f)
-        link(engine, c.engine, false, 176f to 77f, 181f to 77f)
-        link(engine, c.engine, false, 211f to 77f, 216f to 77f)
-        link(drive || (engine && moving), if (drive) c.electric else c.engine, false, 238f to 77f, 247f to 77f)
-        link(drive || mode == HybridMode.REGEN, ev, mode == HybridMode.REGEN, 262f to 92f, 262f to 132f)
-        link(mode == HybridMode.CHARGING || (engine && charge), c.engine, false, 196f to 92f, 196f to 143f, 222f to 143f)
-        link(battery, ev, !charge, 222f to 150f, 108f to 150f)
+        link(rolling, axle, mode == HybridMode.REGEN, AX_F to 26f, AX_F to 204f)
+        link(rolling, axle, mode == HybridMode.REGEN, 293f to 78f, AX_F to 78f)
+        link(engine, c.engine, false, 186f to 78f, 198f to 78f)
+        link(engine && moving, c.engine, false, 230f to 78f, 261f to 78f)
+        link(drive || mode == HybridMode.REGEN, ev, mode != HybridMode.REGEN, 277f to 94f, 277f to 140f)
+        link(engine && charge, c.engine, false, 214f to 94f, 214f to 147f, 236f to 147f)
+        link(battery, ev, !charge, 236f to 156f, 116f to 156f)
         // motor z notranjim izgorevanjem: štirje valji
         val eCol = if (engineOn) c.engine else k.line
-        box(118f, 56f, 58f, 42f, eCol)
-        for (i in 0 until 4) scope.drawCircle(eCol, 4.6f * u, o(128f + i * 12.7f, 69f), style = Stroke(1.3f * u))
-        text(names[0].uppercase(), 147f, 89f, 10f, eCol, 54f)
-        text(if (engineRpm != null) Fmt.num(engineRpm, 0) + " /min" else "–", 147f, 112f, 11f, k.muted, 70f, bold = false, spacing = 0f)
-        machine(196f, 77f, 15f, "MG1", engine && charge, c.engine)
-        box(216f, 66f, 22f, 22f)
-        scope.drawLine(k.muted, o(220f, 77f), o(234f, 77f), 1.2f * u); scope.drawLine(k.muted, o(227f, 70f), o(227f, 84f), 1.2f * u)
-        machine(262f, 77f, 15f, "MG2", drive || mode == HybridMode.REGEN, ev)
-        box(222f, 132f, 44f, 22f)
-        text("DC/AC", 244f, 143f, 10f, k.text, 40f, spacing = 0.2f)
-        text(names[1].uppercase(), 244f, 166f, 9.5f, k.muted, 80f)
-        battery(34f, 126f, 70f, 44f, 6, soc, if (soc < 0.35f) c.engine else ev, names[2], terminalRight = true)
+        box(126f, 54f, 60f, 50f, eCol)
+        for (i in 0 until 4) scope.drawCircle(if (engineOn) eCol else k.muted, 4.8f * u, o(136.5f + i * 13f, 67f), style = Stroke(1.3f * u))
+        if (engineRpm != null) value(Fmt.num(engineRpm, 0), "/min", 156f, 90f, 14f, if (engineOn) k.text else k.muted, 56f) else text("–", 156f, 90f, 14f, k.muted)
+        text(names[0].uppercase(), 156f, 113f, 9.5f, k.muted, 64f)
+        machine(214f, 78f, 16f, "MG1", engine && charge, c.engine)
+        machine(277f, 78f, 16f, "MG2", drive || mode == HybridMode.REGEN, ev)
+        // oba sta električna stroja: MG1 predvsem generator, MG2 poganja kolesa. Moč pošlje vozilo le za MG2.
+        text(names[3].uppercase(), 212f, 53f, 9.5f, k.muted, 50f, spacing = 0.3f)
+        text(names[4].uppercase(), 272f, if (motorKw != null) 40f else 53f, 9.5f, k.muted, 64f, spacing = 0.3f)
+        if (motorKw != null) { val on = abs(motorKw) >= 0.5; value(Fmt.num(abs(motorKw), 1), "kW", 275f, 53f, 14f, if (on) ev else k.muted, 62f, if (on) ev else k.muted) }
+        box(236f, 140f, 58f, 26f)
+        text("DC/AC", 265f, 153f, 11f, k.text, 52f, spacing = 0.2f)
+        text(names[1].uppercase(), 265f, 176f, 9.5f, k.muted, 72f)
+        battery(36f, 126f, 76f, 48f, 6, soc, if (soc < 0.35f) c.engine else ev, names[2], terminalRight = true, soc = d.socShown)
         // brez predznaka: smer povesta barva (zelena = polnjenje) in puščica na lestvici pod risbo
-        if (kw != null && abs(kw) >= 0.5 && battery) text(Fmt.num(abs(kw), 1) + " kW", 165f, 140f, 12.5f, ev, 80f, spacing = 0f)
+        if (kw != null && abs(kw) >= 0.5 && battery) value(Fmt.num(abs(kw), 1), "kW", 164f, 142f, 17f, ev, 84f, ev)
         // rezervoar (PID 2F), le če ga vozilo pošilja
-        fuelPct?.let { f ->
-            box(28f, 54f, 52f, 34f)
-            scope.drawRect(st.info.copy(alpha = 0.3f), o(31f, 57f), Size(46f * (f / 100).toFloat().coerceIn(0f, 1f) * u, 28f * u))
-            text(Fmt.num(f, 0) + " %", 54f, 71f, 12f, k.text, 46f, spacing = 0f)
-            text(fuelName, 54f, 100f, 9.5f, k.muted, 56f)
-        }
+        fuelPct?.let { tank(36f, 54f, 60f, 40f, it, st.info, fuelName) }
     }
 }
 
 /** Električno vozilo (FS-EV-05): HV baterija v podu – pretvornik – elektromotor na gnani osi; 12 V akumulator spredaj. */
 @Composable
-fun ElectricDiagram(d: HybridData, mode: HybridMode, rearMotor: Boolean, volts: Double?, modifier: Modifier = Modifier) {
+fun ElectricDiagram(d: HybridData, mode: HybridMode, rearMotor: Boolean, volts: Double?, wheels: WheelLabels? = null, modifier: Modifier = Modifier) {
     val c = flowColors()
     val soc by animateFloatAsState(((d.socShown ?: 0.0) / 100).toFloat().coerceIn(0f, 1f), tween(600), label = "soc")
     val charge = mode == HybridMode.REGEN || mode == HybridMode.CHARGING
@@ -250,73 +309,74 @@ fun ElectricDiagram(d: HybridData, mode: HybridMode, rearMotor: Boolean, volts: 
     val names = listOf(stringResource(R.string.drv_inverter), stringResource(R.string.drv_hv))
     val kw = d.powerKw
     val desc = modeText(mode, true) + ". " + names[1] + " " + (d.socShown?.let { Fmt.num(it, 0) + " %" } ?: "–")
-    Sheet(desc, flowSpeed(kw, mode != HybridMode.STOPPED), modifier) {
+    Sheet(desc, flowSpeed(kw, mode != HybridMode.STOPPED), modifier, wheels) {
         val active = mode != HybridMode.STOPPED
-        val wheels = active && mode != HybridMode.CHARGING
+        val rolling = active && mode != HybridMode.CHARGING
         val back = mode == HybridMode.REGEN
         // motor na prednji ali zadnji osi; ostalo se zrcali
         val ax = if (rearMotor) AX_R else AX_F
         val mx = if (rearMotor) 118f else 282f
         val ix = if (rearMotor) 98f else 262f
-        val bx = if (rearMotor) 150f else 70f
-        link(wheels, col, back, ax to 31f, ax to 199f)
-        link(wheels, col, back, (if (rearMotor) mx - 17f else mx + 17f) to 62f, ax to 62f)
-        link(active, col, charge, (if (rearMotor) bx else bx + 178f) to 115f, (if (rearMotor) ix + 40f else ix) to 115f)
-        link(wheels, col, back, mx to 104f, mx to 79f)
-        machine(mx, 62f, 17f, "M", wheels, col)
+        val bx = if (rearMotor) 146f else 74f
+        link(rolling, col, back, ax to 26f, ax to 204f)
+        link(rolling, col, back, (if (rearMotor) mx - 17f else mx + 17f) to 62f, ax to 62f)
+        link(active, col, charge, (if (rearMotor) bx else bx + 174f) to 115f, (if (rearMotor) ix + 40f else ix) to 115f)
+        link(rolling, col, back, mx to 104f, mx to 79f)
+        machine(mx, 62f, 17f, "M", rolling, col)
         box(ix, 104f, 40f, 22f)
         text("DC/AC", ix + 20f, 115f, 10f, k.text, 36f, spacing = 0.2f)
         text(names[0].uppercase(), ix + 20f, 137f, 9.5f, k.muted, 70f)
-        battery(bx, 82f, 178f, 66f, 12, soc, if (soc < 0.15f) c.engine else col, names[1], terminalRight = !rearMotor)
-        if (kw != null && abs(kw) >= 0.5) text(Fmt.num(abs(kw), 1) + " kW", if (rearMotor) mx + 48f else mx - 48f, 62f, 12.5f, col, 60f, spacing = 0f)
+        battery(bx, 82f, 174f, 66f, 12, soc, if (soc < 0.15f) c.engine else col, names[1], terminalRight = !rearMotor, soc = d.socShown)
+        if (kw != null && abs(kw) >= 0.5) value(Fmt.num(abs(kw), 1), "kW", if (rearMotor) mx + 52f else mx - 52f, 62f, 17f, col, 66f, col)
         twelveVolt(volts)
     }
 }
 
 /** Motor z notranjim izgorevanjem: rezervoar, turbo, motor, menjalnik, prednja os; izpuh s katalizatorjem (in DPF); 12 V. */
 @Composable
-fun CombustionDiagram(p: CombustionParts, modifier: Modifier = Modifier) {
+fun CombustionDiagram(p: CombustionParts, wheels: WheelLabels? = null, modifier: Modifier = Modifier) {
     val c = flowColors()
     val st = LocalStatus.current
     val names = listOf(stringResource(R.string.hyb_engine), stringResource(R.string.drv_gearbox), stringResource(R.string.drv_turbo),
         stringResource(R.string.drv_cat), stringResource(R.string.drv_dpf), stringResource(R.string.drv_fuel))
+    val gearName = stringResource(R.string.pic_gear)
     val desc = names[0] + (p.rpm?.let { " " + Fmt.num(it, 0) + " /min" } ?: "")
     val speed = if (p.engineOn) 10f + ((p.rpm ?: 800.0) / 120.0).toFloat().coerceAtMost(40f) else 0f
-    Sheet(desc, speed, modifier) {
+    Sheet(desc, speed, modifier, wheels) {
         val e = c.engine
         // izpuh (le nakazan) od motorja nazaj
-        scope.drawPath(path(214f to 100f, 214f to 152f, 22f to 152f), k.muted, style = Stroke(1.5f * u,
+        scope.drawPath(path(232f to 104f, 232f to 160f, 20f to 160f), k.muted, style = Stroke(1.5f * u,
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f * u, 3f * u), if (p.engineOn) -phase * u * 0.5f else 0f)))
-        link(p.engineOn && p.moving, e, false, AX_F to 31f, AX_F to 199f)
-        link(p.engineOn && p.moving, e, false, 302f to 77f, AX_F to 77f)
-        link(p.engineOn, e, false, 258f to 77f, 266f to 77f)
+        val drive = p.engineOn && p.moving
+        link(drive, e, false, AX_F to 26f, AX_F to 204f)
+        link(drive, e, false, 297f to 78f, AX_F to 78f)
+        link(p.engineOn, e, false, 260f to 78f, 266f to 78f)
         if (p.turbo) {
-            scope.drawLine(k.line, o(192f, 77f), o(196f, 77f), 1.6f * u)
-            scope.drawCircle(k.fill, 12f * u, o(180f, 77f)); scope.drawCircle(k.line, 12f * u, o(180f, 77f), style = Stroke(1.6f * u))
-            for (a in listOf(0f to 8f, 8f to 0f, 5.6f to 5.6f, 5.6f to -5.6f)) scope.drawLine(k.muted, o(180f - a.first, 77f - a.second), o(180f + a.first, 77f + a.second), 1f * u)
-            text(names[2].uppercase(), 180f, 57f, 9.5f, k.muted, 40f)
-            p.boostBar?.let { text(Fmt.num(it, 1) + " bar", 176f, 106f, 11f, k.text, 44f, spacing = 0f) }
+            scope.drawLine(k.line, o(197f, 78f), o(204f, 78f), 1.5f * u)
+            scope.drawCircle(k.fill, 13f * u, o(184f, 78f)); scope.drawCircle(k.line, 13f * u, o(184f, 78f), style = Stroke(1.5f * u))
+            for (a in listOf(0f to 9f, 9f to 0f, 6.2f to 6.2f, 6.2f to -6.2f)) scope.drawLine(k.muted, o(184f - a.first, 78f - a.second), o(184f + a.first, 78f + a.second), 1f * u)
+            text(names[2].uppercase(), 178f, 102f, 9.5f, k.muted, 44f)
+            p.boostBar?.let { value(Fmt.num(it, 1), "bar", 178f, 116f, 15f, k.text, 46f) }
         }
         val eCol = if (p.engineOn) e else k.line
-        box(196f, 54f, 62f, 46f, eCol)
-        for (i in 0 until 4) scope.drawCircle(eCol, 5f * u, o(207f + i * 13.3f, 68f), style = Stroke(1.3f * u))
-        text(names[0].uppercase(), 227f, 91f, 10f, eCol, 56f)
-        text(if (p.rpm != null) Fmt.num(p.rpm, 0) + " /min" else "–", 227f, 116f, 11f, k.text, 70f, spacing = 0f)
-        // menjalnik: dva zobnika, napis pod njim
-        box(266f, 60f, 36f, 34f)
-        scope.drawCircle(k.muted, 7f * u, o(279f, 72f), style = Stroke(1.3f * u)); scope.drawCircle(k.muted, 5f * u, o(291f, 83f), style = Stroke(1.3f * u))
-        text(names[1].uppercase(), 282f, 103f, 9.5f, k.muted, 42f)
-        val ex = if (p.dpf) names[3] + " · " + names[4] else names[3]
-        box(136f, 141f, 62f, 22f)
-        text(ex.uppercase(), 167f, 152f, 10f, k.text, 58f)
-        val exVal = if (p.dpf && p.dpfKpa != null) "Δp " + Fmt.num(p.dpfKpa, 0) + " kPa" else p.catC?.let { Fmt.num(it, 0) + " °C" }
-        exVal?.let { text(it, 167f, 178f, 11f, k.muted, 70f, bold = false, spacing = 0f) }
-        p.fuelPct?.let { f ->
-            box(100f, 62f, 58f, 36f)
-            scope.drawRect(st.info.copy(alpha = 0.3f), o(103f, 65f), Size(52f * (f / 100).toFloat().coerceIn(0f, 1f) * u, 30f * u))
-            text(Fmt.num(f, 0) + " %", 129f, 80f, 12f, k.text, 50f, spacing = 0f)
-            text(names[5].uppercase(), 129f, 111f, 9.5f, k.muted, 56f)
+        box(204f, 54f, 56f, 50f, eCol)
+        for (i in 0 until 4) scope.drawCircle(eCol, 4.8f * u, o(213.5f + i * 12.4f, 67f), style = Stroke(1.4f * u))
+        if (p.rpm != null) {
+            text(Fmt.num(p.rpm, 0), 232f, 84f, 15f, k.text, 50f, spacing = 0f)
+            text("/min", 232f, 97f, 9.5f, k.muted, 40f, bold = false, spacing = 0f)
+        } else text("–", 232f, 88f, 15f, k.muted)
+        // menjalnik: prestava, če jo avto pošlje, sicer dva zobnika
+        box(266f, 61f, 31f, 34f)
+        if (p.gear != null) text(p.gear.toString(), 281.5f, 78f, 19f, k.text, 27f, spacing = 0f)
+        else { scope.drawCircle(k.muted, 6.5f * u, o(277f, 73f), style = Stroke(1.3f * u)); scope.drawCircle(k.muted, 4.8f * u, o(287.5f, 84f), style = Stroke(1.3f * u)) }
+        text((if (p.gear != null) gearName else names[1]).uppercase(), 284f, 105f, 9f, k.muted, 42f, spacing = 0.4f)
+        if (p.sootPct != null) tank(112f, 146f, 76f, 28f, p.sootPct, e, names[4]) else {
+            box(118f, 147f, 66f, 26f)
+            text((if (p.dpf) names[3] + " · " + names[4] else names[3]).uppercase(), 151f, 160f, 10.5f, k.text, 60f)
+            if (p.dpf && p.dpfKpa != null) value("Δp " + Fmt.num(p.dpfKpa, 0), "kPa", 151f, 183f, 13f, k.text, 74f)
+            else p.catC?.let { value(Fmt.num(it, 0), "°C", 151f, 183f, 13f, k.text, 74f) }
         }
+        p.fuelPct?.let { tank(96f, 58f, 60f, 40f, it, st.info, names[5]) }
         twelveVolt(p.volts)
     }
 }

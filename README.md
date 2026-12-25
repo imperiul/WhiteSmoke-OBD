@@ -55,6 +55,9 @@ Screenshots show the built-in demo vehicle (simulated data).
   temperatures for Hyundai/Kia, the Volkswagen group, Nissan, Renault/Dacia, MG, Peugeot/Citroën/Opel/Fiat, Ford, Chevrolet,
   BYD, Volvo/Polestar, Mercedes-Benz, Honda, Mitsubishi and Toyota/Lexus hybrids. Read only; what is shown depends on the
   model ([list](docs/NAVODILA_EN.md#72-which-cars)).
+- **Control unit data (experimental):** odometers of several control units compared with each other, tyre pressures, 12 V battery, oil and
+  service, particulate filter, misfires, gearbox, brakes and more for 24 groups of makes – whatever your car sends ([details](docs/NAVODILA_EN.md#75-control-unit-data-and-mileage-check)).
+- **Car picture with three views:** overview, wheels and temperatures – each value at its place in the car; a low tyre pressure turns red.
 - **Vehicle functions (experimental):** lights, indicators, doors, locking, seat belts, heating and climate for many makes, as far
   as the car sends them. Read only ([list](docs/NAVODILA_EN.md#74-vehicle-functions)).
 - **Sensors:** ~200 parameters (the whole SAE J1979 standard) with normal ranges and a page that explains what, how much, why,

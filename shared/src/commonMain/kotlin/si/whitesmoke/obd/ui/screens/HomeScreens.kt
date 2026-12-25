@@ -105,7 +105,7 @@ import si.whitesmoke.obd.ui.theme.Numerals
  * pogonu vozila; dotik ploščice odpre razlago senzorja, gumb spodaj zamenja ploščice.
  */
 @Composable
-fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiagnosis: () -> Unit, goHybrid: () -> Unit, goBody: () -> Unit) {
+fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiagnosis: () -> Unit, goHybrid: () -> Unit, goBody: () -> Unit, goCar: () -> Unit) {
     val state by app.obd.state.collectAsStateWithLifecycle()
     val live by app.obd.values.collectAsStateWithLifecycle()
     val supported by app.obd.supported.collectAsStateWithLifecycle()
@@ -114,6 +114,8 @@ fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiag
     val insights by app.health.insights.collectAsStateWithLifecycle()
     val hv = rememberHvChoice(app)
     val bodyFamily = rememberBodyFamily(app)
+    val carFamily = rememberCarFamily(app)
+    val car by app.obd.car.collectAsStateWithLifecycle()
     val body by app.obd.body.collectAsStateWithLifecycle()
     val vehicle = LocalVehicle.current
     val set = rememberFuel(app, vehicle)
@@ -167,11 +169,14 @@ fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiag
                     }
                 }
             }
+            // nizek tlak je razložen tik pod sliko avta, zato ga na vrhu ne ponavljamo
+            val top = insights.filter { it.id != "car-tyres" }
+            val repeated = top.size < insights.size && top.none { it.severity >= Severity.WARN }
             if (cockpit) {
                 MainGauge(main, values[main], warm, vehicle?.spec?.redlineRpm, fuel == FuelType.DIESEL) { detail = PidCatalog[main] }
                 // hladen motor je označen na števcu; pasica se pokaže le ob opozorilu
-                if (connected) insights.filter { it.severity >= Severity.WARN }.maxByOrNull(::urgency)?.let { StatusCard(listOf(it), null, rpm, goDiagnosis) }
-            } else if (connected) StatusCard(insights, warm, rpm, goDiagnosis)
+                if (connected) top.filter { it.severity >= Severity.WARN }.maxByOrNull(::urgency)?.let { StatusCard(listOf(it), null, rpm, goDiagnosis) }
+            } else if (connected && !repeated) StatusCard(top, warm, rpm, goDiagnosis)
             DriveSection(app, goHybrid)
             val hair = MaterialTheme.colorScheme.outlineVariant
             if (!cockpit) SectionCard(title = stringResource(R.string.bars_title), aside = stringResource(R.string.home_band), flush = true) {
@@ -205,6 +210,7 @@ fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiag
             Text(stringResource(R.string.drag_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = if (cockpit) 4.dp else 16.dp))
             if (connected && body.usable(bodyFamily)) BodyEntryCard(goBody)
+            if (connected && car.usable(carFamily)) CarSections(app, goCar)
             Row(Modifier.padding(horizontal = if (cockpit) 0.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (connected) TextButton(onClick = { hud = true }) { Text(stringResource(R.string.hud_open)) }
                 Spacer(Modifier.weight(1f))

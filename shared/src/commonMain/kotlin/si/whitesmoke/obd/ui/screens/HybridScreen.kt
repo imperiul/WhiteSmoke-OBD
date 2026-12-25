@@ -79,6 +79,7 @@ import si.whitesmoke.obd.ui.components.HybridDiagram
 import si.whitesmoke.obd.ui.components.ModeTitle
 import si.whitesmoke.obd.ui.components.PanelShape
 import si.whitesmoke.obd.ui.components.PowerScale
+import si.whitesmoke.obd.ui.components.WheelLabels
 import si.whitesmoke.obd.ui.components.modeText
 import si.whitesmoke.obd.obd.toyota.HybridMode
 import si.whitesmoke.obd.ui.theme.Numerals
@@ -239,7 +240,7 @@ fun HybridScreen(app: AppServices) {
 
 /** Kompaktna kartica za Mojo stran: majhna dinamična slika + napolnjenost; dotik odpre zaslon Hibrid. */
 @Composable
-fun HybridMiniCard(app: AppServices, choice: HvChoice, onOpen: () -> Unit) {
+fun HybridMiniCard(app: AppServices, choice: HvChoice, onOpen: () -> Unit, frame: PictureFrame = PictureFrame()) {
     val hybrid by app.obd.hybrid.collectAsStateWithLifecycle()
     val values by app.obd.values.collectAsStateWithLifecycle()
     DisposableEffect(Unit) {
@@ -266,9 +267,9 @@ fun HybridMiniCard(app: AppServices, choice: HvChoice, onOpen: () -> Unit) {
     val model = LocalVehicle.current?.let { listOfNotNull(it.spec?.model, it.name).joinToString(" ") }
     val rpm = values[PidKeys.RPM]?.value
     val kmh = values[PidKeys.SPEED]?.value
-    SectionCard(Modifier.clickable(onClick = onOpen), title = stringResource(if (ev) R.string.ev_title else R.string.hyb_title), aside = stringResource(R.string.drv_tap)) {
+    PictureCard(frame, stringResource(if (ev) R.string.ev_title else R.string.hyb_title), Modifier.clickable(onClick = onOpen), stringResource(R.string.drv_tap)) {
         val mode = if (ev) HybridFlow.electric(d, kmh) else HybridFlow.mode(d, rpm, kmh)
-        DriveFigure(d, mode, rpm, kmh, ev, HvChooser.rearMotor(variant, model), values[PidKeys.ADAPTER_VOLTAGE]?.value ?: values[0x42]?.value, values[0x2F]?.value)
+        DriveFigure(d, mode, rpm, kmh, ev, HvChooser.rearMotor(variant, model), values[PidKeys.ADAPTER_VOLTAGE]?.value ?: values[0x42]?.value, values[0x2F]?.value, frame.wheels)
         MotorPower(d)
         // »dobro« le, ko je izmerjeno tudi pod obremenitvijo: šibka celica se v mirovanju skrije
         d.balance?.takeIf { it.complete || it.grade != CellBalance.Grade.GOOD }?.let { b ->
@@ -285,14 +286,14 @@ fun HybridMiniCard(app: AppServices, choice: HvChoice, onOpen: () -> Unit) {
 
 /** Način z besedo, shema pogona v obrisu avta in moč na lestvici z ničlo na sredini (prva stran in zaslon Hibrid). */
 @Composable
-private fun DriveFigure(d: HybridData, mode: HybridMode, rpm: Double?, kmh: Double?, ev: Boolean, rear: Boolean, volts: Double?, fuel: Double? = null) {
+private fun DriveFigure(d: HybridData, mode: HybridMode, rpm: Double?, kmh: Double?, ev: Boolean, rear: Boolean, volts: Double?, fuel: Double? = null, wheels: WheelLabels? = null) {
     val sub = listOfNotNull(
         kmh?.let { Fmt.num(it, 0) + " km/h" },
         if (!ev && rpm != null && rpm > 400) stringResource(R.string.hyb_engine) + " " + Fmt.num(rpm, 0) + " /min" else null,
         if (ev) d.motorRpm?.let { stringResource(R.string.hyb_motor) + " " + Fmt.num(abs(it), 0) + " /min" } else null,
     ).joinToString(" · ").ifEmpty { null }
     ModeTitle(modeText(mode, ev), sub)
-    if (ev) ElectricDiagram(d, mode, rear, volts) else HybridDiagram(d, mode, rpm, kmh, fuel)
+    if (ev) ElectricDiagram(d, mode, rear, volts, wheels) else HybridDiagram(d, mode, rpm, kmh, fuel, wheels)
     if (d.powerKw != null) PowerScale(d.powerKw, ev)
 }
 

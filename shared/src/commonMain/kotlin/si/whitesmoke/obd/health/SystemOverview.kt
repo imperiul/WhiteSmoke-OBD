@@ -36,7 +36,9 @@ object SystemOverview {
 
     private fun systemOf(i: Insight): CarSystem? = when (i.id) {
         "coolant", "coolant-forecast", "thermostat", "trend-coolant", "trend-warmup" -> CarSystem.COOLING
-        "charging", "battery", "trend-charging", "trend-battery" -> CarSystem.CHARGING
+        "charging", "battery", "trend-charging", "trend-battery", "car-aux" -> CarSystem.CHARGING
+        "car-tyres" -> CarSystem.BRAKES
+        "car-mileage" -> CarSystem.BODY
         "catalyst", "link-catalyst", "link-dpf", "dpf-regen" -> CarSystem.EXHAUST
         "link-thermostat", "link-thermostat-ok" -> CarSystem.COOLING
         "link-voltage", "link-old-voltage" -> CarSystem.CHARGING

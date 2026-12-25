@@ -117,6 +117,55 @@ object AppIcons {
         }.build()
     }
 
+    /** cesta – kilometri in servis */
+    val Road: ImageVector by lazy {
+        icon("Road") {
+            moveTo(5f, 21f); lineTo(9f, 3f); moveTo(19f, 21f); lineTo(15f, 3f)
+            moveTo(12f, 4f); lineTo(12f, 7f); moveTo(12f, 11f); lineTo(12f, 14f); moveTo(12f, 18f); lineTo(12f, 21f)
+        }
+    }
+
+    /** kolo – pnevmatike in zavore */
+    val Wheel: ImageVector by lazy {
+        icon("Wheel") {
+            moveTo(3f, 12f); arcTo(9f, 9f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 21f, y1 = 12f)
+            arcTo(9f, 9f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 3f, y1 = 12f)
+            moveTo(8f, 12f); arcTo(4f, 4f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 16f, y1 = 12f)
+            arcTo(4f, 4f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 8f, y1 = 12f)
+            moveTo(12f, 3f); lineTo(12f, 8f); moveTo(12f, 16f); lineTo(12f, 21f); moveTo(3f, 12f); lineTo(8f, 12f); moveTo(16f, 12f); lineTo(21f, 12f)
+        }
+    }
+
+    /** motor */
+    val Engine: ImageVector by lazy {
+        icon("Engine") {
+            moveTo(5f, 9f); lineTo(8f, 9f); lineTo(10f, 7f); lineTo(15f, 7f); lineTo(17f, 10f); lineTo(21f, 10f); lineTo(21f, 17f)
+            lineTo(17f, 17f); lineTo(15f, 19f); lineTo(9f, 19f); lineTo(7f, 16f); lineTo(5f, 16f); close()
+            moveTo(2f, 10f); lineTo(2f, 15f); moveTo(9f, 4f); lineTo(15f, 4f); moveTo(12f, 4f); lineTo(12f, 7f)
+        }
+    }
+
+    /** zobnika – menjalnik */
+    val Gears: ImageVector by lazy {
+        icon("Gears") {
+            moveTo(4f, 9f); arcTo(4f, 4f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 12f, y1 = 9f)
+            arcTo(4f, 4f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 4f, y1 = 9f)
+            moveTo(12f, 16f); arcTo(4f, 4f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 20f, y1 = 16f)
+            arcTo(4f, 4f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 12f, y1 = 16f)
+            moveTo(8f, 3f); lineTo(8f, 5f); moveTo(8f, 13f); lineTo(8f, 15f); moveTo(2f, 9f); lineTo(4f, 9f)
+            moveTo(16f, 10f); lineTo(16f, 12f); moveTo(16f, 20f); lineTo(16f, 22f); moveTo(20f, 16f); lineTo(22f, 16f)
+        }
+    }
+
+    /** akumulator 12 V */
+    val CarBattery: ImageVector by lazy {
+        icon("CarBattery") {
+            moveTo(3f, 8f); lineTo(21f, 8f); lineTo(21f, 19f); lineTo(3f, 19f); close()
+            moveTo(6f, 8f); lineTo(6f, 5f); lineTo(9f, 5f); lineTo(9f, 8f); moveTo(15f, 8f); lineTo(15f, 5f); lineTo(18f, 5f); lineTo(18f, 8f)
+            moveTo(6.5f, 13.5f); lineTo(10.5f, 13.5f); moveTo(15.5f, 11.5f); lineTo(15.5f, 15.5f); moveTo(13.5f, 13.5f); lineTo(17.5f, 13.5f)
+        }
+    }
+
     /** hiša – prva stran */
     val Home: ImageVector by lazy {
         icon("Home") {

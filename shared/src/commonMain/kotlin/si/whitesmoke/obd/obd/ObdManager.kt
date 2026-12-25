@@ -40,6 +40,10 @@ import si.whitesmoke.obd.obd.pid.SupportedPids
 import si.whitesmoke.obd.obd.body.BodyData
 import si.whitesmoke.obd.obd.body.BodyFamily
 import si.whitesmoke.obd.obd.body.BodyReader
+import si.whitesmoke.obd.obd.car.CarData
+import si.whitesmoke.obd.obd.car.CarFamily
+import si.whitesmoke.obd.obd.car.CarItem
+import si.whitesmoke.obd.obd.car.CarReader
 import si.whitesmoke.obd.obd.toyota.HybridData
 import si.whitesmoke.obd.obd.modules.DiagModule
 import si.whitesmoke.obd.obd.modules.ModuleBus
@@ -361,6 +365,7 @@ class ObdManager {
         _freeze.value = null
         resetPeaks(); lastDerived = null
         hybridReader.reset()
+        carReader.reset()
         bodyReader.reset()
         lastRead.clear()
         // isti adapter (ponovna povezava): zgodovina grafov ostane, sicer gre za drugo vozilo
@@ -653,6 +658,20 @@ class ObdManager {
     suspend fun captureBody(onProgress: (Int, Int) -> Unit = { _, _ -> }): String =
         safely({ e -> e.message ?: "" }) { bus?.let { bodyReader.capture(it, _vehicle.value, onProgress) } ?: "" }
 
+    // ------------------------------------------------- podatki več krmilnikov: kilometri, pnevmatike, olje … (FS-KRM) – CarReader
+
+    private val carReader = CarReader()
+    private fun carWanted(s: EcuBus) = !speedPriority && carReader.wanted(s)
+    val car: StateFlow<CarData?> = carReader.data
+    fun setCarDemand(on: Boolean) = carReader.setDemand(on)
+    /** podatki krmilnikov, ki so trenutno na prvi strani */
+    fun setCarFocus(owner: String, items: Set<CarItem>) = carReader.setFocus(owner, items)
+    fun setCarFamily(f: CarFamily?) = carReader.setFamily(f)
+    fun resetCar() = carReader.reset()
+
+    suspend fun captureCar(onProgress: (Int, Int) -> Unit = { _, _ -> }): String =
+        safely({ e -> e.message ?: "" }) { bus?.let { carReader.capture(it, _vehicle.value, onProgress) } ?: "" }
+
     private val _ecuCodes = MutableStateFlow<Map<ToyotaEcu, EcuDtc>>(emptyMap())
     /** napake drugih krmilnikov (ABS/VSC, zračne blazine, hibrid …) – zadnje branje */
     val ecuCodes: StateFlow<Map<ToyotaEcu, EcuDtc>> = _ecuCodes.asStateFlow()
@@ -821,8 +840,9 @@ class ObdManager {
             }
             if (speedPriority && PidKeys.SPEED in sup && PidKeys.SPEED !in pids) pids += PidKeys.SPEED
             if (pids.isEmpty()) {
-                val ecus = pollHybrid(s) || bodyWanted(s)
+                val ecus = pollHybrid(s) || bodyWanted(s) || carWanted(s)
                 if (bodyWanted(s)) bodyReader.poll(s)
+                if (carWanted(s)) carReader.poll(s)
                 delay(if (ecus) 50 else 300)
                 publishStats(); continue
             }
@@ -845,6 +865,7 @@ class ObdManager {
             }
             if (isActive) pollHybrid(s)
             if (isActive && bodyWanted(s)) bodyReader.poll(s)
+            if (isActive && carWanted(s)) carReader.poll(s)
             if (failures >= 12) {
                 _diagnostics.update { it.copy(lastProblem = tr("Vozilo ne odgovarja na poizvedbe – je kontakt vključen?", "The vehicle does not answer – is the ignition on?")) }
                 delay(1_000)

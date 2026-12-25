@@ -123,6 +123,7 @@ fun ServiceScreen(app: AppServices) {
             Text(stringResource(if (log.odoMeasured) R.string.srv_odo_car else R.string.srv_odo_user), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!log.odoMeasured) OutlinedButton(onClick = { dialog = SrvDialog.Odo }) { Text(stringResource(R.string.srv_odo_set)) }
         }
+        CarServiceCard(app)
         SectionCard(title = stringResource(R.string.srv_items)) {
             if (log.items.isEmpty()) Text(stringResource(R.string.srv_empty), style = MaterialTheme.typography.bodyMedium)
             log.items.sortedByDescending { log.due(it, today).level }.forEachIndexed { n, i ->

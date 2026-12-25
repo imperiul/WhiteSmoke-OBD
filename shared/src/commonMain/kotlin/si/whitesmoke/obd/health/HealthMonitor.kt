@@ -67,7 +67,7 @@ class HealthMonitor(private val obd: ObdManager, private val settings: AppStore)
                 tracker.sample(now, ::v)?.let { if (!demo) settings.addDrive(it) }
                 val dtc = obd.dtc.value as? DtcResult.Codes
                 val service = if (demo) emptyList() else settings.carLog.value.insights(si.whitesmoke.obd.service.Days.of(si.whitesmoke.obd.platform.currentTimeMillis()))
-                _insights.value = service + HealthAnalyzer.analyze(HealthInput(
+                _insights.value = service + si.whitesmoke.obd.obd.car.CarChecks.insights(obd.car.value, values[si.whitesmoke.obd.obd.car.CarChecks.ODOMETER_PID]?.value) + HealthAnalyzer.analyze(HealthInput(
                     value = ::v,
                     history = { k, w -> obd.history(k, w) },
                     spec = settings.activeSpec,

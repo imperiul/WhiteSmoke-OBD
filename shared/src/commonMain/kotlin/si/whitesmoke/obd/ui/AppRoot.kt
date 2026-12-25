@@ -69,6 +69,7 @@ import si.whitesmoke.obd.ui.screens.DiagnosisScreen
 import si.whitesmoke.obd.ui.screens.HomeScreen
 import si.whitesmoke.obd.ui.screens.HybridScreen
 import si.whitesmoke.obd.ui.screens.BodyScreen
+import si.whitesmoke.obd.ui.screens.CarScreen
 import si.whitesmoke.obd.ui.screens.PerformanceScreen
 import si.whitesmoke.obd.ui.screens.SensorsScreen
 import si.whitesmoke.obd.ui.screens.ServiceScreen
@@ -89,6 +90,8 @@ enum class Tab(val label: Int, val icon: ImageVector, val inBar: Boolean = true)
     HYBRID(R.string.hyb_title, AppIcons.Car, inBar = false),
     // stanje naprav: luči, vrata, klima (FS-NAP-03); odpre se z vrstice na Moji strani
     BODY(R.string.body_title, AppIcons.Car, inBar = false),
+    // podatki več krmilnikov: kilometri, pnevmatike, olje … (FS-KRM-03)
+    CARDATA(R.string.car_title, AppIcons.Car, inBar = false),
     // servisna knjižica in dnevnik DPF (FS-SRV-01); odpre se iz zavihka Vozilo
     SERVICE(R.string.srv_title, AppIcons.Tune, inBar = false),
     // terminal za ukaze (FS-TRM-01); odpre se iz Nastavitev
@@ -181,9 +184,10 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
                     Tab.DASHBOARD -> {
                         val goHybrid = { beforeSettings = Tab.DASHBOARD; tab = Tab.HYBRID }
                         val goBody = { beforeSettings = Tab.DASHBOARD; tab = Tab.BODY }
+                        val goCar = { beforeSettings = Tab.DASHBOARD; tab = Tab.CARDATA }
                         // videz prve strani izbere uporabnik v Nastavitvah (FS-DSH-13)
-                        if (settings.homeStyle == HomeStyle.CARDS) DashboardScreen(app, { tab = Tab.CONNECTION }, { tab = Tab.DIAGNOSIS }, goHybrid, goBody)
-                        else HomeScreen(app, settings.homeStyle == HomeStyle.COCKPIT, { tab = Tab.CONNECTION }, { tab = Tab.DIAGNOSIS }, goHybrid, goBody)
+                        if (settings.homeStyle == HomeStyle.CARDS) DashboardScreen(app, { tab = Tab.CONNECTION }, { tab = Tab.DIAGNOSIS }, goHybrid, goBody, goCar)
+                        else HomeScreen(app, settings.homeStyle == HomeStyle.COCKPIT, { tab = Tab.CONNECTION }, { tab = Tab.DIAGNOSIS }, goHybrid, goBody, goCar)
                     }
                     Tab.SENSORS -> SensorsScreen(app)
                     Tab.PERFORMANCE -> PerformanceScreen(app)
@@ -194,6 +198,7 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
                     Tab.TERMINAL -> TerminalScreen(app)
                     Tab.HYBRID -> HybridScreen(app)
                     Tab.BODY -> BodyScreen(app)
+                    Tab.CARDATA -> CarScreen(app)
                 }
             }
         }

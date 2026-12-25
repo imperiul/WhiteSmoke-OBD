@@ -1,7 +1,7 @@
 # WhiteSmoke OBD – user guide
 
-> This guide covers version 2.1.8. New in this version: the key values (temperatures …) and the picture of the car with its
-> engine are always on the home screen, and you change the order by holding and dragging.
+> This guide covers version 2.1.9. New in this version: data from several control units – mileage check, tyres, 12 V battery, oil,
+> engine, gearbox and more (7.5).
 
 ## 1. What is WhiteSmoke OBD
 
@@ -22,7 +22,7 @@ Every value has a short explanation of what it means and which values are normal
 This section describes Android. For the **iPhone**, see chapter 11. Step-by-step instructions for both, with
 screens to expect and troubleshooting, are also in `INSTALL.md` on the project's GitHub page.
 
-1. Download `WhiteSmokeOBD-2.1.8-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
+1. Download `WhiteSmokeOBD-2.1.9-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
    cloud …).
 2. Open it. The phone asks you to allow "Install unknown apps" for the app you opened the file with (e.g. Files) –
    allow it.
@@ -542,6 +542,29 @@ No make is known to send the state of heated mirrors or a heated windscreen. **B
 supported.** Newer cars often block this data at the OBD2 socket. What your car does not send is listed at the bottom of the
 screen – that does **not** mean it is off or broken. A state tells you that a function is switched on, not that the bulb really
 lights up. If the make is wrong, choose it on the same screen.
+
+### 7.5 Control unit data and mileage check
+
+**The car picture has up to three views.** Switch between them with the buttons above it:
+
+- **Overview:** engine and drivetrain, fuel, battery, pressure next to each wheel.
+  A hybrid shows two electric machines: **MG1** is mainly the generator, **MG2** is the electric motor that drives the wheels. Its power is shown next to MG2 if the car sends it.
+- **Wheels:** pressure, speed of each wheel and brakes.
+- **Temperatures:** coolant, oil, gearbox, exhaust, high-voltage battery, cabin, outside. A colour is a verdict; where no reliable limit exists, there is no colour.
+
+A low pressure is red, and the text under the picture names the wheel. A view is not offered if the car sends no data for it.
+
+**All data by section** is further down the home screen: wheels and brakes, mileage and service, engine and exhaust, gearbox and drive, 12 V battery,
+cabin and climate. Tap a section to open it; a section with a problem comes first. Only sections your car sends data for are shown. **All control unit data** opens
+the full list; the first check can take a minute or more.
+
+- **Mileage:** the odometers of several control units, one below the other. If they do not match, the app warns you. The cause may be a replaced
+  control unit, but also a changed mileage – check the service history. **A match is not proof** that the mileage is genuine.
+- **Tyres:** pressure and temperature next to each wheel, if the car has sensors.
+- **More:** 12 V battery, oil and service, particulate filter, engine, turbo, exhaust, gearbox, steering and brakes, climate, wheel speeds.
+
+Every make and model sends a different set. BMW, MINI and the tyre pressures of Toyota and Subaru need an adapter with special addressing, which some
+cheap adapters lack. The data is **experimental**; the app only reads it and cannot change the mileage. If something is missing, make a report at the bottom of the screen.
 
 ## 8. Settings
 

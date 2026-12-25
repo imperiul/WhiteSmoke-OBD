@@ -110,8 +110,10 @@ import si.whitesmoke.obd.ui.theme.LocalStatus
 
 /** Moj pogled – prilagodljiva prva stran (FS-DSH-01 … -05). */
 @Composable
-fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> Unit = {}, goHybrid: () -> Unit = {}, goBody: () -> Unit = {}) {
+fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> Unit = {}, goHybrid: () -> Unit = {}, goBody: () -> Unit = {}, goCar: () -> Unit = {}) {
     val bodyFamily = rememberBodyFamily(app)
+    val carFamily = rememberCarFamily(app)
+    val car by app.obd.car.collectAsStateWithLifecycle()
     val body by app.obd.body.collectAsStateWithLifecycle()
     val supported by app.obd.supported.collectAsStateWithLifecycle()
     val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
@@ -219,6 +221,7 @@ fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> 
                 if (row.size == 1 && si.whitesmoke.obd.data.isHalf(row[0], dashSettings.compact)) Spacer(Modifier.weight(1f))
             }
         }
+        if (state is ConnectionState.Connected && !editing && car.usable(carFamily)) item(key = "cardata") { CarSections(app, goCar) }
     }
 
     if (adding) AddWidgetDialog(app, items, onDismiss = { adding = false }) { save(items + it); adding = false }

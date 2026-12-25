@@ -105,15 +105,21 @@ internal class EcuBus(private val session: Elm327Session, val info: ElmInfo, val
         val switch = ecu.extended != wideAddress
         fun ok(r: ElmReply) = r.lines.any { it.trim().equals("OK", true) }
         var flow = false
+        var ext = false
         try {
             if (switch && !ok(s.execute(if (ecu.extended) "ATSP7" else "ATSP6", 1_500))) return@withLock null
             if (ecu.priority != null && !ok(s.execute("ATCP" + ecu.priority, 1_500))) return@withLock null
             s.execute("ATSH" + ecu.header, 1_500)
             if (s.header != ecu.header) return@withLock null
             s.execute("ATCRA" + ecu.rx, 1_500)
+            if (ecu.ext != null) {
+                // razširjeni naslov: če ga adapter ne pozna, se temu krmilniku ne pošlje nič
+                ext = true
+                if (!ok(s.execute("ATTA" + (ecu.tester ?: "F1"), 1_000)) || !ok(s.execute("ATCEA" + ecu.ext, 1_000))) return@withLock null
+            }
             if (ecu.flow) {
                 // brez potrditve pošlje krmilnik le prvi okvir; če je adapter ne zna, delajo vsaj kratki odgovori
-                flow = ok(s.execute("ATFCSH" + ecu.header, 1_000)) && ok(s.execute("ATFCSD300000", 1_000)) && ok(s.execute("ATFCSM1", 1_000))
+                flow = ok(s.execute("ATFCSH" + ecu.header, 1_000)) && ok(s.execute("ATFCSD" + ecu.ext.orEmpty() + "300000", 1_000)) && ok(s.execute("ATFCSM1", 1_000))
             }
             block(s)
         } finally {
@@ -122,7 +128,20 @@ internal class EcuBus(private val session: Elm327Session, val info: ElmInfo, val
                 if (ecu.priority != null && ecu.priority != "18") runCatching { s.execute("ATCP18", 1_000) }
                 if (switch && code != null) runCatching { s.execute("ATSP$code", 1_500) }
                 restoreHeader()
+                if (ext) clearExtended()
             }
         }
+    }
+
+    /** Izklop razširjenega naslova; če adapter tega ne potrdi, bi bile vse naslednje poizvedbe napačne – ponastavitev. */
+    private suspend fun clearExtended() {
+        val s = session
+        runCatching { s.execute("ATTAF1", 1_000) }
+        val off = runCatching { s.execute("ATCEA", 1_000).lines.any { it.trim().equals("OK", true) || it.trim() == "?" } }.getOrDefault(false)
+        if (off) return
+        log(tr("Razširjeni naslov ni izklopljen – ponastavitev vmesnika", "Extended address not cleared – resetting the adapter"))
+        runCatching { s.execute("ATZ", 3_000) }
+        delay(300)
+        for (c in listOf("ATE0", "ATL0", "ATS0", "ATH0", "ATSP0")) runCatching { s.execute(c, 1_500) }
     }
 }

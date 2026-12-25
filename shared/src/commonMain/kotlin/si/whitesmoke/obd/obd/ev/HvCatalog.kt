@@ -17,9 +17,13 @@ enum class HvKey { SOC, SOC_DISPLAY, VOLT, AMP, RPM, MOTOR_T, INVERTER_T, TEMP_M
 /**
  * Krmilnik: [header] gre v ATSH (3 znaki = 11-bitni naslov, 6 = 29-bitni brez prednosti), [priority] v ATCP (prvih
  * 5 bitov 29-bitnega naslova), [rx] v ATCRA. [flow] = odgovor iz več okvirov potrebuje izrecno potrditev (ATFC…),
- * ker naslov odgovora ni po običajnem pravilu (poslani + 8).
+ * ker naslov odgovora ni po običajnem pravilu (poslani + 8). [ext] = razširjeni naslov (prvi bajt sporočila, ATCEA) in
+ * [tester] = naslov testerja v odgovoru (ATTA) – BMW in Toyotin krmilnik karoserije.
  */
-data class HvEcu(val header: String, val rx: String, val priority: String? = null, val flow: Boolean = false) {
+data class HvEcu(
+    val header: String, val rx: String, val priority: String? = null, val flow: Boolean = false,
+    val ext: String? = null, val tester: String? = null,
+) {
     val extended: Boolean get() = header.length == 6
 }
 
