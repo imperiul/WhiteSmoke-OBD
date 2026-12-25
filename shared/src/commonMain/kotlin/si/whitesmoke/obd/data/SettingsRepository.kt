@@ -173,6 +173,7 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
     val activeId: StateFlow<String> = _activeId.asStateFlow()
 
     override val activeSpec: VehicleSpec? get() = activeVehicle.spec
+    override val activeMake: String? get() = activeVehicle.make
     override val healthBackground: Flow<Boolean> get() = settings.map { it.healthBackground }
     override val readAll: Flow<Boolean> get() = settings.map { it.readAll }
 

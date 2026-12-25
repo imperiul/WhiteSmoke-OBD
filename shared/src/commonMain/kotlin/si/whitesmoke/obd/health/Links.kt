@@ -22,7 +22,6 @@ internal object Links {
         val other = i.otherCodes.map { it.uppercase().substringBefore('-') }.distinct()
         // električno vozilo nima motorja z notranjim izgorevanjem: motorni sklepi bi bili nesmisel, tudi ob čudni kodi
         val combustion = fuel != FuelType.ELECTRIC
-        if (combustion) misfire(i, engine, fuel, out)
         chassis(i, engine, other, out)
         voltage(i, engine, other, running, out)
         if (!combustion) return
@@ -33,38 +32,11 @@ internal object Links {
         dpf(i, engine, fuel, running, out)
     }
 
-    /** P0301 … P0308: valj z izpadi in neenakomeren prosti tek */
-    private fun misfire(i: HealthInput, codes: List<String>, fuel: FuelType, out: MutableList<Insight>) {
-        val cyl = codes.mapNotNull { c -> if (c.length == 5 && c.startsWith("P030") && c[4] in '1'..'8') c[4] - '0' else null }.distinct().sorted()
-        if (cyl.isEmpty()) return
-        val list = cyl.joinToString(", ")
-        val shake = idleSpread(i)
-        val seen = L(
-            "Koda ${cyl.joinToString(", ") { "P030$it" }} (izpadi v valju $list)" + (shake?.let { ", obrati v prostem teku nihajo za ±${n(it)} obr/min" } ?: "") + ".",
-            "Code ${cyl.joinToString(", ") { "P030$it" }} (misfire in cylinder $list)" + (shake?.let { ", idle speed swings by ±${e(it)} rpm" } ?: "") + ".",
-        )
-        out += if (fuel == FuelType.DIESEL) Insight("link-injector", Severity.WARN, InsightKind.NOW,
-            L("Najverjetneje šoba valja $list", "Most likely the injector of cylinder $list"), seen,
-            L("Pri dizlu s skupnim vodom je to najpogosteje šoba, ki vbrizga preveč ali premalo (izven tolerance). Servis preveri korekcijske " +
-                "vrednosti šob in naredi test povratnega goriva (leak-off); slabo šobo zamenja in kodira. Ne odlašajte: nezgorelo gorivo redči olje. " +
-                "Pri Toyoti in nekaterih drugih znamkah se ob tem prižgeta še lučki VSC in ABS.",
-                "On a common-rail diesel this is most often an injector delivering too much or too little (out of tolerance). A workshop checks " +
-                    "the injector correction values and does a leak-off (back-flow) test, then replaces and codes the faulty injector. Do not wait: " +
-                    "unburnt fuel dilutes the oil. On Toyota and some other makes the VSC and ABS lights come on as well."),
-            listOf(HealthKeys.RPM))
-        else Insight("link-misfire", Severity.WARN, InsightKind.NOW,
-            L("Izpadi vžiga v valju $list", "Misfire in cylinder $list"), seen,
-            L("Preizkus, ki ga naredi mehanik: tuljavo valja $list zamenjajte s sosednjo, izbrišite napake in se peljite. Če se napaka preseli " +
-                "v drug valj, je kriva tuljava; če ostane, preverite svečko, šobo in kompresijo tega valja.",
-                "The mechanic's test: swap the ignition coil of cylinder $list with a neighbouring one, clear the codes and drive. If the misfire " +
-                    "moves to the other cylinder, the coil is faulty; if it stays, check that cylinder's spark plug, injector and compression."),
-            listOf(HealthKeys.RPM))
-    }
-
     /** Toyota/Lexus C1201/C1203: VSC in ABS sta izklopljena zaradi napake motorja, ne zavor */
     private fun chassis(i: HealthInput, engine: List<String>, other: List<String>, out: MutableList<Insight>) {
         val c = other.filter { it in setOf("C1201", "C1203") }
         if (c.isEmpty()) return
+        if (i.make?.lowercase()?.trim().let { !it.isNullOrEmpty() && it != "toyota" && it != "lexus" }) return // drugod imata kodi drug pomen
         val engineKnown = engine.filter { it.startsWith("P") }
         val count = i.value(HealthKeys.MONITOR_STATUS)?.roundToInt() ?: 0
         out += Insight("link-chassis", Severity.WARN, InsightKind.NOW,
@@ -189,6 +161,17 @@ internal object Links {
 
     /** P0299 in tlak pri polni obremenitvi */
     private fun boost(i: HealthInput, engine: List<String>, fuel: FuelType, out: MutableList<Insight>) {
+        val control = engine.filter { it in BOOST_CONTROL }
+        if (control.isNotEmpty() && ("P0299" in engine || "P2263" in engine || control.size >= 2)) {
+            val all = engine.filter { it in BOOST_CODES }
+            out += Insight("link-boost", Severity.WARN, InsightKind.NOW,
+                L("Najverjetneje krmiljenje turba, ne turbina sama", "Most likely the turbo control, not the turbo itself"),
+                L("Kode ${all.joinToString()} skupaj kažejo, da se polnilni tlak ne uravnava pravilno.", "Codes ${all.joinToString()} together show that the boost pressure is not controlled properly."),
+                L("Preverite podtlačne cevi in ventil za krmiljenje tlaka, vtič nastavljalnika ter ali se lopatice turbine (VGT) prosto premikajo – pri dizlih jih pogosto zataknejo saje.",
+                    "Check the vacuum hoses and boost control valve, the actuator connector and whether the turbine vanes (VGT) move freely – on diesels they often stick because of soot."),
+                listOf(HealthKeys.MAP, HealthKeys.LOAD))
+            return
+        }
         if ("P0299" !in engine) return
         val map = i.history(HealthKeys.MAP, 5 * MIN)
         val load = i.history(HealthKeys.LOAD, 5 * MIN)
@@ -257,8 +240,11 @@ internal object Links {
     private fun sum(a: List<Sample>, b: List<Sample>): List<Sample> =
         a.mapNotNull { s -> b.minByOrNull { abs(it.timeMs - s.timeMs) }?.takeIf { abs(it.timeMs - s.timeMs) < 3_000 }?.let { Sample(s.timeMs, s.value + it.value) } }
 
-    private val VOLTAGE_CODES = setOf("P0560", "P0562", "P0563", "C1241", "C1242")
-    private val DPF_CODES = setOf("P2002", "P2003", "P2463", "P244A", "P244B", "P2452", "P2453", "P2454", "P2455", "P242F")
+    /** krmiljenje polnilnega tlaka: ventil, lopatice in njihovo tipalo */
+    private val BOOST_CONTROL = setOf("P0045", "P0046", "P0047", "P0048", "P0234", "P0243", "P0244", "P0245", "P0246", "P2562", "P2563", "P2564", "P2565")
+    val BOOST_CODES = BOOST_CONTROL + setOf("P0299", "P2263")
+    val VOLTAGE_CODES = setOf("P0560", "P0562", "P0563", "C1241", "C1242")
+    val DPF_CODES = setOf("P2002", "P2003", "P2463", "P244A", "P244B", "P2452", "P2453", "P2454", "P2455", "P242F")
 
     private fun n(x: Double, d: Int = 0) = formatNumber(x, d, grouping = '.', point = ',')
     private fun e(x: Double, d: Int = 0) = formatNumber(x, d, grouping = ',')

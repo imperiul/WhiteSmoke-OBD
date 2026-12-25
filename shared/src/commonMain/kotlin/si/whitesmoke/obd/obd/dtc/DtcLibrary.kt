@@ -44,6 +44,21 @@ object DtcLibrary {
             "leaking injector, too high fuel pressure, clogged air filter, faulty MAF or O₂ sensor, EVAP purge valve stuck open"),
         L("zamenjajte zračni filter, preverite MAF in lambda sondo, preverite šobe in regulator tlaka goriva na servisu",
             "replace the air filter, check MAF and O₂ sensor, have injectors and the fuel pressure regulator checked"))
+    private val timing = E(H_, L("", ""),
+        L("raztegnjena krmilna veriga ali jermen, napenjalnik, ventil ali nastavljalnik odmične gredi, premalo olja, tipalo gredi", "stretched timing chain or belt, tensioner, camshaft adjuster or its valve, low oil, a shaft sensor"),
+        L("preverite nivo olja in tipala; ob ropotu pri hladnem zagonu čim manj vozite in dajte preveriti verigo", "check the oil level and the sensors; if it rattles at a cold start, drive as little as possible and have the chain checked"))
+    private val idle = E(L_, L("", ""),
+        L("umazana dušilna loputa, puščanje zraka, slab vtič lopute", "dirty throttle body, an air leak, a bad throttle connector"),
+        L("očistite dušilno loputo in preverite sesalne cevi; po čiščenju je lahko potrebna prilagoditev lopute", "clean the throttle body and check the intake hoses; a throttle adaptation may be needed afterwards"))
+    private val oilSensor = E(M_, L("", ""),
+        L("okvarjeno tipalo ali vtič, lahko pa tudi resnično napačen tlak olja", "a faulty sensor or connector, but possibly a really wrong oil pressure"),
+        L("takoj preverite nivo olja; servis naj tlak potrdi z merilnikom", "check the oil level at once; have a workshop confirm the pressure with a gauge"))
+    private val supply5v = E(M_, L("", ""),
+        L("eno od tipal ali njegov kabel ima kratek stik in potegne navzdol napajanje ostalih", "one sensor or its wire is shorted and pulls down the supply of the others"),
+        L("izklapljajte tipala enega za drugim, dokler se napajanje ne vrne; preverite tudi maso", "unplug the sensors one by one until the supply returns; check the ground too"))
+    private val vgt = E(M_, L("", ""),
+        L("zataknjene lopatice turbine (saje), okvarjen nastavljalnik ali njegov vtič", "turbine vanes stuck by soot, a faulty actuator or its connector"),
+        L("preverite vtič in premik nastavljalnika; lopatice je pogosto mogoče očistiti", "check the actuator connector and movement; the vanes can often be cleaned"))
     private val catalyst = E(L_, L("", ""),
         L("iztrošen katalizator, okvarjena lambda sonda za katalizatorjem, netesnost izpuha, pretekle napake vžiga ali prebogata mešanica, ki so katalizator poškodovale",
             "worn catalytic converter, faulty downstream O₂ sensor, exhaust leak, past misfires or rich running that damaged the catalyst"),
@@ -87,6 +102,46 @@ object DtcLibrary {
         "P0045" to E(M_, L("Tokokrog ventila za krmiljenje polnilnega tlaka", "Turbo boost control solenoid circuit"),
             L("okvarjen elektromagnetni ventil turbine, prekinjena žica ali slab vtič", "faulty boost control solenoid, broken wire or bad connector"),
             L("preverite vtič in žice ventila; meritev upornosti ventila na servisu", "check the connector and wiring; have the solenoid resistance measured")),
+        "P0008" to E(H_, L("Položaj gredi motorja (banka 1) – neusklajeno", "Engine position system performance (bank 1)"), timing.causes, timing.fixes),
+        "P0017" to E(H_, L("Neusklajenost ročične in izpušne odmične gredi (banka 1)", "Crankshaft / exhaust camshaft correlation (bank 1)"), timing.causes, timing.fixes),
+        "P0018" to E(H_, L("Neusklajenost ročične in odmične gredi (banka 2)", "Crankshaft / camshaft position correlation (bank 2)"), timing.causes, timing.fixes),
+        "P0019" to E(H_, L("Neusklajenost ročične in izpušne odmične gredi (banka 2)", "Crankshaft / exhaust camshaft correlation (bank 2)"), timing.causes, timing.fixes),
+        "P0093" to E(H_, L("Zaznano večje puščanje v sistemu goriva", "Fuel system leak detected – large leak"),
+            L("netesen vod ali spoj goriva, šoba, ki pušča ali preveč goriva vrača v povratni vod, odprt omejevalnik tlaka, šibka visokotlačna črpalka", "leaking fuel line or joint, an injector that leaks or returns too much fuel, an open pressure limiter, a weak high-pressure pump"),
+            L("če vonjate gorivo, motorja ne zaganjajte. Servis preveri tesnost, naredi test povratnega goriva (leak-off) in izmeri tlak v vodu.", "if you smell fuel, do not start the engine. A workshop checks for leaks, does a leak-off test and measures the rail pressure.")),
+        "P0200" to E(H_, L("Tokokrog šob za gorivo", "Injector circuit"),
+            L("prekinjen kabel ali slab vtič šob, okvarjen krmilnik šob, šoba s kratkim stikom", "broken wiring or bad injector connector, faulty injector driver, a shorted injector"),
+            L("preverite vtiče in kable šob, nato upornost šob in krmilnik šob", "check injector connectors and wiring, then injector resistance and the injector driver")),
+        "P0217" to E(H_, L("Motor se pregreva", "Engine over-temperature"),
+            L("premalo hladilne tekočine, ventilator, termostat, vodna črpalka", "low coolant, cooling fan, thermostat, water pump"),
+            L("na varnem ustavite in počakajte, da se motor ohladi; nivo preverite šele, ko je hladen", "stop safely and let the engine cool down; check the level only when it is cold")),
+        "P0313" to E(M_, L("Izpadi vžiga ob skoraj prazni posodi", "Misfire detected with low fuel"),
+            L("v rezervoarju je bilo malo goriva, črpalka je zajela zrak", "the tank was almost empty and the pump drew air"),
+            L("dotočite gorivo; če se koda vrne pri polni posodi, preverite vžig in tlak goriva", "refuel; if the code returns with fuel in the tank, check ignition and fuel pressure")),
+        "P0506" to E(L_, L("Prosti tek je prenizek", "Idle speed lower than expected"), idle.causes, idle.fixes),
+        "P0507" to E(L_, L("Prosti tek je previsok", "Idle speed higher than expected"), idle.causes, idle.fixes),
+        "P0521" to E(M_, L("Tipalo tlaka olja – vrednost izven pričakovanega", "Engine oil pressure sensor range / performance"), oilSensor.causes, oilSensor.fixes),
+        "P0522" to E(M_, L("Tipalo tlaka olja – prenizek signal", "Engine oil pressure sensor low voltage"), oilSensor.causes, oilSensor.fixes),
+        "P0523" to E(M_, L("Tipalo tlaka olja – previsok signal", "Engine oil pressure sensor high voltage"), oilSensor.causes, oilSensor.fixes),
+        "P0524" to E(H_, L("Prenizek tlak motornega olja", "Engine oil pressure too low"),
+            L("premalo olja, iztrošena oljna črpalka, zamašeno sito, obrabljeni ležaji", "low oil level, worn oil pump, clogged strainer, worn bearings"),
+            L("USTAVITE motor in preverite nivo olja; pred nadaljnjo vožnjo naj servis izmeri tlak", "STOP the engine and check the oil level; have a workshop measure the pressure before driving on")),
+        "P0641" to E(M_, L("Napajanje tipal 5 V (tokokrog A)", "Sensor reference voltage A circuit"), supply5v.causes, supply5v.fixes),
+        "P0651" to E(M_, L("Napajanje tipal 5 V (tokokrog B)", "Sensor reference voltage B circuit"), supply5v.causes, supply5v.fixes),
+        "P0697" to E(M_, L("Napajanje tipal 5 V (tokokrog C)", "Sensor reference voltage C circuit"), supply5v.causes, supply5v.fixes),
+        "P2111" to E(M_, L("Dušilna loputa obstala odprta", "Throttle actuator control – stuck open"), idle.causes, idle.fixes),
+        "P2112" to E(M_, L("Dušilna loputa obstala zaprta", "Throttle actuator control – stuck closed"), idle.causes, idle.fixes),
+        "P2562" to E(M_, L("Tipalo položaja krmiljenja turbine – tokokrog", "Turbo boost control position sensor circuit"), vgt.causes, vgt.fixes),
+        "P2563" to E(M_, L("Položaj krmiljenja turbine izven pričakovanega", "Turbo boost control position range / performance"), vgt.causes, vgt.fixes),
+        "P0A80" to E(H_, L("Visokonapetostna baterija – potrebna menjava ali popravilo", "Hybrid battery pack – replace"),
+            L("iztrošeni bloki baterije, zaprašen ventilator baterije, oksidirani spoji", "worn battery blocks, a dusty battery fan, corroded connections"),
+            L("očistite dovod zraka baterije in preverite, kateri blok odstopa (zaslon Hibridni sistem); baterije ne odpirajte sami", "clean the battery air intake and see which block deviates (Hybrid system screen); never open the battery yourself")),
+        "P0A93" to E(H_, L("Hlajenje pretvornika hibridnega sistema", "Inverter cooling system performance"),
+            L("okvarjena električna črpalka ali premalo hladilne tekočine pretvornika", "faulty electric coolant pump or low inverter coolant"),
+            L("ne vozite naprej; preverite nivo in črpalko, preden se pretvornik poškoduje", "do not drive on; check the level and the pump before the inverter is damaged")),
+        "U0401" to E(M_, L("Neveljavni podatki krmilnika motorja", "Invalid data received from the engine control unit"),
+            L("krmilnik motorja ima svojo napako, zato drugi sistemi (npr. ESP) njegovih podatkov ne uporabijo", "the engine control unit has its own fault, so other systems (e.g. ESP) do not use its data"),
+            L("najprej odpravite napako motorja, nato izbrišite napake", "repair the engine fault first, then clear the codes")),
         "P0087" to E(H_, L("Prenizek tlak goriva v razdelilnem vodu", "Fuel rail / system pressure too low"),
             L("zamašen filter goriva, šibka nizkotlačna ali visokotlačna črpalka, okvarjen regulator, puščanje, prazen rezervoar", "clogged fuel filter, weak low- or high-pressure pump, faulty regulator, leak, empty tank"),
             L("pri dizlih najprej zamenjajte filter goriva; nato meritev tlaka na servisu. Motor lahko preide v zasilni način.", "on diesels replace the fuel filter first; then a pressure test. The engine may enter limp mode.")),
@@ -240,6 +295,17 @@ object DtcLibrary {
 
     /** kode, katerih pomen določi proizvajalec (C1xxx …): le za znamke, pri katerih je pomen javno znan */
     private val toyota: Map<String, E> = mapOf(
+        "P1238" to E(H_, L("Okvara šobe (Toyota/Lexus dizel)", "Injector malfunction (Toyota/Lexus diesel)"),
+            L("obrati med valji preveč nihajo: šoba izven tolerance ali slaba kompresija valja; skupaj s P0093 šoba pušča, skupaj s P0200 je kriv električni del",
+                "the engine speed differs too much between cylinders: an injector out of tolerance or poor compression; with P0093 the injector leaks, with P0200 the electrical part is at fault"),
+            L("servis primerja popravke šob, naredi test povratnega goriva (leak-off) in izmeri kompresijo; zamenja se le šoba, ki odstopa",
+                "a workshop compares the injector corrections, does a leak-off test and measures compression; only the injector that deviates is replaced")),
+        "C1259" to E(M_, L("Napaka hibridnega sistema – javi krmilnik zavor (Toyota/Lexus)", "Hybrid system fault reported by the brake unit (Toyota/Lexus)"),
+            L("okvara je v hibridnem sistemu ali bateriji, ne v zavorah", "the fault is in the hybrid system or battery, not in the brakes"),
+            L("preberite in odpravite napako hibridnega sistema, nato izbrišite napake", "read and repair the hybrid system fault, then clear the codes")),
+        "C1310" to E(M_, L("Napaka hibridnega sistema – javi krmilnik zavor (Toyota/Lexus)", "Hybrid system fault reported by the brake unit (Toyota/Lexus)"),
+            L("okvara je v hibridnem sistemu ali bateriji, ne v zavorah", "the fault is in the hybrid system or battery, not in the brakes"),
+            L("preberite in odpravite napako hibridnega sistema, nato izbrišite napake", "read and repair the hybrid system fault, then clear the codes")),
         "C1201" to E(M_, L("Napaka sistema motorja (Toyota/Lexus)", "Engine control system malfunction (Toyota/Lexus)"),
             L("krmilnik motorja ima shranjeno napako; zato se izklopita VSC in TRC in prižgejo lučke VSC (pri nekaterih modelih tudi ABS). Zavore niso okvarjene.",
                 "the engine control unit has a stored fault, so VSC and TRC switch off and the VSC lights (on some models also ABS) come on. The brakes are not faulty."),
@@ -293,6 +359,16 @@ object DtcLibrary {
                 L("okvarjena šoba, prekinjena žica ali slab vtič šobe", "faulty injector, broken wire or bad injector connector"),
                 L("preverite vtič in žice šobe; motor lahko trese in izpušča vžige", "check the injector connector and wiring; the engine may shake and misfire"),
                 DtcSeverity.HIGH, true)
+            // P0261 … P0284: po tri kode na valj (prenizek tok, previsok tok, prispevek valja)
+            c.startsWith("P0") && (c.substring(1).toIntOrNull() ?: 0) in 261..284 -> {
+                val k = c.substring(1).toInt() - 261; val cyl = k / 3 + 1
+                if (k % 3 == 2) DtcInfo(c, L("Prispevek valja $cyl odstopa", "Cylinder $cyl contribution / balance"),
+                    L("valj $cyl dela slabše ali močneje od drugih: šoba izven tolerance, slaba kompresija" + (if (diesel) "" else ", vžig"), "cylinder $cyl works weaker or stronger than the others: injector out of tolerance, poor compression" + (if (diesel) "" else ", ignition")),
+                    L("primerjava popravkov šob in test kompresije na servisu", "have a workshop compare injector corrections and measure compression"), DtcSeverity.HIGH, true)
+                else DtcInfo(c, L("Šoba valja $cyl – ${if (k % 3 == 0) "prenizek" else "previsok"} signal", "Injector circuit cylinder $cyl – ${if (k % 3 == 0) "low" else "high"}"),
+                    L("okvarjena šoba, prekinjena žica ali slab vtič šobe", "faulty injector, broken wire or bad injector connector"),
+                    L("preverite vtič in žice šobe, nato upornost šobe", "check the injector connector and wiring, then the injector resistance"), DtcSeverity.HIGH, true)
+            }
             c.startsWith("P067") && c[4] in '1'..'8' -> {
                 val cyl = c[4] - '0'
                 DtcInfo(c, L("Grelna svečka valja $cyl – tokokrog", "Glow plug circuit – cylinder $cyl"), glow.causes, glow.fixes, glow.sev, true)

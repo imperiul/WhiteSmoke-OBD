@@ -193,7 +193,7 @@ class VehicleSimulator(
         0x0B -> mapKpa() + noise(0.8)
         0x0C -> rpm + noise(12.0) + injectorShake()
         0x0D -> kmh()
-        0x23 -> 30_000.0 + engineLoad() * 1_300 + noise(400.0)
+        0x23 -> (if (fault == Fault.INJECTOR_LEAK) 4_000.0 + engineLoad() * 300 else 10_000.0 + engineLoad() * 900) + noise(400.0)
         0x2C -> if (throttle in 0.02..0.5) 38.0 - throttle * 50 else 0.0
         0x51 -> car.fuelCode?.toDouble()
         0x0E -> if (throttle > 0.6) 12.0 else if (speedMps > 1) 26.0 + noise(2.0) else 9.5 + noise(1.0)
@@ -277,7 +277,7 @@ class VehicleSimulator(
     private fun leakPct(): Double = if (fault != Fault.VACUUM_LEAK) 0.0 else min(22.0, 60.0 / max(maf(), 1.0))
 
     /** šoba izven tolerance: v prostem teku obrati nihajo (motor »cuka«), med vožnjo občasen sunek */
-    private fun injectorShake(): Double = if (fault != Fault.INJECTOR) 0.0
+    private fun injectorShake(): Double = if (fault != Fault.INJECTOR && fault != Fault.INJECTOR_LEAK) 0.0
         else if (speedMps < 1.5) 130 * sin(elapsed * 2.6) + noise(70.0) else noise(35.0)
 
     val supported: Set<Int> = car.pids
@@ -286,6 +286,7 @@ class VehicleSimulator(
     var storedCodes = when (fault) {
         Fault.NONE -> if (car.electric) emptyList() else listOf(0x01 to 0x71, 0x04 to 0x20)
         Fault.INJECTOR -> listOf(0x03 to 0x01) // P0301
+        Fault.INJECTOR_LEAK -> if (car.toyota) listOf(0x12 to 0x38, 0x00 to 0x93) else listOf(0x02 to 0x63, 0x00 to 0x87)
         Fault.ALTERNATOR -> listOf(0x05 to 0x62) // P0562
         Fault.THERMOSTAT -> listOf(0x01 to 0x28) // P0128
         Fault.VACUUM_LEAK -> listOf(0x01 to 0x71) // P0171

@@ -36,10 +36,10 @@ class SimulatedAdapterTest {
         assertEquals(87654.3, PidCatalog[0xA6]!!.decodeOrNull(ElmResponseParser.extractMode01(odo.lines, 0xA6))!!, 1.0)
 
         val dtc = s.execute("03", 1000)
-        assertEquals(listOf("P0171", "P0420"), DtcDecoder.decode(ElmResponseParser.allBytes(dtc.lines), info.isCan))
+        assertEquals(listOf("P0171", "P0420"), DtcDecoder.decode(ElmResponseParser.messages(dtc.lines, 0x03, info.isCan).list, info.isCan))
         // FS-DTC-05: čakajoče (07) in trajne (0A) napake – samo branje
-        assertEquals(listOf("P0128"), DtcDecoder.decode(ElmResponseParser.allBytes(s.execute("07", 1000).lines), info.isCan, 0x47))
-        assertEquals(listOf("P0420"), DtcDecoder.decode(ElmResponseParser.allBytes(s.execute("0A", 1000).lines), info.isCan, 0x4A))
+        assertEquals(listOf("P0128"), DtcDecoder.decode(ElmResponseParser.messages(s.execute("07", 1000).lines, 0x07, info.isCan).list, info.isCan))
+        assertEquals(listOf("P0420"), DtcDecoder.decode(ElmResponseParser.messages(s.execute("0A", 1000).lines, 0x0A, info.isCan).list, info.isCan))
 
         assertTrue(s.stats.snapshot().ok > 5)
         t.close()

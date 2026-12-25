@@ -166,7 +166,7 @@
     <string name="disclaimer_text">Los datos y explicaciones mostrados son orientativos. Los valores dependen del vehículo y del adaptador; para diagnóstico y reparaciones acuda a un taller. La aplicación no sustituye a los testigos del vehículo.</string>
     <string name="privacy_text">Privacidad: los ajustes y resultados de medición permanecen solo en este teléfono. La aplicación usa internet solo para dos cosas: cuando pulsa la búsqueda en línea en los datos del vehículo (envía solo el VIN o la marca, el modelo y el año) y para comprobar y descargar una nueva versión desde GitHub (sin datos suyos ni del coche; puede desactivarlo en Ajustes).</string>
     <string name="whats_new_title">Novedades de %1$s</string>
-    <string name="whats_new_text">Novedades en 2.1.9:\n• Imagen del coche con tres vistas: Resumen, Ruedas y Temperaturas – cada valor en su lugar en el coche\n• Datos de varias centralitas para 24 grupos de marcas (experimental): comparación del kilometraje, presión de neumáticos, batería, aceite, filtro de partículas, cambio, clima …\n• Datos ordenados en seis secciones; la sección con un problema va primero\n• Solo se muestra lo que envía su coche; la aplicación solo lee</string>
+    <string name="whats_new_text">• La aplicación relaciona los códigos de todas las unidades y las mediciones con la causa más probable: qué está averiado, por qué se encienden otros testigos y qué debe revisar el taller (p. ej. un inyector defectuoso que enciende también VSC y ABS)\n• Corrección importante: en coches con CAN (la mayoría desde 2008) con tres o más códigos guardados, la aplicación podía no verlos – vuelva a leer los códigos\n• Códigos de avería de todas las unidades, ahora para todas las marcas (ABS, airbags, dirección, radar, cámara…), con búsqueda ampliada de las desconocidas\n• Un adaptador potente (chip STN) lee también datos del segundo bus MS-CAN en Ford y Mazda y actualiza más rápido\n• Corregido: los bytes de relleno al final de una respuesta ya no pueden aparecer como código de avería\n• Corregido: la presión de admisión y del turbo podía mostrarse demasiado baja en coches que indican su propio rango de sensor\n• Corregido: una respuesta incompleta se señala y ya no se considera sin averías\n• El botón del café se ve mejor</string>
     <string name="licenses_title">Bibliotecas de código abierto</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) y Kotlin / kotlinx.coroutines – licencia Apache 2.0. Los gráficos y relojes son propios. La aplicación es gratuita y no contiene anuncios ni rastreadores.</string>
     <string name="category_all">Todos</string>
@@ -311,6 +311,15 @@
     <string name="sev_warn">Aviso</string>
     <string name="sev_info">Info</string>
     <string name="sev_ok">OK</string>
+    <string name="cause_primary">CAUSA MÁS PROBABLE</string>
+    <string name="cause_why">Qué lo indica</string>
+    <string name="cause_chain">Causa y consecuencias</string>
+    <string name="cause_codes">Explica los códigos: %1$s</string>
+    <string name="cause_rest">No lo explica esta causa: %1$s – revíselo aparte en Averías.</string>
+    <string name="cause_missing">Para mayor certeza</string>
+    <string name="cert_confirmed">Los códigos y las mediciones coinciden</string>
+    <string name="cert_likely">Probable: combinación típica de códigos</string>
+    <string name="cert_possible">Posible: una de las explicaciones</string>
     <string name="kind_now">ahora</string>
     <string name="kind_trend">tendencia</string>
     <string name="kind_forecast">previsión</string>
@@ -573,7 +582,7 @@
     <string name="accel_dip">La velocidad bajó un momento %1$s km/h durante la medición; el tiempo lo incluye.</string>
     <string name="brake_retry_released">Se soltó el freno. No pasa nada: acelere de nuevo y repita.</string>
     <string name="brake_retry_slow">La frenada empezó por debajo de %1$s km/h y no cuenta. Alcance al menos %1$s km/h y repita.</string>
-    <string name="adapter_capable">Adaptador potente: la aplicación usa sola el modo rápido y lee varios valores a la vez.</string>
+    <string name="adapter_capable">Modo rápido, varios valores por consulta y lectura más frecuente de los datos de las demás unidades de control.</string>
     <string name="freeze_title">Qué ocurría al aparecer el fallo</string>
     <string name="freeze_text">Al aparecer un fallo, el coche guarda una «imagen congelada»: si el motor estaba frío, a qué velocidad iba y con qué carga. Ayuda al mecánico a hallar la causa.</string>
     <string name="freeze_read">Leer</string>
@@ -782,8 +791,8 @@
     <string name="home_band">franja verde = normal</string>
     <string name="drv_cells_dev">Desviación de la media (mV); hacia abajo = más débil</string>
     <string name="mod_title">Códigos de todas las unidades de control</string>
-    <string name="mod_text">Lee los códigos de avería del motor, la caja de cambios y las demás unidades que la app conoce para esta marca (ABS/ESP, airbags, cuadro, carrocería, climatización). Solo lectura, experimental; solo se muestran las unidades que responden.</string>
-    <string name="mod_obd_only">Para esta marca la app solo conoce las unidades OBD estándar (motor, caja de cambios y similares).</string>
+    <string name="mod_text">Lee los códigos de avería del motor, la caja de cambios y todas las demás unidades que la aplicación conoce en esta marca (p. ej. ABS/ESP, airbags, dirección asistida, radar, cámara). Solo lectura, experimental; solo se muestran las unidades que responden. Una unidad sin nombre confirmado se muestra por su dirección.</string>
+    <string name="mod_obd_only">Para esta marca la aplicación solo conoce las unidades OBD estándar (motor, caja de cambios y similares).</string>
     <string name="mod_read">Leer todas las unidades</string>
     <string name="mod_count">Respondieron %1$d de %2$d unidades conocidas.</string>
     <string name="mod_ms_missing">Algunas unidades de este coche pueden estar en un segundo bus (MS-CAN) que este adaptador no alcanza. Para ellas necesita un adaptador con MS-CAN (p. ej. con selector HS/MS o chip STN).</string>
@@ -1025,4 +1034,14 @@
     <string name="sec_battery">carga baja</string>
     <string name="sec_count">Valores: %1$s</string>
     <string name="sec_all">Todos los datos</string>
+    <string name="coffee_short">Café</string>
+    <string name="coffee_card_text">La aplicación es gratuita, sin anuncios ni rastreo. Si le ayuda, un café es una bonita forma de dar las gracias.</string>
+    <string name="mod_title_more">Códigos de las demás unidades de control</string>
+    <string name="mod_wider">Buscar más</string>
+    <string name="mod_wider_text">El coche puede tener más unidades de control. La búsqueda ampliada consulta también todas las demás direcciones conocidas; tarda uno o dos minutos. Las unidades encontradas así se muestran por su dirección, porque su nombre no se conoce en este coche.</string>
+    <string name="adapter_capable_title">Adaptador potente</string>
+    <string name="adapter_ms_yes">Segundo bus (MS-CAN): disponible. Las unidades que no responden en el bus principal (p. ej. cuadro de instrumentos, carrocería, climatización) se buscan también allí automáticamente, para datos y códigos de avería.</string>
+    <string name="adapter_ms_no">Segundo bus (MS-CAN): rechazado por el adaptador, por lo que la aplicación solo lee el bus principal.</string>
+    <string name="ecux_partial">La respuesta de la unidad llegó incompleta: puede haber más códigos. Inténtelo de nuevo.</string>
+    <string name="mod_interrupted">La lectura se interrumpió: aún no se ha consultado a todas las unidades. Iníciela de nuevo.</string>
 </resources>

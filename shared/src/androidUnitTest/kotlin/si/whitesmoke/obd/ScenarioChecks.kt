@@ -9,7 +9,7 @@ import si.whitesmoke.obd.sim.Fault
 internal object ScenarioChecks {
     /** sklepi (WARN ali hujši), ki pripadajo posamezni okvari – pri drugi okvari ali zdravem vozilu so lažni alarm */
     val family = mapOf(
-        "link-injector" to setOf(Fault.INJECTOR), "link-misfire" to setOf(Fault.INJECTOR),
+        "link-injector" to setOf(Fault.INJECTOR, Fault.INJECTOR_LEAK), "link-misfire" to setOf(Fault.INJECTOR),
         "link-dpf" to setOf(Fault.DPF_CLOGGED), "link-thermostat" to setOf(Fault.THERMOSTAT),
         "link-lean" to setOf(Fault.VACUUM_LEAK), "link-boost" to setOf(Fault.BOOST_LEAK),
         "link-catalyst" to setOf(Fault.CATALYST), "link-voltage" to setOf(Fault.ALTERNATOR),
@@ -22,7 +22,7 @@ internal object ScenarioChecks {
 
     fun textProblems(i: Insight): List<String> {
         val p = mutableListOf<String>()
-        for (l in listOfNotNull(i.title, i.text, i.advice)) {
+        for (l in listOfNotNull(i.title, i.text, i.advice, i.missing) + i.chain + i.proof) {
             if (l.sl.isBlank() || l.en.isBlank()) p += "prazno besedilo"
             for (bad in listOf("NaN", "Infinity", "null", "  ", "..")) if (bad in l.sl || bad in l.en) p += "'$bad' v besedilu"
             if ("(s)" in l.sl) p += "angleška množina v slovenščini"
@@ -50,6 +50,7 @@ internal object ScenarioChecks {
     fun applicable(car: DemoCar, f: Fault): Boolean = when (f) {
         Fault.NONE, Fault.ALTERNATOR -> true
         Fault.INJECTOR, Fault.THERMOSTAT -> !car.electric
+        Fault.INJECTOR_LEAK -> car.diesel
         Fault.VACUUM_LEAK -> !car.electric && !car.diesel && 0x06 in car.pids
         Fault.CATALYST -> !car.electric && !car.diesel
         Fault.BOOST_LEAK -> car.diesel || 0x70 in car.pids
@@ -60,6 +61,7 @@ internal object ScenarioChecks {
     fun expected(car: DemoCar, f: Fault, other: List<String>): Set<String> = buildSet {
         when (f) {
             Fault.INJECTOR -> add(if (car.diesel) "link-injector" else "link-misfire")
+            Fault.INJECTOR_LEAK -> add("link-injector")
             Fault.ALTERNATOR -> if (!car.electric) add("charging")
             Fault.THERMOSTAT -> add("link-thermostat")
             Fault.VACUUM_LEAK -> add("link-lean")

@@ -103,11 +103,11 @@ object CommandPolicy {
         if (c.startsWith("ATSH")) return c.removePrefix("ATSH") in headers
         if (c.startsWith("ATCRA")) return c.removePrefix("ATCRA") in receive
 
-        if (c.startsWith("ATFCSH")) return c.removePrefix("ATFCSH") .let { it in HvCatalog.flowHeaders || it in BodyCatalog.flowHeaders || it in CarCatalog.flowHeaders }
+        if (c.startsWith("ATFCSH")) return c.removePrefix("ATFCSH") .let { it in HvCatalog.flowHeaders || it in BodyCatalog.flowHeaders || it in CarCatalog.flowHeaders || it in ModuleCatalog.flowHeaders }
         if (c.startsWith("ATCP")) return c.removePrefix("ATCP") .let { it in HvCatalog.priorities || it in BodyCatalog.priorities || it in CarCatalog.priorities }
-        if (c.startsWith("ATCEA")) return c.removePrefix("ATCEA") in CarCatalog.extended
-        if (c.startsWith("ATTA")) return c.removePrefix("ATTA") in CarCatalog.testers
-        if (c.startsWith("ATFCSD")) return c.removePrefix("ATFCSD").let { it.endsWith("300000") && it.removeSuffix("300000") in CarCatalog.extended }
+        if (c.startsWith("ATCEA")) return c.removePrefix("ATCEA").let { it in CarCatalog.extended || it in ModuleCatalog.extended }
+        if (c.startsWith("ATTA")) return c.removePrefix("ATTA").let { it in CarCatalog.testers || it in ModuleCatalog.testers }
+        if (c.startsWith("ATFCSD")) return c.removePrefix("ATFCSD").let { it.endsWith("300000") && it.removeSuffix("300000").let { e -> e in CarCatalog.extended || e in ModuleCatalog.extended } }
 
         if (header != null && BodyCatalog.allowed[header]?.contains(c) == true) return true // stanje naprav: le naštete poizvedbe
         if (header != null && CarCatalog.allowed[header]?.contains(c) == true) return true // podatki krmilnikov: le naštete poizvedbe

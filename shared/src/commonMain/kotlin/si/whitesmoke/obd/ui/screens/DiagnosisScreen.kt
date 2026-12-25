@@ -53,11 +53,14 @@ import kotlin.math.floor
 import kotlinx.coroutines.launch
 import si.whitesmoke.obd.obd.pid.PidKeys
 import si.whitesmoke.obd.AppServices
+import androidx.compose.ui.draw.drawBehind
+import si.whitesmoke.obd.health.Certainty
 import si.whitesmoke.obd.health.Insight
 import si.whitesmoke.obd.health.InsightKind
 import si.whitesmoke.obd.health.Severity
 import si.whitesmoke.obd.health.VehicleReport
 import si.whitesmoke.obd.i18n.Lang
+import si.whitesmoke.obd.i18n.tr
 import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.obd.ConnectionState
@@ -122,10 +125,12 @@ private fun InsightsPane(app: AppServices, insights: List<Insight>, openCodes: (
             Text(stringResource(R.string.health_connect_first), style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
+        // skupni vzrok je najpomembnejši odgovor, zato je nad seznamom sistemov (FS-HLT-10)
+        insights.firstOrNull { it.primary }?.let { InsightCard(it) }
         SystemsCard(app, insights, openCodes)
         if (insights.isEmpty()) Text(stringResource(R.string.health_collecting), style = MaterialTheme.typography.bodyMedium)
         // najprej nevarno, nato opozorila, informacije in na koncu »vse v redu«
-        insights.sortedWith(compareByDescending<Insight> { it.severity }.thenBy { it.kind.ordinal }).forEach { InsightCard(it) }
+        insights.filterNot { it.primary }.sortedWith(si.whitesmoke.obd.health.HealthAnalyzer.ORDER).forEach { InsightCard(it) }
         ReportCard(app, insights)
         Notice(stringResource(R.string.health_disclaimer), NoticeKind.INFO, stringResource(R.string.health_disclaimer_title))
         Text(
@@ -146,6 +151,8 @@ private fun ReportCard(app: AppServices, insights: List<Insight>) {
     var text by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     SectionCard(title = stringResource(R.string.report_title)) {
         Text(stringResource(R.string.report_text), style = MaterialTheme.typography.bodySmall)
+        // nepopoln odgovor krmilnika mora biti v poročilu označen
+        fun full(name: String, r: EcuDtc.Codes) = if (r.partial) "$name (" + tr("odgovor ni popoln", "incomplete answer") + ")" else name
         fun make(asPdf: Boolean) {
             busy = true
             scope.launch {
@@ -153,8 +160,8 @@ private fun ReportCard(app: AppServices, insights: List<Insight>) {
                     if (app.obd.dtc.value !is DtcResult.Codes) app.obd.readCodes()
                     if (app.obd.readiness.value == null) app.obd.readReadiness()
                     if (app.obd.freezeFrame.value == null) app.obd.readFreezeFrame()
-                    val ecus = app.obd.ecuCodes.value.mapNotNull { (e, r) -> (r as? EcuDtc.Codes)?.let { e.label.get() to it.codes } }.toMap() +
-                        app.obd.modules.value?.results.orEmpty().map { (m, r) -> m.label.get() to r.codes }
+                    val ecus = app.obd.ecuCodes.value.mapNotNull { (e, r) -> (r as? EcuDtc.Codes)?.let { full(e.label.get(), it) to it.codes } }.toMap() +
+                        app.obd.modules.value?.results.orEmpty().map { (m, r) -> full(m.title.get(), r) to r.codes }
                     val whenText = si.whitesmoke.obd.platform.formatDateTimeShort(si.whitesmoke.obd.platform.currentTimeMillis(), Lang.current.name.lowercase())
                     if (asPdf) {
                         pdf = app.platform.renderPdf { c -> si.whitesmoke.obd.health.ReportPdf.draw(c, reportDoc(app, insights, ecus, whenText, withVin)) }
@@ -195,7 +202,7 @@ private fun ReportCard(app: AppServices, insights: List<Insight>) {
 
 /** Ena ugotovitev: nujnost = barva + ikona + besedilo (GR-UX-02), vrsta (zdaj / trend / napoved) kot oznaka. */
 @Composable
-private fun InsightCard(i: Insight) {
+internal fun InsightCard(i: Insight) {
     val st = LocalStatus.current
     val (fg, bg) = when (i.severity) {
         Severity.DANGER -> st.danger to st.dangerSoft
@@ -228,12 +235,64 @@ private fun InsightCard(i: Insight) {
                 Text(stringResource(kindLabel(i.kind)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 Basis.of(i)?.let { BasisTag(it, i.title.get(), data = i.dataNames()) }
             }
-            Text(i.title.get(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            if (i.primary) Text(stringResource(R.string.cause_primary), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text(i.title.get(), style = if (i.primary) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            i.certainty?.let { CertaintyLine(it) }
             Text(i.text.get(), style = MaterialTheme.typography.bodyMedium)
+            if (i.chain.isNotEmpty()) CauseChain(i.chain.map { it.get() })
+            if (i.proof.isNotEmpty()) {
+                Text(stringResource(R.string.cause_why), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                i.proof.forEach { Text("• " + it.get(), style = MaterialTheme.typography.bodySmall) }
+            }
             i.advice?.let {
                 Text(stringResource(R.string.health_advice), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Text(it.get(), style = MaterialTheme.typography.bodySmall)
             }
+            i.missing?.let {
+                Text(stringResource(R.string.cause_missing), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text(it.get(), style = MaterialTheme.typography.bodySmall)
+            }
+            if (i.primary) {
+                Text(stringResource(R.string.cause_codes, i.codes.joinToString(", ")), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                if (i.unexplained.isNotEmpty()) Text(stringResource(R.string.cause_rest, i.unexplained.joinToString(", ")), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+/** Zanesljivost vzroka: znak in beseda, nikoli le barva. */
+@Composable
+private fun CertaintyLine(c: Certainty) {
+    val st = LocalStatus.current
+    val (icon, color, text) = when (c) {
+        Certainty.CONFIRMED -> Triple(Icons.Filled.CheckCircle, st.ok, R.string.cert_confirmed)
+        Certainty.LIKELY -> Triple(Icons.Filled.Info, st.info, R.string.cert_likely)
+        Certainty.POSSIBLE -> Triple(Icons.Filled.Info, st.muted, R.string.cert_possible)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(text), style = MaterialTheme.typography.labelMedium, color = color, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Veriga vzrok → posledica: oštevilčeni koraki, povezani s črto. */
+@Composable
+private fun CauseChain(steps: List<String>) {
+    val line = MaterialTheme.colorScheme.outline
+    Text(stringResource(R.string.cause_chain), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+    steps.forEachIndexed { k, s ->
+        Row(Modifier.fillMaxWidth().drawBehind {
+            val x = 12.dp.toPx()
+            if (k < steps.lastIndex) drawLine(line, androidx.compose.ui.geometry.Offset(x, 24.dp.toPx()), androidx.compose.ui.geometry.Offset(x, size.height + 6.dp.toPx()), 2.dp.toPx())
+        }, verticalAlignment = Alignment.Top) {
+            androidx.compose.foundation.layout.Box(Modifier.size(24.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(if (k == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                Text("${k + 1}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                    color = if (k == 0) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(s, style = MaterialTheme.typography.bodyMedium, fontWeight = if (k == 0) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f).padding(top = 2.dp))
         }
     }
 }

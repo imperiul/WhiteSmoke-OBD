@@ -27,6 +27,17 @@ data class Readiness(val mil: Boolean, val dtcCount: Int, val diesel: Boolean, v
             L("Filter delcev (DPF)", "Particulate filter (DPF)"), L("Recirkulacija (EGR/VVT)", "EGR / VVT system"),
         )
 
+        /**
+         * PID 01 pošlje vsak krmilnik zase (motor, menjalnik …), vrstni red pa je naključen: lučka gori, če jo zahteva kateri
+         * koli, kode se seštejejo, samopreverjanja pa veljajo od krmilnika, ki jih ima največ (motor).
+         */
+        fun merge(rows: List<IntArray>): IntArray? {
+            val r = rows.filter { it.size >= 4 }.ifEmpty { return null }
+            val main = r.maxBy { (it[1] and 0x07).countOneBits() + it[2].countOneBits() }
+            val count = r.sumOf { it[0] and 0x7F }.coerceAtMost(0x7F)
+            return intArrayOf((if (r.any { it[0] and 0x80 != 0 }) 0x80 else 0) or count, main[1], main[2], main[3])
+        }
+
         /** [d] = podatkovni bajti A, B, C, D odgovora 41 01 */
         fun decode(d: IntArray): Readiness? {
             if (d.size < 4) return null

@@ -1,6 +1,7 @@
 package si.whitesmoke.obd.obd.pid
 
 import si.whitesmoke.obd.obd.elm.ElmResponseParser
+import si.whitesmoke.obd.obd.monitor.Readiness
 import si.whitesmoke.obd.platform.hex
 
 /**
@@ -36,27 +37,26 @@ object PidBatch {
      * prepleteni okvirji dveh krmilnikov) – tak odgovor se zavrže, vrednosti se preberejo posamično.
      */
     fun parse(lines: List<String>, pids: List<Int>): Map<Int, IntArray>? {
-        val multi = lines.any { Regex("^[0-9A-Fa-f]:").containsMatchIn(it.trim()) }
-        val answers: List<IntArray> = if (multi) {
-            if (lines.count { it.trim().startsWith("0:") } != 1) return null
-            val total = lines.firstOrNull { it.trim().length == 3 }?.trim()?.toIntOrNull(16)
-            val b = ElmResponseParser.frameBytes(lines)
-            listOf(if (total != null && total <= b.size) b.copyOf(total) else b)
-        } else lines.map { ElmResponseParser.frameBytes(listOf(it)) }
+        val m = ElmResponseParser.messages(lines, 0x01, isCan = true)
+        if (!m.complete) return null
+        // motor pošlje največ vrednosti, zato ima prednost pred menjalnikom in drugimi krmilniki
+        val answers = m.list.sortedByDescending { it.size }
         val out = mutableMapOf<Int, IntArray>()
+        val status = mutableListOf<IntArray>()
         for (b in answers) {
             if (b.isEmpty()) continue
-            if (b[0] != 0x41) return null
             var i = 1
             while (i < b.size) {
                 val pid = b[i]
                 if (pid !in pids) { if (i > 1 && out.isNotEmpty()) break else return null } // polnilo na koncu okvirja
                 val n = lengths[pid] ?: return null
                 if (i + 1 + n > b.size) return null
+                if (pid == 0x01) status += b.copyOfRange(i + 1, i + 1 + n)
                 if (pid !in out) out[pid] = b.copyOfRange(i + 1, i + 1 + n)
                 i += 1 + n
             }
         }
+        Readiness.merge(status)?.let { out[0x01] = it }
         return out.takeIf { it.isNotEmpty() }
     }
 }

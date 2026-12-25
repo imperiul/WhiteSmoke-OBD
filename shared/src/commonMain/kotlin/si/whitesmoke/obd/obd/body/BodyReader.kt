@@ -41,6 +41,9 @@ internal class BodyReader {
     private var lastSlowMs = 0.0
     private var probeAt = 0
     private val probed = mutableMapOf<BodyItem, Double>()
+    /** krmilniki na vodilu MS-CAN (Ford, Mazda; le čip STN) in tisti, pri katerih je to že preizkušeno (FS-MOD-04) */
+    private val msEcus = mutableSetOf<String>()
+    private val msTried = mutableSetOf<String>()
 
     fun setDemand(on: Boolean) { demand = on }
 
@@ -52,7 +55,7 @@ internal class BodyReader {
 
     /** Pozabi vse prebrano in opuščene ukaze (nova povezava ali gumb »Poskusi znova«). */
     fun reset() {
-        misses.clear(); lastOn.clear(); lastSlowMs = 0.0; probeAt = 0; probed.clear()
+        misses.clear(); lastOn.clear(); lastSlowMs = 0.0; probeAt = 0; probed.clear(); msEcus.clear(); msTried.clear()
         _data.value = null
     }
 
@@ -65,7 +68,7 @@ internal class BodyReader {
         val f = family ?: return
         if (!demand && _data.value == null) { probe(bus, f); return }
         val now = nanoTime() / 1e6
-        val slow = now - lastSlowMs >= SLOW_MS
+        val slow = now - lastSlowMs >= if (bus.info.capable) SLOW_MS / 2 else SLOW_MS
         if (slow) lastSlowMs = now
         val values = _data.value?.values.orEmpty().toMutableMap()
         for ((ecu, list) in f.commands.filter { !dropped(it) && (slow || it.fast) }.groupBy { it.ecu }) {
@@ -85,16 +88,20 @@ internal class BodyReader {
     }
 
     private suspend fun readEcu(bus: EcuBus, ecu: HvEcu, list: List<BodyCommand>, values: MutableMap<BodyItem, Double>) {
-        val ok = bus.withHvEcu(ecu) { s ->
+        val ms = ecu.header in msEcus
+        var alive = false
+        val ok = bus.withHvEcu(ecu, ms) { s ->
             for (c in list) {
                 val r = s.execute(c.cmd, 1_000)
                 val p = HvDecoder.payload(r.lines, c.cmd)
                 if (p != null) {
+                    alive = true
                     misses.remove(key(c))
                     apply(c, p, values)
                     continue
                 }
                 val nrc = ToyotaHybridDecoder.negative(ElmResponseParser.frameBytes(r.lines), c.cmd.take(2).toInt(16))
+                if (nrc != null) alive = true
                 val unknown = nrc == 0x11 || nrc == 0x12 || nrc == 0x31
                 misses[key(c)] = if (unknown) ObdManager.NO_DATA_LIMIT else (misses[key(c)] ?: 0) + 1
                 if (dropped(c)) c.fields.forEach { values.remove(it.item) }
@@ -102,6 +109,14 @@ internal class BodyReader {
         }
         // adapter naslova ni potrdil: krmilnika ni mogoče brati
         if (ok == null) list.forEach { misses[key(it)] = (misses[key(it)] ?: 0) + 1 }
+        if (alive) { msTried += ecu.header; return }
+        if (ecu.header in msTried) return
+        // Ford in Mazda: krmilnik, ki na glavnem vodilu molči, enkrat preizkusi še na MS-CAN
+        if (!ms && bus.canTryMs(ecu, family == BodyFamily.FORD || family == BodyFamily.MAZDA)) {
+            msEcus += ecu.header
+            list.forEach { misses.remove(key(it)) }
+            readEcu(bus, ecu, list, values)
+        } else if (ms) { msTried += ecu.header; msEcus -= ecu.header }
     }
 
     private fun apply(c: BodyCommand, b: IntArray, out: MutableMap<BodyItem, Double>) {
@@ -125,7 +140,7 @@ internal class BodyReader {
         vehicle?.let { sb.appendLine("vehicle: ${it.make ?: "?"} ${it.modelYear ?: ""}") }
         var done = 0
         for ((ecu, list) in f.commands.groupBy { it.ecu }) {
-            val ok = bus.withHvEcu(ecu) { s ->
+            val ok = bus.withHvEcu(ecu, ecu.header in msEcus) { s ->
                 for (c in list) {
                     val r = s.execute(c.cmd, 1_500)
                     sb.appendLine("${ecu.header} ${c.cmd}: " + if (r.status == ElmStatus.OK) r.lines.joinToString(" | ") else r.status.name)

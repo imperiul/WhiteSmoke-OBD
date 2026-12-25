@@ -64,11 +64,11 @@ Screenshots show the built-in demo vehicle (simulated data).
   when and how; charts from 60 s to 1 h, your own chart with up to 4 sensors, live engine torque and power (over time or by
   rpm, like a dynamometer), an optional "read everything the car sends" mode, compass with the path driven, CSV recording
   and HUD (mirrored) mode.
-- **Diagnosis:** overview by vehicle system, warnings and predictions, trouble codes with explanations, causes and fixes,
+- **Diagnosis:** the most likely root cause of several faults – cause, effects, evidence and what to check (estimate), overview by vehicle system, warnings and predictions, trouble codes with explanations, causes and fixes,
   conditions at the fault (freeze frame), self-tests (misfires per cylinder), readiness for the roadworthiness test, a report
-  for a mechanic. Codes from all control units (ABS/ESP, airbags, cluster, body, climate) for VW group, Hyundai/Kia, Ford/Mazda
-  (including the MS-CAN bus with an adapter that supports it, e.g. OBDLink MX+) and Renault/Dacia – read only, experimental;
-  on Toyota/Lexus also ABS/VSC, airbags, hybrid system and more. Hybrid battery test with internal resistance per block.
+  for a mechanic. Codes from all known control units (ABS/ESP, airbags, steering, cluster, body, climate, radar, camera …) for 25 groups
+  of makes, with a wider search for unlisted ones – read only, experimental. On Ford/Mazda also from the MS-CAN bus with an adapter
+  that supports it (e.g. OBDLink MX+). Hybrid battery test with internal resistance per block.
 - **Performance:** 0–100 km/h, 0–402 m, custom ranges and distances, split times, five chart types, braking
   distance and target braking. Compare your cars side by side (up to six runs) in a table and on one chart. Results are for information only.
 - **Vehicles:** recognition from VIN, several vehicle profiles; engine data from free public sources (RDW, EPA, NHTSA)

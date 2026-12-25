@@ -36,6 +36,7 @@ import si.whitesmoke.obd.obd.pid.DtcDecoder
 import si.whitesmoke.obd.obd.pid.PidBatch
 import si.whitesmoke.obd.obd.pid.PidCatalog
 import si.whitesmoke.obd.obd.pid.PidKeys
+import si.whitesmoke.obd.obd.pid.PidScale
 import si.whitesmoke.obd.obd.pid.SupportedPids
 import si.whitesmoke.obd.obd.body.BodyData
 import si.whitesmoke.obd.obd.body.BodyFamily
@@ -52,6 +53,7 @@ import si.whitesmoke.obd.obd.modules.ModuleFamily
 import si.whitesmoke.obd.obd.toyota.BatteryTest
 import si.whitesmoke.obd.obd.toyota.ToyotaEcu
 import si.whitesmoke.obd.obd.toyota.ToyotaHybridDecoder
+import si.whitesmoke.obd.obd.transport.ObdIoException
 import si.whitesmoke.obd.obd.transport.ObdTransport
 import si.whitesmoke.obd.obd.vin.EcuInfo
 import si.whitesmoke.obd.obd.vin.VinDecoder
@@ -110,7 +112,7 @@ enum class DtcKind(val mode: String, val responseByte: Int) { STORED("03", 0x43)
 /** Napake drugega krmilnika (FS-TOY-05). */
 sealed interface EcuDtc {
     enum class Method { UDS, KWP, OBD }
-    data class Codes(val codes: List<String>, val method: Method) : EcuDtc
+    data class Codes(val codes: List<String>, val method: Method, val partial: Boolean = false) : EcuDtc
     /** krmilnik se ni odzval (vozilo ga nima ali adapter naslova ne podpira) */
     data object NoResponse : EcuDtc
 }
@@ -125,11 +127,19 @@ data class ModuleScan(
     val asked: Int,
     val msUnreachable: Boolean,
     val done: Boolean,
+    /** razširjeno iskanje po naslovih drugih znamk je že opravljeno */
+    val wider: Boolean = false,
+    /** povezava se je med branjem prekinila – vsi krmilniki niso bili vprašani, zato molk ne pomeni »brez napak« */
+    val interrupted: Boolean = false,
 )
 
 sealed interface DtcResult {
     /** kode po vrstah; [unsupported] = vrste, ki jih vozilo ali adapter ne podpira (npr. 0A pri starejših vozilih) */
-    data class Codes(val byKind: Map<DtcKind, List<String>>, val unsupported: Set<DtcKind> = emptySet()) : DtcResult {
+    data class Codes(
+        val byKind: Map<DtcKind, List<String>>, val unsupported: Set<DtcKind> = emptySet(),
+        /** odgovor ni prišel v celoti – kod je lahko še več */
+        val partial: Boolean = false,
+    ) : DtcResult {
         /** vse različne kode, v vrstnem redu: shranjene, čakajoče, trajne */
         val codes: List<String> get() = DtcKind.entries.flatMap { byKind[it].orEmpty() }.distinct()
         fun kindsOf(code: String): List<DtcKind> = DtcKind.entries.filter { code in byKind[it].orEmpty() }
@@ -358,6 +368,7 @@ class ObdManager {
         _vehicle.value = null
         _ecu.value = null
         _engine.value = EngineFacts()
+        pidScale = PidScale.NONE
         _monitor.value = null
         _readiness.value = null
         _ecuCodes.value = emptyMap()
@@ -455,19 +466,22 @@ class ObdManager {
         val s = bus ?: return DtcResult.Failed(tr("Ni povezave.", "Not connected."))
         val byKind = mutableMapOf<DtcKind, List<String>>()
         val unsupported = mutableSetOf<DtcKind>()
+        var partial = false
         for (kind in DtcKind.entries) {
-            val r = s.exec(kind.mode, 5_000)
-            when (r.status) {
-                ElmStatus.OK -> byKind[kind] = DtcDecoder.decode(ElmResponseParser.allBytes(r.lines), info?.isCan ?: true, kind.responseByte)
-                ElmStatus.NO_DATA -> byKind[kind] = emptyList()
+            val (r, m) = s.ask(kind.mode, 5_000)
+            val codes = DtcDecoder.decode(m.list, s.info.isCan)
+            when {
+                // odgovor brez berljivih kod ni isto kot »ni napak«
+                r.status == ElmStatus.OK && m.list.isNotEmpty() && (m.complete || codes.isNotEmpty()) -> { byKind[kind] = codes; if (!m.complete) partial = true }
+                r.status == ElmStatus.NO_DATA -> byKind[kind] = emptyList()
                 else -> if (kind == DtcKind.STORED) {
-                    val failed = DtcResult.Failed(r.status.name)
+                    val failed = DtcResult.Failed(if (r.isOk) tr("odgovor ni razumljiv", "unreadable answer") else r.status.name)
                     _dtc.value = failed
                     return failed
                 } else unsupported += kind
             }
         }
-        DtcResult.Codes(byKind, unsupported).also { _dtc.value = it }
+        DtcResult.Codes(byKind, unsupported, partial).also { _dtc.value = it }
     }
 
     /**
@@ -478,10 +492,12 @@ class ObdManager {
     suspend fun clearCodes(): ClearResult {
         val s = bus ?: return ClearResult.NotConnected
         val r = runCatching { s.exec(CommandPolicy.CLEAR_CODES, 10_000, ClearPermit()) }.getOrElse { return ClearResult.Failed(it.message ?: "") }
-        val rows = r.lines.map { it.uppercase().replace(Regex("[^0-9A-F]"), "").replace(Regex("^[0-9A-F]{3}(?=44|7F)"), "") }
+        // glave ostanejo pri nekaterih klonih vklopljene, zato se odgovor razčleni enako kot ostali
+        val cleared = ElmResponseParser.messages(r.lines, 0x04, s.info.isCan).list.isNotEmpty()
+        val rows = r.lines.map { it.uppercase().replace(Regex("[^0-9A-F]"), "") }
         val refused = rows.firstOrNull { it.contains("7F04") }
         val result = when {
-            rows.any { it.startsWith("44") } -> ClearResult.Cleared // vsaj en krmilnik je izbrisal
+            cleared -> ClearResult.Cleared // vsaj en krmilnik je izbrisal
             refused != null -> ClearResult.Refused(refused.substringAfter("7F04").take(2))
             else -> ClearResult.Failed(r.status.name)
         }
@@ -498,7 +514,7 @@ class ObdManager {
     suspend fun readReadiness(): Readiness? {
         val s = bus ?: return null
         val r = runCatching { s.exec("0101", 3_000) }.getOrNull()?.takeIf { it.isOk } ?: return null
-        val d = ElmResponseParser.extractMode01(r.lines, 0x01) ?: return null
+        val d = Readiness.merge(ElmResponseParser.extractAll(r.lines, 0x41, 0x01)) ?: return null
         return Readiness.decode(d).also { _readiness.value = it }
     }
 
@@ -518,7 +534,8 @@ class ObdManager {
         for (base in MonitorTests.RANGES) {
             val r = s.exec("06" + base.hex(), 3_000)
             if (!r.isOk) break
-            val found = MonitorTests.supported(base, ElmResponseParser.frameBytes(r.lines))
+            // vsak krmilnik pove svoje: motor, menjalnik …
+            val found = ElmResponseParser.messages(r.lines, 0x06, isCan = true).list.flatMap { MonitorTests.supported(base, it) }.toSet()
             if (found.isEmpty()) break
             mids += found
             if ((base + 0x20) !in found) break
@@ -531,8 +548,8 @@ class ObdManager {
             )).also { _monitor.value = it }
         }
         val tests = wanted.flatMap { mid ->
-            val r = s.exec("06" + mid.hex(), 3_000)
-            if (r.isOk) MonitorTests.parse(ElmResponseParser.frameBytes(r.lines)).filter { it.mid == mid } else emptyList()
+            val (_, m) = s.ask("06" + mid.hex(), 3_000)
+            if (m.complete) m.list.flatMap(MonitorTests::parse).filter { it.mid == mid } else emptyList()
         }
         val result = MonitorResult.Tests(tests)
         _monitor.value = result
@@ -541,9 +558,16 @@ class ObdManager {
     }
 
     /** Gorivo, vrsta motorja in podpora samopreverjanj – enkrat ob povezavi, da se nepodprto sploh ne ponudi. */
+    /** merilo senzorjev povezanega vozila (PID 4F, 50) */
+    @Volatile var pidScale: PidScale = PidScale.NONE
+        private set
+
     private suspend fun readEngineFacts(s: EcuBus) {
         suspend fun pid(p: Int): IntArray? = if (p !in _supported.value) null else
             runCatching { s.exec("01" + p.hex(), 2_000) }.getOrNull()?.takeIf { it.isOk }?.let { ElmResponseParser.extractMode01(it.lines, p) }
+        // merilo mora biti znano pred prvo prikazano vrednostjo; ob izgubljenem odgovoru se vpraša še enkrat
+        pidScale = PidScale.of(pid(PidScale.RANGES) ?: pid(PidScale.RANGES), pid(PidScale.MAF_RANGE) ?: pid(PidScale.MAF_RANGE))
+        if (!pidScale.isDefault) appendLog(tr("Vozilo uporablja svoje merilo senzorjev (PID 4F/50) – upoštevano", "The vehicle uses its own sensor scaling (PID 4F/50) – applied"))
         val tests = if (!s.info.isCan) false else runCatching { s.exec("0600", 2_000) }.getOrNull()?.let { r ->
             when {
                 r.isOk -> MonitorTests.supported(0x00, ElmResponseParser.frameBytes(r.lines)).isNotEmpty()
@@ -551,7 +575,8 @@ class ObdManager {
                 else -> null
             }
         }
-        _engine.value = EngineFacts(pid(0x51)?.firstOrNull(), pid(0x01)?.let(Readiness::decode)?.diesel, tests)
+        val status = runCatching { s.exec("0101", 2_000) }.getOrNull()?.takeIf { it.isOk }?.let { Readiness.merge(ElmResponseParser.extractAll(it.lines, 0x41, 0x01)) }
+        _engine.value = EngineFacts(pid(0x51)?.firstOrNull(), status?.let(Readiness::decode)?.diesel, tests)
     }
 
     /** Ime krmilnika, kalibracija in CVN (Mode 09). Neuspeh ni napaka – mnoga vozila tega ne pošljejo. */
@@ -559,9 +584,14 @@ class ObdManager {
         var name: String? = null
         var cal = emptyList<String>()
         var cvn = emptyList<String>()
-        runCatching { s.exec("090A", 3_000) }.getOrNull()?.takeIf { it.isOk }?.let { name = EcuInfo.ecuName(ElmResponseParser.frameBytes(it.lines)) }
-        runCatching { s.exec("0904", 3_000) }.getOrNull()?.takeIf { it.isOk }?.let { cal = EcuInfo.ascii(ElmResponseParser.frameBytes(it.lines), 0x04, 16) }
-        runCatching { s.exec("0906", 3_000) }.getOrNull()?.takeIf { it.isOk }?.let { cvn = EcuInfo.cvn(ElmResponseParser.frameBytes(it.lines)) }
+        /** odgovori posameznih krmilnikov; nepopolni se ne kažejo. Na starejših protokolih je odgovor v več vrsticah. */
+        suspend fun ask(cmd: String): List<IntArray> {
+            val (r, m) = runCatching { s.ask(cmd, 3_000) }.getOrNull() ?: return emptyList()
+            return if (!r.isOk || !m.complete) emptyList() else if (s.info.isCan) m.list else listOf(ElmResponseParser.frameBytes(r.lines))
+        }
+        name = ask("090A").firstNotNullOfOrNull { EcuInfo.ecuName(it) }
+        cal = ask("0904").flatMap { EcuInfo.ascii(it, 0x04, 16) }.distinct()
+        cvn = ask("0906").flatMap { EcuInfo.cvn(it) }.distinct()
         val e = EcuInfo(name, cal, cvn)
         if (!e.isEmpty) _ecu.value = e
     }
@@ -573,8 +603,8 @@ class ObdManager {
     /** Zamrznjena slika ob napaki (Mode 02, okvir 0). Prazna, če je vozilo nima. */
     suspend fun readFreezeFrame(): FreezeFrame? {
         val s = bus ?: return null
-        suspend fun frame(pid: Int): IntArray? = runCatching { s.exec("02" + pid.hex() + "00", 2_000) }.getOrNull()
-            ?.takeIf { it.isOk }?.let { FreezeFrame.payload(ElmResponseParser.frameBytes(it.lines), pid) }
+        suspend fun frame(pid: Int): IntArray? = runCatching { s.ask("02" + pid.hex() + "00", 2_000) }.getOrNull()
+            ?.second?.takeIf { it.complete }?.list?.firstNotNullOfOrNull { FreezeFrame.payload(it, pid) }
         val pids = mutableSetOf<Int>()
         for (base in listOf(0x00, 0x20, 0x40, 0x60)) {
             val m = frame(base)?.takeIf { it.size >= 4 }?.copyOf(4) ?: break
@@ -582,16 +612,17 @@ class ObdManager {
             if (!SupportedPids.hasNext(base, pids)) break
         }
         val code = if (0x02 in pids) frame(0x02)?.takeIf { it.size >= 2 && (it[0] != 0 || it[1] != 0) }?.let { DtcDecoder.code(it[0], it[1]) } else null
-        val values = pids.filter { it % 0x20 != 0 && it > 0x02 }.sorted().flatMap { pid -> frame(pid)?.let { FreezeFrame.decode(pid, it) }.orEmpty() }
+        val values = pids.filter { it % 0x20 != 0 && it > 0x02 }.sorted().flatMap { pid -> frame(pid)?.let { FreezeFrame.decode(pid, it, pidScale) }.orEmpty() }
         // brez sprožilne kode slika ni veljavna (krmilnik vrača ničle)
         return FreezeFrame(code, if (0x02 in pids && code == null) emptyList() else values).also { _freeze.value = it }
     }
 
     /** Branje VIN (ukaz 0902, dovoljen 6. 12. 2026). Neuspeh ni napaka – mnoga starejša vozila VIN ne pošljejo. */
     private suspend fun readVin(s: EcuBus) {
-        val r = runCatching { s.exec("0902", 5_000) }.getOrNull() ?: return
+        val (r, m) = runCatching { s.ask("0902", 5_000) }.getOrNull() ?: return
         if (r.status != ElmStatus.OK) return
-        val vin = VinDecoder.parseResponse(r.lines) ?: return
+        // isti VIN lahko pošlje več krmilnikov hkrati
+        val vin = (if (s.info.isCan) m.list.firstNotNullOfOrNull(VinDecoder::parse) else VinDecoder.parseResponse(r.lines)) ?: return
         _vehicle.value = VinDecoder.decode(vin)
         appendLog("VIN: $vin")
     }
@@ -690,12 +721,11 @@ class ObdManager {
     }
 
     private suspend fun readOneEcu(s: Elm327Session): EcuDtc {
-        val uds = ElmResponseParser.frameBytes(s.execute("19020D", 2_000).lines)
-        ToyotaHybridDecoder.udsCodes(uds)?.let { return EcuDtc.Codes(it, EcuDtc.Method.UDS) }
-        val kwp = ElmResponseParser.frameBytes(s.execute("13", 2_000).lines)
-        ToyotaHybridDecoder.legacyCodes(kwp, 0x53)?.let { return EcuDtc.Codes(it, EcuDtc.Method.KWP) }
-        val obd = ElmResponseParser.frameBytes(s.execute("03", 2_000).lines)
-        ToyotaHybridDecoder.legacyCodes(obd, 0x43)?.let { return EcuDtc.Codes(it, EcuDtc.Method.OBD) }
+        readUds(s)?.let { return it }
+        val kwp = s.execute("13", 2_000).lines
+        ToyotaHybridDecoder.legacyCodes(ElmResponseParser.frameBytes(kwp), 0x53)?.let { return EcuDtc.Codes(it, EcuDtc.Method.KWP, ElmResponseParser.isCutShort(kwp)) }
+        val obd = s.execute("03", 2_000).lines
+        ToyotaHybridDecoder.legacyCodes(ElmResponseParser.frameBytes(obd), 0x43)?.let { return EcuDtc.Codes(it, EcuDtc.Method.OBD, ElmResponseParser.isCutShort(obd)) }
         return EcuDtc.NoResponse
     }
 
@@ -706,51 +736,82 @@ class ObdManager {
     /** Ali adapter doseže drugo vodilo (MS-CAN): le čip STN; null = še ni znano. */
     val msCanCapable: Boolean? get() = bus?.let { if (!it.info.capable || it.msCanRefused) false else null }
 
+    /** Ali je krmilnike mogoče naslavljati (vozilo s CAN, 11- ali 29-bitni naslovi). */
+    val canReadModules: Boolean get() = bus?.info?.isCan == true
+
     /**
      * Napake vseh znanih krmilnikov znamke [make] (samo branje, FS-MOD-01): najprej glavno vodilo, nato – le z
-     * zmogljivim adapterjem – krmilniki, ki so lahko na vodilu MS-CAN in se na glavnem niso odzvali.
+     * zmogljivim adapterjem – krmilniki, ki so lahko na vodilu MS-CAN in se na glavnem niso odzvali. [wider] = razširjeno
+     * iskanje (FS-MOD-05): vpraša še znane naslove drugih znamk in rezultate doda k že prebranim.
      */
-    suspend fun readModuleCodes(make: String?, onProgress: (DiagModule) -> Unit = {}): ModuleScan? {
+    suspend fun readModuleCodes(make: String?, wider: Boolean = false, onProgress: (DiagModule) -> Unit = {}): ModuleScan? {
         val s = bus ?: return null
-        if (!s.canAddressEcus) return null
+        if (!s.info.isCan) return null
         val family = ModuleFamily.of(make)
-        val list = ModuleCatalog.forFamily(family)
+        val before = _modules.value?.takeIf { wider && it.family == family }
+        val list = if (wider) ModuleCatalog.others(family, s.wideAddress) else ModuleCatalog.forFamily(family, s.wideAddress)
         val found = linkedMapOf<DiagModule, EcuDtc.Codes>()
+        before?.results?.let { found.putAll(it) }
+        val asked = list.size + (before?.asked ?: 0)
+        var lost = false
         fun publish(done: Boolean, ms: Boolean) {
-            _modules.value = ModuleScan(family, found.toMap(), list.size, ms, done)
+            _modules.value = ModuleScan(family, found.toMap(), asked, ms || before?.msUnreachable == true, done, wider, lost)
         }
+        /** null = ni odgovora; ob prekinjeni povezavi se branje ustavi */
+        suspend fun ask(m: DiagModule, obd: Boolean): EcuDtc? =
+            safely({ e -> if (e is ObdIoException || bus !== s) lost = true; null }) { s.withModule(m) { e -> readOneModule(e, obd) } }
         publish(false, false)
         val silent = mutableListOf<DiagModule>()
         for (m in list) {
             onProgress(m)
-            val r = safely({ null }) { s.withModule(m) { e -> readOneModule(e, m.obd) } }
+            val r = ask(m, m.obd)
+            if (lost) break
             if (r is EcuDtc.Codes) found[m] = r else silent += m
             publish(false, false)
         }
         val msCandidates = silent.filter { it.msPossible }
         var unreachable = false
-        if (msCandidates.isNotEmpty()) {
+        if (msCandidates.isNotEmpty() && !lost) {
             for (m in msCandidates) {
                 val ms = m.copy(bus = ModuleBus.MS)
                 onProgress(ms)
-                val r = safely({ null }) { s.withModule(ms) { e -> readOneModule(e, false) } }
+                val r = ask(ms, false)
+                if (lost) break
                 if (r is EcuDtc.Codes) found[ms] = r
                 if (s.msCanRefused || !s.info.capable) { unreachable = true; break }
                 publish(false, false)
             }
         }
-        appendLog(tr("Krmilniki: odzvalo se jih je ${found.size} od ${list.size}", "Control units: ${found.size} of ${list.size} responded") +
+        appendLog(tr("Krmilniki: odzvalo se jih je ${found.size} od $asked", "Control units: ${found.size} of $asked responded") +
             if (unreachable) tr(" (MS-CAN ni na voljo)", " (MS-CAN not available)") else "")
         publish(true, unreachable)
         return _modules.value
     }
 
+    /**
+     * Napake UDS; če krmilnik prosi za čas (7F 19 78) ali se del odgovora izgubi, vpraša največ trikrat. Nepopoln odgovor
+     * je označen ([EcuDtc.Codes.partial]), da se manjkajoče kode ne zamolčijo.
+     */
+    private suspend fun readUds(s: Elm327Session): EcuDtc.Codes? {
+        var best: EcuDtc.Codes? = null
+        repeat(3) {
+            val lines = s.execute(ModuleCatalog.READ_UDS, 2_000).lines
+            val b = ElmResponseParser.frameBytes(lines)
+            val cut = ElmResponseParser.isCutShort(lines)
+            val codes = ToyotaHybridDecoder.udsCodes(b)
+            if (codes != null) {
+                if (!cut) return EcuDtc.Codes(codes, EcuDtc.Method.UDS)
+                if (best == null || codes.size > best!!.codes.size) best = EcuDtc.Codes(codes, EcuDtc.Method.UDS, partial = true)
+            } else if (ToyotaHybridDecoder.negative(b, 0x19) != 0x78) return best
+        }
+        return best
+    }
+
     private suspend fun readOneModule(s: Elm327Session, obd: Boolean): EcuDtc {
-        val uds = ElmResponseParser.frameBytes(s.execute(ModuleCatalog.READ_UDS, 2_000).lines)
-        ToyotaHybridDecoder.udsCodes(uds)?.let { return EcuDtc.Codes(it, EcuDtc.Method.UDS) }
+        readUds(s)?.let { return it }
         if (obd) {
-            val o = ElmResponseParser.frameBytes(s.execute(ModuleCatalog.READ_OBD, 2_000).lines)
-            ToyotaHybridDecoder.legacyCodes(o, 0x43)?.let { return EcuDtc.Codes(it, EcuDtc.Method.OBD) }
+            val m = ElmResponseParser.messages(s.execute(ModuleCatalog.READ_OBD, 2_000).lines, 0x03, isCan = true)
+            if (m.list.isNotEmpty()) return EcuDtc.Codes(DtcDecoder.decode(m.list, isCan = true), EcuDtc.Method.OBD, partial = !m.complete)
         }
         return EcuDtc.NoResponse
     }
@@ -900,7 +961,8 @@ class ObdManager {
     private suspend fun readPid(s: EcuBus, pid: Int): Boolean {
         val defs = PidCatalog.forPid(pid)
         if (defs.isEmpty()) return false
-        val useSuffix = effective.singleResponseSuffix && !suffixDisabled
+        val useSuffix = effective.singleResponseSuffix && !suffixDisabled && pid != 0x01 && // stanje pošlje vsak krmilnik zase
+            PidBatch.lengthOf(pid) != null // »en odgovor« pomeni en okvir: daljši odgovori bi se odrezali
         val r = s.exec(defs.first().command + if (useSuffix) "1" else "", effective.timeoutMs)
         if (r.status == ElmStatus.UNKNOWN_COMMAND && useSuffix) { suffixDisabled = true; return false }
         if (r.status == ElmStatus.NO_DATA) {
@@ -916,7 +978,8 @@ class ObdManager {
             return false
         }
         if (!r.isOk) return false
-        val data = ElmResponseParser.extractMode01(r.lines, pid) ?: return false
+        val rows = ElmResponseParser.extractAll(r.lines, 0x41, pid)
+        val data = (if (pid == 0x01) Readiness.merge(rows) else rows.firstOrNull()) ?: return false
         return publishPid(pid, data, r.sampleTimeNanos / 1e6)
     }
 
@@ -927,7 +990,7 @@ class ObdManager {
         var any = false
         val missing = mutableSetOf<Int>()
         for (def in defs) {
-            val v = def.decodeOrNull(data)
+            val v = def.decodeOrNull(data)?.let { pidScale.apply(def.key, it) }
             if (v != null) { publish(def.key, v, t); any = true } else if (!def.isWaiting(data)) missing += def.key
         }
         // odgovor je prišel, a te vrednosti v njem ni (senzor ne obstaja) → skrij jo na seznamih

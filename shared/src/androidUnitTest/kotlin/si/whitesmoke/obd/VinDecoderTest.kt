@@ -45,6 +45,17 @@ class VinDecoderTest {
         assertTrue(VinDecoder.isValid(VehicleSimulator.DEMO_VIN))
     }
 
+    @Test fun makeFromVinLeadsToTheRightFamily() {
+        fun family(wmi: String) = si.whitesmoke.obd.obd.modules.ModuleFamily.of(VinDecoder.decode(wmi + "ZZZZZZZZZZZZZZ").make)?.name
+        val expected = mapOf(
+            "WDC" to "MERCEDES", "VSA" to "MERCEDES", "WMZ" to "BMW", "KND" to "HYUNDAI_KIA", "3KP" to "HYUNDAI_KIA", "1C4" to "FCA",
+            "ZAC" to "FCA", "NM0" to "FORD_MAZDA", "JM1" to "FORD_MAZDA", "YAR" to "TOYOTA", "2T2" to "TOYOTA", "4S4" to "SUBARU",
+            "VXE" to "PSA", "XW8" to "VAG", "5N1" to "NISSAN", "SJK" to "NISSAN", "7SA" to "TESLA", "7PD" to "RIVIAN", "YV4" to "VOLVO",
+        )
+        for ((wmi, f) in expected) assertEquals(wmi, f, family(wmi))
+        assertNull(VinDecoder.decode("KNMZZZZZZZZZZZZZZ").make) // Renault ali Nissan – ne ugibamo
+    }
+
     @Test fun demoAnswersVinThroughTheReadOnlyPolicy() = runBlocking {
         assertTrue(CommandPolicy.isAllowed("0902"))
         val t = SimulatedElm327Transport(latencyMs = 0L..0L)

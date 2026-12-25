@@ -166,7 +166,7 @@
     <string name="disclaimer_text">Wyświetlane dane i wyjaśnienia są orientacyjne. Wartości zależą od pojazdu i adaptera; w sprawie diagnozy i naprawy zwróć się do warsztatu. Aplikacja nie zastępuje kontrolek pojazdu.</string>
     <string name="privacy_text">Prywatność: ustawienia i wyniki pomiarów pozostają tylko na tym telefonie. Aplikacja korzysta z internetu tylko w dwóch celach: gdy naciśniesz wyszukiwanie online w danych pojazdu (wysyła tylko VIN lub markę, model i rok) oraz aby sprawdzić i pobrać nową wersję z GitHuba (bez danych o Tobie i aucie; można wyłączyć w Ustawieniach).</string>
     <string name="whats_new_title">Nowości w %1$s</string>
-    <string name="whats_new_text">Nowości w 2.1.9:\n• Rysunek samochodu z trzema widokami: Przegląd, Koła i Temperatury – każda wartość na swoim miejscu w aucie\n• Dane z wielu sterowników dla 24 grup marek (eksperymentalne): porównanie przebiegu, ciśnienie w oponach, akumulator, olej, filtr cząstek, skrzynia, klimatyzacja …\n• Dane podzielone na sześć działów; dział z problemem jest pierwszy\n• Pokazywane jest tylko to, co wysyła samochód; aplikacja tylko odczytuje</string>
+    <string name="whats_new_text">• Aplikacja łączy kody wszystkich sterowników i pomiary w najbardziej prawdopodobną przyczynę: co jest uszkodzone, dlaczego zapalają się inne kontrolki i co powinien sprawdzić mechanik (np. jeden zły wtryskiwacz, który włącza też VSC i ABS)\n• Ważna poprawka: w autach z CAN (większość od 2008) z trzema lub więcej zapisanymi kodami usterek aplikacja mogła je pominąć – odczytaj kody ponownie\n• Kody usterek wszystkich sterowników, teraz dla każdej marki (ABS, poduszki, kierownica, radar, kamera…), z szerszym wyszukiwaniem nieznanych\n• Wydajny adapter (układ STN) w Fordzie i Mazdzie czyta też dane z drugiej magistrali MS-CAN i odświeża szybciej\n• Naprawiono: bajty wypełniające na końcu odpowiedzi nie mogą już pojawić się jako kod usterki\n• Poprawiono: ciśnienie w kolektorze i doładowania mogło być zaniżone w autach turbo podających własny zakres czujnika\n• Poprawiono: niepełna odpowiedź sterownika jest oznaczona i nie oznacza już braku usterek\n• Przycisk kawy jest lepiej widoczny</string>
     <string name="licenses_title">Biblioteki open source</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) oraz Kotlin / kotlinx.coroutines – licencja Apache 2.0. Wykresy i wskaźniki są wykonane samodzielnie. Aplikacja jest darmowa, bez reklam i śledzenia.</string>
     <string name="category_all">Wszystkie</string>
@@ -311,6 +311,15 @@
     <string name="sev_warn">Ostrzeżenie</string>
     <string name="sev_info">Info</string>
     <string name="sev_ok">OK</string>
+    <string name="cause_primary">NAJBARDZIEJ PRAWDOPODOBNA PRZYCZYNA</string>
+    <string name="cause_why">Co na to wskazuje</string>
+    <string name="cause_chain">Przyczyna i skutki</string>
+    <string name="cause_codes">Wyjaśnia kody: %1$s</string>
+    <string name="cause_rest">Ta przyczyna nie wyjaśnia: %1$s – sprawdź osobno w Usterkach.</string>
+    <string name="cause_missing">Dla większej pewności</string>
+    <string name="cert_confirmed">Kody i pomiary są zgodne</string>
+    <string name="cert_likely">Prawdopodobne: typowe połączenie kodów</string>
+    <string name="cert_possible">Możliwe: jedno z wyjaśnień</string>
     <string name="kind_now">teraz</string>
     <string name="kind_trend">trend</string>
     <string name="kind_forecast">prognoza</string>
@@ -573,7 +582,7 @@
     <string name="accel_dip">Podczas pomiaru prędkość na chwilę spadła o %1$s km/h; czas to uwzględnia.</string>
     <string name="brake_retry_released">Hamulec został zwolniony. Nic nie szkodzi – przyspiesz ponownie i spróbuj jeszcze raz.</string>
     <string name="brake_retry_slow">Hamowanie zaczęło się poniżej %1$s km/h, więc się nie liczy. Osiągnij co najmniej %1$s km/h i spróbuj ponownie.</string>
-    <string name="adapter_capable">Wydajny adapter: aplikacja sama używa trybu szybkiego i odczytuje kilka wartości naraz.</string>
+    <string name="adapter_capable">Tryb szybki, kilka wartości w jednym zapytaniu i częstszy odczyt danych z pozostałych sterowników.</string>
     <string name="freeze_title">Co się działo w chwili usterki</string>
     <string name="freeze_text">Gdy pojawia się usterka, auto zapisuje „zamrożoną ramkę”: czy silnik był zimny, jak szybko jechałeś i jak był obciążony. Pomaga to mechanikowi znaleźć przyczynę.</string>
     <string name="freeze_read">Odczytaj</string>
@@ -782,7 +791,7 @@
     <string name="home_band">zielony pas = norma</string>
     <string name="drv_cells_dev">Odchylenie od średniej (mV); w dół = słabsze</string>
     <string name="mod_title">Kody ze wszystkich sterowników</string>
-    <string name="mod_text">Odczytuje kody błędów silnika, skrzyni biegów i innych sterowników znanych dla tej marki (ABS/ESP, poduszki, zestaw wskaźników, nadwozie, klimatyzacja). Tylko odczyt, eksperymentalnie; pokazywane są tylko sterowniki, które odpowiedzą.</string>
+    <string name="mod_text">Odczytuje kody usterek silnika, skrzyni biegów i wszystkich innych sterowników, które aplikacja zna dla tej marki (np. ABS/ESP, poduszki powietrzne, wspomaganie kierownicy, radar, kamera). Tylko odczyt, eksperymentalnie; widać tylko sterowniki, które odpowiadają. Sterownik bez potwierdzonej nazwy jest pokazany z adresem.</string>
     <string name="mod_obd_only">Dla tej marki aplikacja zna tylko standardowe sterowniki OBD (silnik, skrzynia biegów itp.).</string>
     <string name="mod_read">Odczytaj wszystkie sterowniki</string>
     <string name="mod_count">Odpowiedziało %1$d z %2$d znanych sterowników.</string>
@@ -1025,4 +1034,14 @@
     <string name="sec_battery">słabo naładowany</string>
     <string name="sec_count">Wartości: %1$s</string>
     <string name="sec_all">Wszystkie dane sterowników</string>
+    <string name="coffee_short">Kawa</string>
+    <string name="coffee_card_text">Aplikacja jest darmowa, bez reklam i bez śledzenia. Jeśli Ci pomaga, kawa to miłe podziękowanie.</string>
+    <string name="mod_title_more">Kody pozostałych sterowników</string>
+    <string name="mod_wider">Szukaj szerzej</string>
+    <string name="mod_wider_text">Samochód może mieć więcej sterowników. Szersze wyszukiwanie odpytuje także wszystkie inne znane adresy; trwa jedną do dwóch minut. Znalezione w ten sposób sterowniki są pokazane z adresem, bo ich nazwa w tym samochodzie nie jest znana.</string>
+    <string name="adapter_capable_title">Wydajny adapter</string>
+    <string name="adapter_ms_yes">Druga magistrala (MS-CAN): dostępna. Sterowniki, które milczą na głównej magistrali (np. zestaw wskaźników, nadwozie, klimatyzacja), aplikacja sama wyszukuje także tam – dla danych i kodów usterek.</string>
+    <string name="adapter_ms_no">Druga magistrala (MS-CAN): odrzucona przez adapter, dlatego aplikacja czyta tylko magistralę główną.</string>
+    <string name="ecux_partial">Odpowiedź sterownika dotarła niepełna – kodów może być więcej. Spróbuj ponownie.</string>
+    <string name="mod_interrupted">Odczyt został przerwany – nie wszystkie sterowniki zostały odpytane. Uruchom go ponownie.</string>
 </resources>

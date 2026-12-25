@@ -17,6 +17,7 @@ import si.whitesmoke.obd.obd.modules.ModuleBus
 import si.whitesmoke.obd.obd.modules.ModuleCatalog
 import si.whitesmoke.obd.obd.modules.ModuleFamily
 import si.whitesmoke.obd.obd.toyota.BatteryTest
+import si.whitesmoke.obd.obd.toyota.ToyotaEcu
 import si.whitesmoke.obd.sim.DemoCar
 import si.whitesmoke.obd.sim.SimulatedElm327Transport
 import si.whitesmoke.obd.sim.VehicleSimulator
@@ -35,7 +36,8 @@ class ModulesAndBatteryTestTest {
 
     @Test fun moduleAddressesAllowOnlyReadingCodes() {
         val permit = ClearPermit()
-        for (h in ModuleCatalog.headers) {
+        // na Toyotinih naslovih s clearAllowed velja lasten seznam (ToyotaEcu)
+        for (h in ModuleCatalog.headers - ToyotaEcu.entries.map { it.tx }.toSet()) {
             assertTrue(CommandPolicy.isAllowed("ATSH$h"))
             assertTrue("$h 19020D", CommandPolicy.isAllowed("19020D", null, h))
             for (c in listOf("14FFFFFF", "14FF00", "2E F1 90 00", "3101FF00", "1003", "2701", "1101", "2F0001", "0400")) {
@@ -61,7 +63,8 @@ class ModulesAndBatteryTestTest {
         assertEquals(ModuleFamily.FORD_MAZDA, ModuleFamily.of("Mazda"))
         assertEquals(ModuleFamily.HYUNDAI_KIA, ModuleFamily.of("KIA"))
         assertEquals(ModuleFamily.RENAULT, ModuleFamily.of("Dacia"))
-        assertNull(ModuleFamily.of("Peugeot"))
+        assertEquals(ModuleFamily.PSA, ModuleFamily.of("Peugeot"))
+        assertNull(ModuleFamily.of("Lada"))
         assertEquals(8, ModuleCatalog.forFamily(null).size)
     }
 

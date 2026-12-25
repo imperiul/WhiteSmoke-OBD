@@ -59,6 +59,8 @@ fun SystemsCard(app: AppServices, insights: List<Insight>, openCodes: () -> Unit
     val electric = rememberFuel(app) == FuelType.ELECTRIC
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    var reading by remember { mutableStateOf<String?>(null) }
+    val make = app.obd.vehicle.value?.make ?: si.whitesmoke.obd.ui.components.LocalVehicle.current?.make
     val st = LocalStatus.current
     val systems = SystemOverview.build(insights, dtc, ecus, toyota, combustion = !electric)
     SectionCard(title = stringResource(R.string.sys_title)) {
@@ -67,11 +69,11 @@ fun SystemsCard(app: AppServices, insights: List<Insight>, openCodes: () -> Unit
             busy = true
             scope.launch {
                 try {
-                    app.obd.readCodes()
-                    if (toyota) app.obd.readEcuCodes()
-                } finally { busy = false }
+                    si.whitesmoke.obd.health.FaultReader.all(app.obd, make, toyota) { reading = it.get() }
+                } finally { busy = false; reading = null }
             }
         }) { Text(stringResource(if (busy) R.string.sys_reading else R.string.sys_read)) }
+        reading?.let { Text(stringResource(R.string.ecux_reading, it), style = MaterialTheme.typography.bodySmall) }
         systems.forEachIndexed { i, s ->
             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             val (fg, bg, icon) = when (s.level) {

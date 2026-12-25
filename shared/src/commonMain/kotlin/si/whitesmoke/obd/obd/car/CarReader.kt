@@ -63,6 +63,11 @@ internal class CarReader {
     private val seen = concurrentMap<CarItem, Boolean>()
     /** enkratno preverjanje, kaj vozilo še pošlje – po en kos, da ostalo branje teče */
     private var later: List<List<CarCommand>> = emptyList()
+    /** krmilniki, ki odgovarjajo na vodilu MS-CAN (Ford, Mazda; le čip STN), in tisti, pri katerih je to že preizkušeno (FS-MOD-04) */
+    private val msEcus = mutableSetOf<String>()
+    private val msTried = mutableSetOf<String>()
+    /** zmogljiv adapter: krajši razmiki med branji */
+    @Volatile private var quick = false
 
     fun setDemand(on: Boolean) { if (on != demand) { demand = on; queue = emptyList(); lastSlowMs = 0.0 } }
 
@@ -76,7 +81,7 @@ internal class CarReader {
 
     fun reset() {
         misses.clear(); answered.clear(); aliveEcus.clear(); values.clear(); sources.clear(); odometers.clear()
-        readAt.clear(); valueAt.clear(); seen.clear(); later = emptyList()
+        readAt.clear(); valueAt.clear(); seen.clear(); later = emptyList(); msEcus.clear(); msTried.clear()
         unsure = false; queue = emptyList(); lastSlowMs = 0.0; lightRounds = 0; fullDone = false
         _data.value = null
     }
@@ -89,7 +94,7 @@ internal class CarReader {
         val want = focus.values.flatten().toSet()
         return family?.commands.orEmpty().filter { c ->
             c.fields.any { it.item in want } && !dropped(c) && !(c.once && key(c) in answered) &&
-                now - (readAt[key(c)] ?: -1e12) >= if (c.fields.any { it.item in want && it.item.fast }) FOCUS_FAST_MS else FOCUS_MS
+                now - (readAt[key(c)] ?: -1e12) >= if (c.fields.any { it.item in want && it.item.fast }) (if (quick) FOCUS_FAST_MS / 2 else FOCUS_FAST_MS) else if (quick) FOCUS_MS / 3 else FOCUS_MS
         }
     }
 
@@ -99,6 +104,7 @@ internal class CarReader {
 
     suspend fun poll(bus: EcuBus) {
         val f = family ?: return
+        quick = bus.info.capable
         if (queue.isEmpty()) plan(f)
         // prva stran je odprta: enkrat preveri še vse ostalo, da se vidi, katere sklope avto sploh ima
         if (!fullDone && !demand && lightRounds == 1 && focus.isNotEmpty() && (values.isNotEmpty() || odometers.isNotEmpty())) {
@@ -138,7 +144,7 @@ internal class CarReader {
     private fun plan(f: CarFamily) {
         val now = nanoTime() / 1e6
         if (!demand && lightRounds > 0 && now - lastSlowMs <= BACKGROUND_MS) { queue = chunks(focusDue(now)); return }
-        val slow = now - lastSlowMs >= SLOW_MS
+        val slow = now - lastSlowMs >= if (quick) SLOW_MS / 2 else SLOW_MS
         if (slow) lastSlowMs = now
         queue = chunks(f.commands.filter { c ->
             !dropped(c) && (if (demand) c.fast || slow else CarCatalog.light(c)) && !(c.once && key(c) in answered)
@@ -149,8 +155,14 @@ internal class CarReader {
 
     private suspend fun read(bus: EcuBus, list: List<CarCommand>) {
         val ek = ecuKey(list.first())
+        val ecu = list.first().ecu
+        val ms = ek in msEcus
+        // Ford in Mazda: krmilnik, ki na glavnem vodilu molči, je lahko na MS-CAN
+        val tryMs = ek !in msTried && ek !in aliveEcus && bus.canTryMs(ecu, family == CarFamily.FORD || family == CarFamily.MAZDA)
+        val limit = if (tryMs || ms) minOf(QUIET_LIMIT, list.size) else QUIET_LIMIT
         var quiet = 0
-        val ok = bus.withHvEcu(list.first().ecu) { s ->
+        var silent = false
+        val ok = bus.withHvEcu(ecu, ms) { s ->
             for (c in list) {
                 if (dropped(c)) continue
                 val r = s.execute(c.cmd, 1_000)
@@ -166,12 +178,20 @@ internal class CarReader {
                 misses[key(c)] = if (nrc == 0x11 || nrc == 0x12 || nrc == 0x31) ObdManager.NO_DATA_LIMIT else (misses[key(c)] ?: 0) + 1
                 if (dropped(c)) forget(c)
                 // krmilnika v tem vozilu ni: preostalih ukazov ne sprašuj (vsak bi čakal na iztek časa)
-                if (nrc == null && ek !in aliveEcus && ++quiet >= QUIET_LIMIT) { dropEcu(ek); break }
+                if (nrc == null && ek !in aliveEcus && ++quiet >= limit) { silent = true; break }
             }
         }
-        // adapter naslova ni potrdil: krmilnika ni mogoče brati
-        if (ok == null) dropEcu(ek)
+        if (ok != null && !silent) return
+        when {
+            tryMs -> { msTried += ek; msEcus += ek; forgive(ek); queue = listOf(list) + queue }
+            // tudi na MS-CAN ga ni: nazaj na glavno vodilo in po običajnih pravilih
+            ms && ek !in aliveEcus -> { msEcus -= ek; forgive(ek); if (list.size >= QUIET_LIMIT) dropEcu(ek) }
+            // molči ali adapter naslova ni potrdil: krmilnika ni mogoče brati
+            else -> dropEcu(ek)
+        }
     }
+
+    private fun forgive(ek: String) = misses.keys.filter { it.startsWith(ek) }.forEach { misses.remove(it) }
 
     private fun dropEcu(ek: String) = family?.commands.orEmpty().filter { ecuKey(it) == ek }.forEach { misses[key(it)] = ObdManager.NO_DATA_LIMIT; forget(it) }
 
@@ -207,13 +227,13 @@ internal class CarReader {
         var done = 0
         for ((ek, list) in f.commands.groupBy(::ecuKey)) {
             var quiet = 0; var alive = false
-            val ok = bus.withHvEcu(list.first().ecu) { s ->
+            val ok = bus.withHvEcu(list.first().ecu, ek in msEcus) { s ->
                 for (c in list) {
                     onProgress(++done, f.commands.size)
                     if (!alive && quiet >= QUIET_LIMIT) continue
                     val r = s.execute(c.cmd, 1_500)
                     if (r.status == ElmStatus.OK) alive = true else quiet++
-                    sb.appendLine("$ek ${c.cmd}: " + if (r.status == ElmStatus.OK) r.lines.joinToString(" | ") else r.status.name)
+                    sb.appendLine("$ek${if (ek in msEcus) " MS-CAN" else ""} ${c.cmd}: " + if (r.status == ElmStatus.OK) r.lines.joinToString(" | ") else r.status.name)
                 }
             }
             if (ok == null) { sb.appendLine("$ek: not confirmed by the adapter"); done += list.size }

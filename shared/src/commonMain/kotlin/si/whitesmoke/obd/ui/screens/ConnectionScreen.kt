@@ -21,6 +21,7 @@ import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.obd.ConnectionState
+import si.whitesmoke.obd.obd.modules.ModuleFamily
 import si.whitesmoke.obd.obd.PollingProfile
 import si.whitesmoke.obd.obd.pid.PidKeys
 import si.whitesmoke.obd.ui.components.AppIcons
@@ -81,7 +82,12 @@ fun ConnectionScreen(app: AppServices, openService: () -> Unit) {
             KeyValue(stringResource(R.string.diag_supported), Fmt.num(diag.supportedCount.toDouble(), 0))
             KeyValue(stringResource(R.string.diag_speed_rate), if (diag.speedHz > 0) "${Fmt.num(diag.speedHz, 1)} Hz" else "–")
             KeyValue(stringResource(R.string.diag_profile), (if (diag.capable) PollingProfile.FAST else settings.profile).title.get())
-            if (diag.capable) Notice(stringResource(R.string.adapter_capable), NoticeKind.OK)
+            if (diag.capable) {
+                // vodilo MS-CAN imata le Ford in Mazda (FS-MOD-04)
+                val fordOrMazda = ModuleFamily.of(app.obd.vehicle.value?.make ?: active.make) == ModuleFamily.FORD_MAZDA
+                val ms = if (!fordOrMazda || state !is ConnectionState.Connected) null else stringResource(if (app.obd.msCanCapable == false) R.string.adapter_ms_no else R.string.adapter_ms_yes)
+                Notice(listOfNotNull(stringResource(R.string.adapter_capable), ms).joinToString("\n\n"), NoticeKind.OK, stringResource(R.string.adapter_capable_title))
+            }
             if (diag.skippedCommands.isNotEmpty()) KeyValue(stringResource(R.string.diag_skipped), diag.skippedCommands.joinToString(", "))
             diag.lastProblem?.let { Notice(it, NoticeKind.WARN) }
         }

@@ -283,6 +283,6 @@ object BodyCatalog {
     private val commands = BodyFamily.entries.flatMap { it.commands }
     val allowed: Map<String, Set<String>> = commands.groupBy { it.ecu.header }.mapValues { (_, c) -> c.map { it.cmd }.toSet() }
     val receive: Set<String> = commands.map { it.ecu.rx }.toSet()
-    val flowHeaders: Set<String> = commands.filter { it.ecu.flow }.map { it.ecu.header }.toSet()
+    val flowHeaders: Set<String> = commands.filter { it.ecu.confirm }.map { it.ecu.flowId }.toSet()
     val priorities: Set<String> = commands.mapNotNull { it.ecu.priority }.toSet()
 }

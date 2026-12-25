@@ -20,7 +20,7 @@ data class FreezeFrame(/** koda, ki je sliko sprožila; null = krmilnik je ne po
         }
 
         /** vrednosti kataloga za en PID (število napak in GPS v sliki nimata pomena) */
-        fun decode(pid: Int, data: IntArray): List<Pair<PidDef, Double>> =
-            PidCatalog.forPid(pid).mapNotNull { d -> d.decodeOrNull(data)?.let { d to it } }
+        fun decode(pid: Int, data: IntArray, scale: si.whitesmoke.obd.obd.pid.PidScale = si.whitesmoke.obd.obd.pid.PidScale.NONE): List<Pair<PidDef, Double>> =
+            PidCatalog.forPid(pid).mapNotNull { d -> d.decodeOrNull(data)?.let { d to scale.apply(d.key, it) } }
     }
 }

@@ -28,6 +28,8 @@ object Coffee {
         return true
     }
 
+    fun cardVisible(now: Long, clickedAt: Long): Boolean = clickedAt <= 0 || now - clickedAt >= AFTER_CLICK_DAYS * DAY
+
     /** Števci v hrambi nastavitev `whitesmoke` (ključi `coffee.*`, CS §5). */
     class Store(private val p: Prefs) {
 
@@ -38,6 +40,9 @@ object Coffee {
         fun due(now: Long = currentTimeMillis()) = shouldAsk(
             now, p.getLong("coffee.first", 0), p.getInt("coffee.connects", 0), p.getLong("coffee.lastAsk", 0), p.getLong("coffee.clicked", 0),
         )
+
+        /** Kartica na dnu prve strani (FS-KAV-03): vedno, le po kliku na kavo nekaj časa ne več. */
+        fun showCard(now: Long = currentTimeMillis()) = cardVisible(now, p.getLong("coffee.clicked", 0))
 
         fun asked() = p.edit().putLong("coffee.lastAsk", currentTimeMillis()).apply()
         fun clicked() = p.edit().putLong("coffee.clicked", currentTimeMillis()).apply()

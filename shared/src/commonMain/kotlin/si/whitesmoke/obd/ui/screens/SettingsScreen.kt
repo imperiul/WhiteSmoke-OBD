@@ -41,7 +41,6 @@ import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.obd.PollingProfile
 import si.whitesmoke.obd.ui.components.AppIcons
-import si.whitesmoke.obd.ui.components.Button
 import si.whitesmoke.obd.ui.components.GroupHeader
 import si.whitesmoke.obd.ui.components.KeyValue
 import si.whitesmoke.obd.ui.components.Notice
@@ -75,6 +74,8 @@ fun SettingsScreen(app: AppServices, openTerminal: () -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        si.whitesmoke.obd.ui.components.CoffeeCard(app, settings = true)
+
         GroupHeader(stringResource(R.string.settings_group_app), AppIcons.Tune)
 
         SettingsCard(stringResource(R.string.home_style_title), AppIcons.Home, subtitle = stringResource(R.string.home_style_text)) {
@@ -155,11 +156,6 @@ fun SettingsScreen(app: AppServices, openTerminal: () -> Unit) {
         BackupCard(app)
 
         UpdateSettings(app)
-
-        SettingsCard(stringResource(R.string.coffee_title), AppIcons.Coffee) {
-            Text(stringResource(R.string.coffee_menu_text), style = MaterialTheme.typography.bodySmall)
-            Button(onClick = { si.whitesmoke.obd.ui.components.openCoffee(app) }) { Text(stringResource(R.string.coffee_yes)) }
-        }
 
         SettingsCard(stringResource(R.string.dev_report_problem), AppIcons.Globe) {
             Text(stringResource(R.string.dev_report_problem_text), style = MaterialTheme.typography.bodySmall)

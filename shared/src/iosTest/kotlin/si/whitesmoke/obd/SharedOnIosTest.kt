@@ -51,7 +51,7 @@ class SharedOnIosTest {
         assertTrue(rpm in 600.0..7000.0)
 
         val dtc = s.execute("03", 1000)
-        assertEquals(listOf("P0171", "P0420"), DtcDecoder.decode(ElmResponseParser.allBytes(dtc.lines), info.isCan))
+        assertEquals(listOf("P0171", "P0420"), DtcDecoder.decode(ElmResponseParser.messages(dtc.lines, 0x03, info.isCan).list, info.isCan))
 
         assertFailsWith<ReadOnlyViolation> { s.execute("04", 1000) }
         t.close()

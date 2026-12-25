@@ -231,9 +231,9 @@ class HvVehiclesTest {
             assertEquals("VW-MEB", d.variant); assertEquals(8.0, d.powerKw!!, 0.01)
             val l = synchronized(car.log) { car.log.toList() }
             val i = l.indexOf("ATSP7")
-            assertEquals(listOf("ATSP7", "ATCP17", "ATSHFC007B", "ATCRA17FE007B", "22028C"), l.subList(i, i + 5))
+            assertEquals(listOf("ATSP7", "ATCP17", "ATSHFC007B", "ATCRA17FE007B", "ATFCSH17FC007B", "ATFCSD300000", "ATFCSM1", "22028C"), l.subList(i, i + 8))
             val end = l.drop(i).indexOf("ATSH7DF") + i
-            assertEquals(listOf("ATCP18", "ATSP6", "ATAR", "ATSH7DF"), l.subList(end - 3, end + 1))
+            assertEquals(listOf("ATCP18", "ATSP6", "ATAR", "ATFCSM0", "ATSH7DF"), l.subList(end - 4, end + 1))
         } finally { obd.disconnect() }
     }
 

@@ -174,7 +174,7 @@
     <string name="disclaimer_text">Prikazani podatki in razlage so informativni. Vrednosti so odvisne od vozila in adapterja; za diagnozo in popravila se obrnite na servis. Aplikacija ni nadomestilo za opozorilne lučke vozila.</string>
     <string name="privacy_text">Zasebnost: nastavitve in rezultati meritev ostanejo samo na tem telefonu. Internet aplikacija uporabi le za dvoje: ko pri podatkih vozila pritisnete iskanje na spletu (pošlje samo VIN ali znamko, model in letnik) in za preverjanje ter prenos nove različice z GitHuba (podatkov o vas ali vozilu ne pošlje; izklopite ga lahko v Nastavitvah).</string>
     <string name="whats_new_title">Kaj je novega v %1$s</string>
-    <string name="whats_new_text">Novo v 2.1.9:\n• Slika avta s tremi pogledi: Pregled, Kolesa in Temperature – vsaka vrednost je na svojem mestu v avtu\n• Podatki več krmilnikov za 24 skupin znamk (preizkusno): primerjava kilometrov, tlak v pnevmatikah, akumulator, olje, filter delcev, menjalnik, klima …\n• Podatki so urejeni v šest sklopov; sklop s težavo je prvi\n• Prikazano je le, kar vaš avto pošlje; aplikacija samo bere</string>
+    <string name="whats_new_text">• Aplikacija poveže kode vseh krmilnikov in meritve v najverjetnejši skupni vzrok: kaj je pokvarjeno, zakaj zato gorijo druge lučke in kaj naj preveri mehanik (npr. ena slaba šoba, ki prižge še VSC in ABS)\n• Pomemben popravek: pri avtih s CAN (večina od 2008) s tremi ali več shranjenimi napakami jih je aplikacija lahko spregledala – napake preberite znova\n• Napake vseh krmilnikov zdaj za vse znamke (ABS, zračne blazine, volan, radar, kamera …), z razširjenim iskanjem še neznanih\n• Zmogljiv adapter (čip STN) pri Fordu in Mazdi bere podatke tudi z drugega vodila MS-CAN in osvežuje hitreje\n• Popravljeno: polnilni bajti na koncu odgovora se ne morejo več prikazati kot napaka\n• Popravljeno: pri turbo avtih, ki sporočijo svoj razpon senzorja, je bil tlak v kolektorju lahko prikazan prenizko\n• Popravljeno: nepopoln odgovor krmilnika je označen in ne velja več za »brez napak«\n• Gumb za kavo je opaznejši</string>
     <string name="licenses_title">Odprtokodne knjižnice</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) in Kotlin / kotlinx.coroutines – licenca Apache 2.0. Grafi in merilniki so lastna izvedba. Aplikacija je brezplačna in ne vsebuje oglasov ali sledilnikov.</string>
     <string name="category_all">Vse</string>
@@ -320,6 +320,15 @@
     <string name="sev_warn">Opozorilo</string>
     <string name="sev_info">Informacija</string>
     <string name="sev_ok">V redu</string>
+    <string name="cause_primary">NAJVERJETNEJŠI SKUPNI VZROK</string>
+    <string name="cause_why">Kaj kaže na to</string>
+    <string name="cause_chain">Vzrok in posledice</string>
+    <string name="cause_codes">Pojasni kode: %1$s</string>
+    <string name="cause_rest">Tega vzrok ne pojasni: %1$s – preglejte posebej pod Napake.</string>
+    <string name="cause_missing">Za večjo zanesljivost</string>
+    <string name="cert_confirmed">Kode in meritve se ujemajo</string>
+    <string name="cert_likely">Verjetno: značilna kombinacija kod</string>
+    <string name="cert_possible">Možno: ena od razlag</string>
     <string name="kind_now">zdaj</string>
     <string name="kind_trend">trend</string>
     <string name="kind_forecast">napoved</string>
@@ -582,7 +591,7 @@
     <string name="accel_dip">Med poskusom je hitrost za trenutek padla za %1$s km/h; čas to vključuje.</string>
     <string name="brake_retry_released">Zavora je bila popuščena. Nič hudega – znova pospešite in poskusite še enkrat.</string>
     <string name="brake_retry_slow">Zaviranje se je začelo pod %1$s km/h, zato ne šteje. Pospešite vsaj do %1$s km/h in poskusite znova.</string>
-    <string name="adapter_capable">Zmogljiv adapter: aplikacija sama uporablja hitri način in bere več vrednosti hkrati.</string>
+    <string name="adapter_capable">Način »Hitro«, več vrednosti v eni poizvedbi in pogostejše branje podatkov iz ostalih krmilnikov.</string>
     <string name="freeze_title">Kaj se je dogajalo ob napaki</string>
     <string name="freeze_text">Vozilo ob napaki shrani »zamrznjeno sliko«: ali je bil motor hladen, kako hitro ste vozili, koliko je bil obremenjen. Mehaniku to pomaga najti vzrok.</string>
     <string name="freeze_read">Preberi</string>
@@ -791,7 +800,7 @@
     <string name="home_band">zelen pas = običajno</string>
     <string name="drv_cells_dev">Odmik od povprečja (mV); navzdol = šibkejše</string>
     <string name="mod_title">Napake vseh krmilnikov</string>
-    <string name="mod_text">Prebere kode napak iz motorja, menjalnika in drugih krmilnikov, ki jih aplikacija pozna za to znamko (ABS/ESP, zračne blazine, instrumentna plošča, karoserija, klima). Samo branje, preizkusno; prikažejo se le krmilniki, ki odgovorijo.</string>
+    <string name="mod_text">Prebere napake motorja, menjalnika in vseh drugih krmilnikov, ki jih aplikacija pozna pri tej znamki (npr. ABS/ESP, zračne blazine, servo volan, radar, kamera). Samo branje, preizkusno; prikažejo se le krmilniki, ki se odzovejo. Krmilnik brez potrjenega imena je prikazan z naslovom.</string>
     <string name="mod_obd_only">Za to znamko aplikacija pozna le krmilnike standarda OBD (motor, menjalnik in podobni).</string>
     <string name="mod_read">Preberi vse krmilnike</string>
     <string name="mod_count">Odgovorilo je %1$d od %2$d znanih krmilnikov.</string>
@@ -1034,4 +1043,14 @@
     <string name="sec_battery">slabo napolnjen</string>
     <string name="sec_count">Podatkov: %1$s</string>
     <string name="sec_all">Vsi podatki krmilnikov</string>
+    <string name="coffee_short">Kava</string>
+    <string name="coffee_card_text">Aplikacija je brezplačna, brez oglasov in brez sledenja. Če vam koristi, je kava lepa zahvala.</string>
+    <string name="mod_title_more">Napake ostalih krmilnikov</string>
+    <string name="mod_wider">Išči širše</string>
+    <string name="mod_wider_text">Vozilo ima lahko še druge krmilnike. Razširjeno iskanje vpraša še vse druge znane naslove; traja eno do dve minuti. Najdeni krmilniki so prikazani z naslovom, ker njihovega imena pri tem vozilu ne poznamo.</string>
+    <string name="adapter_capable_title">Zmogljiv adapter</string>
+    <string name="adapter_ms_yes">Drugo vodilo (MS-CAN): na voljo. Krmilnike, ki se na glavnem vodilu ne oglasijo (npr. instrumentna plošča, karoserija, klima), aplikacija sama poišče še tam – za podatke in za napake.</string>
+    <string name="adapter_ms_no">Drugo vodilo (MS-CAN): adapter ga je zavrnil, zato aplikacija bere le glavno vodilo.</string>
+    <string name="ecux_partial">Odgovor krmilnika ni prišel v celoti – kod je lahko še več. Poskusite znova.</string>
+    <string name="mod_interrupted">Branje je bilo prekinjeno – vsi krmilniki še niso bili vprašani. Poženite ga znova.</string>
 </resources>

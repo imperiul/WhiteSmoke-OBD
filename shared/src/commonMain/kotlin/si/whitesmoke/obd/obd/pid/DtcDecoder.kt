@@ -36,6 +36,17 @@ object DtcDecoder {
         return out.distinct()
     }
 
+    /** Kode iz sporočil posameznih krmilnikov ([ElmResponseParser.messages]); neobstoječih kod za manjkajočim delom ni. */
+    fun decode(messages: List<IntArray>, isCan: Boolean): List<String> = messages.flatMap { m ->
+        val from = if (isCan) 2 else 1
+        val count = if (isCan) m.getOrElse(1) { 0 } else 3
+        (0 until count).mapNotNull { k ->
+            val a = m.getOrNull(from + 2 * k) ?: return@mapNotNull null
+            val b = m.getOrNull(from + 2 * k + 1) ?: return@mapNotNull null
+            if (a == 0 && b == 0) null else code(a, b)
+        }
+    }.distinct()
+
     fun code(a: Int, b: Int): String {
         val letter = "PCBU"[(a shr 6) and 0x03]
         val d1 = (a shr 4) and 0x03

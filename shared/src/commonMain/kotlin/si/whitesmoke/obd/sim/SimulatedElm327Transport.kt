@@ -50,7 +50,7 @@ class SimulatedElm327Transport(
         when (vehicle.fault) {
             Fault.NONE -> Unit
             Fault.ALTERNATOR -> t.absCodes = listOf(listOf(0x52, 0x41, 0x00, 0x09))
-            Fault.INJECTOR, Fault.BOOST_LEAK, Fault.DPF_CLOGGED, Fault.VACUUM_LEAK -> t.absCodes = listOf(listOf(0x52, 0x01, 0x00, 0x09))
+            Fault.INJECTOR, Fault.INJECTOR_LEAK, Fault.BOOST_LEAK, Fault.DPF_CLOGGED, Fault.VACUUM_LEAK -> t.absCodes = listOf(listOf(0x52, 0x01, 0x00, 0x09))
             else -> t.absCodes = emptyList()
         }
     }
@@ -69,6 +69,10 @@ class SimulatedElm327Transport(
     val carData = SimCar(carFamily, car.electric)
     /** false = poceni klon, ki razširjenega naslova (ATCEA) ne pozna */
     var extendedSupported = true
+    /** dodatni izmišljeni krmilniki za preizkuse: »naslov« ali »naslov/razširjeni« → kode; delujejo tudi na 29-bitnem CAN */
+    val moduleCodes = mutableMapOf<String, List<Pair<Int, Int>>>()
+    /** krmilniki, katerih podatki so dosegljivi le na vodilu MS-CAN */
+    val msOnly = mutableSetOf<String>()
     /** naslov in ukaz vsake poizvedbe na izbrani krmilnik (za preizkuse) */
     val sentTo = mutableListOf<String>()
 
@@ -122,7 +126,7 @@ class SimulatedElm327Transport(
         if (car.protocol != "A6" && cmd == "ATDPN") return listOf(car.protocol)
         // Mode 09 (podatki o krmilniku) in Mode 06 (samopreverjanja) – SimDiagnostics
         if (cmd.startsWith("06") || (cmd.startsWith("09") && cmd != "0902")) {
-            return SimDiagnostics.answer(cmd)?.let { multi(it) } ?: listOf("NO DATA")
+            return SimDiagnostics.answer(cmd, vehicle.fault == Fault.INJECTOR || vehicle.fault == Fault.INJECTOR_LEAK)?.let { multi(it) } ?: listOf("NO DATA")
         }
         when {
             cmd == "ATZ" -> { header = null; ext = null; ms = false; echo = true; spaces = true; headers = false; searched = false; return listOf("", "ELM327 v2.1") }
@@ -144,13 +148,13 @@ class SimulatedElm327Transport(
                     "07" -> 0x47 to vehicle.pendingCodes
                     else -> 0x4A to vehicle.permanentCodes
                 }
-                return listOf(fmt(listOf(resp, codes.size) + codes.flatMap { listOf(it.first, it.second) }))
+                return (listOf(resp, codes.size) + codes.flatMap { listOf(it.first, it.second) }).let { if (car.protocol == "A6") multi(it) else listOf(fmt(it)) }
             }
             cmd == "0902" && car.vin == null -> return listOf("NO DATA")
             cmd == "0902" -> {
                 // izmišljen VIN, večokvirni odgovor CAN kot pri pravem vozilu
                 val b = listOf(0x49, 0x02, 0x01) + car.vin!!.map { it.code }
-                return listOf(b.size.hex(3)) + b.chunked(7).mapIndexed { i, c -> (i % 16).hex(1) + ":" + (if (spaces) " " else "") + fmtRaw(c) }
+                return listOf(b.size.hex(3)) + (listOf(b.take(6)) + b.drop(6).chunked(7)).mapIndexed { i, c -> (i % 16).hex(1) + ":" + (if (spaces) " " else "") + fmtRaw(c) }
             }
             cmd.length == 6 && cmd.startsWith("02") && cmd.endsWith("00") -> return freeze(cmd.substring(2, 4).toInt(16))
             cmd.length in 6..14 && cmd.length % 2 == 0 && cmd.startsWith("01") -> {
@@ -166,7 +170,7 @@ class SimulatedElm327Transport(
                 if (pid == 0x0C && car.ev && ev.active()) return prefix + fmt(listOf(0x41, pid, 0, 0))
                 val data = (if (pid == 0x0C && car.toyota && toyota.active()) toyota.engineRpmOverride()?.let { listOf(0, 0) } else null)
                     ?: encode(pid) ?: return prefix + "NO DATA"
-                return prefix + fmt(listOf(0x41, pid) + data)
+                return prefix + if (car.protocol == "A6") multi(listOf(0x41, pid) + data) else listOf(fmt(listOf(0x41, pid) + data))
             }
             else -> return listOf("?")
         }
@@ -189,6 +193,10 @@ class SimulatedElm327Transport(
     /** Odgovori izbranega krmilnika (Toyota): Mode 22, napake, brisanje. */
     private fun answerEcu(h: String, cmd: String): List<String> {
         if (!cmd.startsWith("AT")) sentTo += "$h $cmd"
+        if (cmd == "19020D") moduleCodes[h + (ext?.let { "/$it" } ?: "")]?.takeIf { !ms }?.let { codes ->
+            return multi(listOf(0x59, 0x02, 0xFF) + codes.flatMap { listOf(it.first, it.second, 0x00, 0x09) })
+        }
+        if (h in msOnly) return (if (ms) carData.answer(h, ext, cmd) ?: body.answer(h, cmd) else null)?.let(::multi) ?: listOf("NO DATA")
         // ostali izmišljeni krmilniki imajo prednost; podatki po znamki (FS-KRM) dopolnijo, česar ti ne poznajo
         val known = if (ext == null) answerKnown(h, cmd) else listOf("NO DATA")
         if (!car.protocol.startsWith("A6") || ms || (known != listOf("NO DATA") && !known.first().replace(" ", "").startsWith("7F"))) return known
@@ -217,7 +225,7 @@ class SimulatedElm327Transport(
     /** večokvirni odgovor CAN (dolžina, nato »0:«, »1:« … po 7 bajtov) ali en okvir, če je kratek */
     private fun multi(b: List<Int>): List<String> =
         if (b.size <= 7) listOf(fmt(b))
-        else listOf(b.size.hex(3)) + b.chunked(7).mapIndexed { i, c -> (i % 16).hex(1) + ":" + (if (spaces) " " else "") + fmtRaw(c) }
+        else listOf(b.size.hex(3)) + (listOf(b.take(6)) + b.drop(6).chunked(7)).mapIndexed { i, c -> (i % 16).hex(1) + ":" + (if (spaces) " " else "") + fmtRaw(c) }
 
     private fun fmtRaw(bytes: List<Int>) = bytes.joinToString(if (spaces) " " else "") { it.hex() }
 

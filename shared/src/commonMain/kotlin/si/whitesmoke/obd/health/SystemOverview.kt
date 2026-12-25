@@ -42,9 +42,13 @@ object SystemOverview {
         "catalyst", "link-catalyst", "link-dpf", "dpf-regen" -> CarSystem.EXHAUST
         "link-thermostat", "link-thermostat-ok" -> CarSystem.COOLING
         "link-voltage", "link-old-voltage" -> CarSystem.CHARGING
-        "link-chassis" -> CarSystem.BRAKES
+        "link-chassis", "link-wheel" -> CarSystem.BRAKES
+        "link-gearbox", "link-gearbox-read" -> CarSystem.GEARBOX
+        "link-hybrid" -> CarSystem.HYBRID
+        "link-fan" -> CarSystem.COOLING
+        "link-scr", "link-egr" -> CarSystem.EXHAUST
         // kode so prikazane posebej, »vse v redu« pa ni lastnost enega sistema
-        "stored", "pending", "ok" -> null
+        "stored", "pending", "ok", "cause-none", "cause-make", "link-network", "link-sensor-supply" -> null
         else -> CarSystem.ENGINE
     }
 
@@ -63,7 +67,7 @@ object SystemOverview {
             if (own != null && found.isEmpty() && ecuResults.all { it is EcuDtc.NoResponse }) return@mapNotNull null
             if (!combustion && s in setOf(CarSystem.ENGINE, CarSystem.EXHAUST, CarSystem.GEARBOX) && found.isEmpty()) return@mapNotNull null
             val worst = insights.filter { systemOf(it) == s && it.severity > Severity.OK }.maxByOrNull { it.severity }
-            val known = if (own != null) ecuResults.none { it == null } && ecuResults.any { it is EcuDtc.Codes } else read != null
+            val known = if (own != null) ecuResults.none { it == null || (it is EcuDtc.Codes && it.partial) } && ecuResults.any { it is EcuDtc.Codes } else read != null
             val level = when {
                 worst?.severity == Severity.DANGER -> SystemStatus.Level.DANGER
                 found.isNotEmpty() || worst?.severity == Severity.WARN -> SystemStatus.Level.WARN

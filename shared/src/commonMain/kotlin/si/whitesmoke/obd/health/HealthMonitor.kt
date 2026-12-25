@@ -28,6 +28,9 @@ class HealthMonitor(private val obd: ObdManager, private val settings: AppStore)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val tracker = DriveTracker()
+    /** kode, za katere se trenutno berejo dokazi */
+    private var evidenceFor: List<String> = emptyList()
+    @kotlin.concurrent.Volatile private var background = false
 
     private val _insights = MutableStateFlow<List<Insight>>(emptyList())
     val insights: StateFlow<List<Insight>> = _insights.asStateFlow()
@@ -37,6 +40,7 @@ class HealthMonitor(private val obd: ObdManager, private val settings: AppStore)
         scope.launch {
             combine(obd.state, settings.healthBackground) { st, bg -> st is ConnectionState.Connected && bg }
                 .collect { on ->
+                    background = on
                     obd.setTorqueRecording(on)
                     obd.setBackgroundDemand(if (on) HealthKeys.BACKGROUND.toSet() else emptySet(), HealthKeys.BACKGROUND_INTERVAL_MS)
                 }
@@ -56,6 +60,7 @@ class HealthMonitor(private val obd: ObdManager, private val settings: AppStore)
                 // kratka prekinitev s samodejno ponovno povezavo ni konec vožnje
                 if (!connected && wasConnected && obd.state.value is ConnectionState.Connecting) continue
                 if (!connected) {
+                    evidenceFor = emptyList()
                     if (wasConnected) tracker.finish(now)?.let { if (!demo) settings.addDrive(it) }
                     wasConnected = false
                     _insights.value = emptyList()
@@ -66,6 +71,13 @@ class HealthMonitor(private val obd: ObdManager, private val settings: AppStore)
                 fun v(k: Int) = values[k]?.takeIf { now - it.timeMs < 30_000 }?.value
                 tracker.sample(now, ::v)?.let { if (!demo) settings.addDrive(it) }
                 val dtc = obd.dtc.value as? DtcResult.Codes
+                // dokazi za vzrok: samo ob prebranih kodah in le meritve, ki jih zadevajo (FS-HLT-10)
+                val wanted = dtc?.codes.orEmpty()
+                if (wanted != evidenceFor) {
+                    evidenceFor = wanted
+                    if (background) obd.setBackgroundDemand(HealthKeys.BACKGROUND.toSet() + HealthKeys.evidence(wanted), HealthKeys.BACKGROUND_INTERVAL_MS)
+                    obd.setCarFocus("cause", if (HealthKeys.aboutCylinders(wanted)) si.whitesmoke.obd.obd.car.CarItem.CYLINDERS else emptySet())
+                }
                 val service = if (demo) emptyList() else settings.carLog.value.insights(si.whitesmoke.obd.service.Days.of(si.whitesmoke.obd.platform.currentTimeMillis()))
                 _insights.value = service + si.whitesmoke.obd.obd.car.CarChecks.insights(obd.car.value, values[si.whitesmoke.obd.obd.car.CarChecks.ODOMETER_PID]?.value) + HealthAnalyzer.analyze(HealthInput(
                     value = ::v,
@@ -78,6 +90,9 @@ class HealthMonitor(private val obd: ObdManager, private val settings: AppStore)
                     otherCodes = obd.ecuCodes.value.values.filterIsInstance<EcuDtc.Codes>().flatMap { it.codes } +
                         obd.modules.value?.results?.filterKeys { it.kind != si.whitesmoke.obd.obd.modules.ModuleKind.ENGINE }?.values?.flatMap { it.codes }.orEmpty(),
                     monitor = (obd.monitor.value as? MonitorResult.Tests)?.tests.orEmpty(),
+                    make = obd.vehicle.value?.make ?: settings.activeMake.takeIf { !demo } ,
+                    car = obd.car.value?.values.orEmpty(),
+                    freeze = obd.freezeFrame.value,
                     drives = if (demo) emptyList() else settings.drives.value,
                 ))
             }

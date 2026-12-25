@@ -166,7 +166,7 @@
     <string name="disclaimer_text">I dati e le spiegazioni mostrati sono indicativi. I valori dipendono dal veicolo e dall’adattatore; per diagnosi e riparazioni rivolgiti a un’officina. L’app non sostituisce le spie del veicolo.</string>
     <string name="privacy_text">Privacy: impostazioni e risultati di misura restano solo su questo telefono. L’app usa internet solo per due cose: quando premi una ricerca online nei dati del veicolo (invia solo il VIN o marca, modello e anno) e per controllare e scaricare una nuova versione da GitHub (nessun dato su di te o sull’auto; disattivabile nelle Impostazioni).</string>
     <string name="whats_new_title">Novità della %1$s</string>
-    <string name="whats_new_text">Novità della 2.1.9:\n• Immagine dell’auto con tre viste: Panoramica, Ruote e Temperature – ogni valore al suo posto nell’auto\n• Dati di più centraline per 24 gruppi di marche (sperimentale): confronto dei chilometri, pressione pneumatici, batteria, olio, filtro antiparticolato, cambio, clima …\n• Dati ordinati in sei sezioni; la sezione con un problema è la prima\n• Viene mostrato solo ciò che l’auto invia; l’app si limita a leggere</string>
+    <string name="whats_new_text">• L’app collega i codici di tutte le centraline e le misure alla causa più probabile: che cosa è guasto, perché si accendono altre spie e che cosa deve controllare l’officina (ad es. un iniettore difettoso che accende anche VSC e ABS)\n• Correzione importante: sulle auto con CAN (la maggior parte dal 2008) con tre o più codici memorizzati, l’app poteva non vederli – rileggete i codici\n• Codici di errore di tutte le centraline, ora per ogni marca (ABS, airbag, sterzo, radar, telecamera…), con ricerca estesa di quelle sconosciute\n• Un adattatore potente (chip STN) legge anche i dati del secondo bus MS-CAN su Ford e Mazda e aggiorna più in fretta\n• Corretto: i byte di riempimento a fine risposta non possono più apparire come codice di errore\n• Corretto: la pressione di aspirazione e del turbo poteva risultare troppo bassa sulle auto che comunicano un proprio intervallo del sensore\n• Corretto: una risposta incompleta viene segnalata e non vale più come assenza di errori\n• Il pulsante del caffè è più visibile</string>
     <string name="licenses_title">Librerie open source</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) e Kotlin / kotlinx.coroutines – licenza Apache 2.0. Grafici e strumenti sono realizzati su misura. L’app è gratuita e non contiene pubblicità né tracciamento.</string>
     <string name="category_all">Tutti</string>
@@ -311,6 +311,15 @@
     <string name="sev_warn">Avviso</string>
     <string name="sev_info">Info</string>
     <string name="sev_ok">OK</string>
+    <string name="cause_primary">CAUSA PIÙ PROBABILE</string>
+    <string name="cause_why">Che cosa lo indica</string>
+    <string name="cause_chain">Causa ed effetti</string>
+    <string name="cause_codes">Spiega i codici: %1$s</string>
+    <string name="cause_rest">Non spiegato da questa causa: %1$s – controllare a parte in Guasti.</string>
+    <string name="cause_missing">Per maggiore certezza</string>
+    <string name="cert_confirmed">Codici e misure concordano</string>
+    <string name="cert_likely">Probabile: combinazione tipica di codici</string>
+    <string name="cert_possible">Possibile: una delle spiegazioni</string>
     <string name="kind_now">ora</string>
     <string name="kind_trend">tendenza</string>
     <string name="kind_forecast">previsione</string>
@@ -573,7 +582,7 @@
     <string name="accel_dip">Durante la prova la velocità è calata per un attimo di %1$s km/h; il tempo ne tiene conto.</string>
     <string name="brake_retry_released">Il freno è stato rilasciato. Nessun problema – accelera di nuovo e riprova.</string>
     <string name="brake_retry_slow">La frenata è iniziata sotto %1$s km/h e quindi non conta. Raggiungi almeno %1$s km/h e riprova.</string>
-    <string name="adapter_capable">Adattatore potente: l’app usa da sola la modalità rapida e legge più valori insieme.</string>
+    <string name="adapter_capable">Modalità rapida, più valori per richiesta e lettura più frequente dei dati delle altre centraline.</string>
     <string name="freeze_title">Cosa succedeva al momento del guasto</string>
     <string name="freeze_text">Quando compare un guasto l’auto salva un «freeze frame»: se il motore era freddo, a che velocità andavi e con che carico. Aiuta il meccanico a trovare la causa.</string>
     <string name="freeze_read">Leggi</string>
@@ -782,7 +791,7 @@
     <string name="home_band">fascia verde = normale</string>
     <string name="drv_cells_dev">Scostamento dalla media (mV); verso il basso = più debole</string>
     <string name="mod_title">Codici di tutte le centraline</string>
-    <string name="mod_text">Legge i codici di errore di motore, cambio e delle altre centraline note per questa marca (ABS/ESP, airbag, quadro strumenti, carrozzeria, climatizzatore). Sola lettura, sperimentale; sono mostrate solo le centraline che rispondono.</string>
+    <string name="mod_text">Legge i codici di errore di motore, cambio e di tutte le altre centraline che l’app conosce per questa marca (es. ABS/ESP, airbag, servosterzo, radar, telecamera). Sola lettura, sperimentale; sono mostrate solo le centraline che rispondono. Una centralina senza nome confermato è mostrata con il suo indirizzo.</string>
     <string name="mod_obd_only">Per questa marca l’app conosce solo le centraline OBD standard (motore, cambio e simili).</string>
     <string name="mod_read">Leggi tutte le centraline</string>
     <string name="mod_count">Hanno risposto %1$d centraline note su %2$d.</string>
@@ -1025,4 +1034,14 @@
     <string name="sec_battery">carica bassa</string>
     <string name="sec_count">Valori: %1$s</string>
     <string name="sec_all">Tutti i dati</string>
+    <string name="coffee_short">Caffè</string>
+    <string name="coffee_card_text">L’app è gratuita, senza pubblicità e senza tracciamento. Se ti è utile, un caffè è un bel modo per ringraziare.</string>
+    <string name="mod_title_more">Codici delle altre centraline</string>
+    <string name="mod_wider">Cerca di più</string>
+    <string name="mod_wider_text">L’auto può avere altre centraline. La ricerca estesa interroga anche tutti gli altri indirizzi noti; dura uno o due minuti. Le centraline trovate così sono mostrate con l’indirizzo, perché il loro nome non è noto per quest’auto.</string>
+    <string name="adapter_capable_title">Adattatore potente</string>
+    <string name="adapter_ms_yes">Secondo bus (MS-CAN): disponibile. Le centraline che non rispondono sul bus principale (es. quadro strumenti, carrozzeria, clima) vengono cercate automaticamente anche lì, per dati e codici di errore.</string>
+    <string name="adapter_ms_no">Secondo bus (MS-CAN): rifiutato dall’adattatore, quindi l’app legge solo il bus principale.</string>
+    <string name="ecux_partial">La risposta della centralina è arrivata incompleta: potrebbero esserci altri codici. Riprova.</string>
+    <string name="mod_interrupted">La lettura è stata interrotta: non tutte le centraline sono state interrogate. Avviala di nuovo.</string>
 </resources>

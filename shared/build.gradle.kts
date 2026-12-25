@@ -136,4 +136,7 @@ val generateStrings by tasks.registering {
 kotlin.sourceSets.commonMain { kotlin.srcDir(generateStrings.map { i18nOut.get() }) }
 
 // Razredi preizkusov tečejo vzporedno, vsak v svojem procesu (4 od mnogih jeder, da časovni preizkusi ostanejo zanesljivi).
-tasks.withType<Test>().configureEach { maxParallelForks = 4 }
+tasks.withType<Test>().configureEach {
+    maxParallelForks = 4
+    inputs.property("worldSeed", System.getenv("WORLD_SEED") ?: "") // drug nabor vozil v WorldTest
+}

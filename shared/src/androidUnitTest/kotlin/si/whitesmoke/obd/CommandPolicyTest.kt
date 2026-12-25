@@ -49,10 +49,11 @@ class ToyotaPolicyTest {
         }
     }
 
-    /** 750 (tipala tlaka v kolesih): odprto z odločitvijo lastnika 24. 12. 2026 – le branje iz CarCatalog */
+    /** 750 (karoserija, tipala tlaka): odločitvi lastnika 24. in 25. 12. 2026 – le branje iz CarCatalog in branje napak */
     @Test fun tyreUnitIsReadOnly() {
         assertTrue(CommandPolicy.isAllowed("ATSH750"))
-        listOf("2EF190", "14FFFFFF", "19020D", "1003", "2701", "3001", "2F0101", "04", "22F190").forEach { assertFalse(it, CommandPolicy.isAllowed(it, null, "750")) }
+        assertTrue(CommandPolicy.isAllowed("19020D", null, "750"))
+        listOf("2EF190", "14FFFFFF", "14FF00", "1902FF", "1003", "2701", "3001", "2F0101", "04", "22F190").forEach { assertFalse(it, CommandPolicy.isAllowed(it, null, "750")) }
     }
 
     @Test fun mode22OnlyFromCatalogueOfSelectedEcu() {

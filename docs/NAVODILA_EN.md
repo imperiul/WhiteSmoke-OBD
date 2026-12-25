@@ -1,6 +1,6 @@
 # WhiteSmoke OBD – user guide
 
-> This guide covers version 2.1.9. New in this version: data from several control units – mileage check, tyres, 12 V battery, oil,
+> This guide covers version 2.2.0. New in this version: the most likely root cause of several faults (6.1), fault codes from all control units for every known make, data from the second bus (MS-CAN) on Ford and Mazda with a capable adapter. New in 2.1.9: data from several control units – mileage check, tyres, 12 V battery, oil,
 > engine, gearbox and more (7.5).
 
 ## 1. What is WhiteSmoke OBD
@@ -22,7 +22,7 @@ Every value has a short explanation of what it means and which values are normal
 This section describes Android. For the **iPhone**, see chapter 11. Step-by-step instructions for both, with
 screens to expect and troubleshooting, are also in `INSTALL.md` on the project's GitHub page.
 
-1. Download `WhiteSmokeOBD-2.1.9-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
+1. Download `WhiteSmokeOBD-2.2.0-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
    cloud …).
 2. Open it. The phone asks you to allow "Install unknown apps" for the app you opened the file with (e.g. Files) –
    allow it.
@@ -367,6 +367,21 @@ control units with live readings into one conclusion. Examples:
 - diesel: a high particulate filter pressure while standing still → **clogged filter**; when the car reports that the
   filter is cleaning itself, the app asks you not to stop the drive.
 
+**Most likely root cause.** When the codes belong together, the first card (in Warnings and in Faults) shows:
+
+- **what is most likely faulty** and how sure the app is: *codes and measurements agree*, *likely* or *possible*;
+- **cause and effect, step by step** – e.g. the injector of cylinder 1 leaks → the engine shakes → the engine light comes on →
+  the brake unit switches stability control off and turns on VSC, ESP or ABS;
+- **what points to it** – stored codes, misfires per cylinder, fuel rail pressure, conditions when the fault occurred;
+- **what a mechanic should check**, from cheap to expensive;
+- which codes this cause explains and **which it does not** – check those separately.
+
+If the codes do not point to one cause, the app says so instead of guessing.
+
+**Injectors:** no car reports the pressure of a single injector; the app reads the common **fuel rail pressure** if the car sends
+it. Corrections of individual injectors are read on some Hyundai/Kia, Ford and GM engines. On other makes, Toyota included, no
+public record of them is known, so the app relies on the codes, misfire counts, idle shake and rail pressure.
+
 Each conclusion says what it is based on and what to check first. Conclusions are estimates – a check always confirms the cause.
 
 > **Warning:** warnings and forecasts are automatic estimates and are for information only. They are not a diagnosis.
@@ -394,11 +409,19 @@ drove, how hard it worked. Tap **Read** to see it; it helps a mechanic find the 
 **Other control units (Toyota / Lexus, experimental):** the app can also read codes from ABS/VSC, airbags, the hybrid system,
 the high-voltage battery, the instrument cluster and the air conditioning.
 
-**All control units (other makes, experimental):** **Read all control units** reads the codes of the engine, gearbox and other
-standard OBD units, and for VW/Audi/Škoda/Seat, Hyundai/Kia, Ford/Mazda and Renault/Dacia also ABS/ESP, airbags, instrument
-cluster, body electronics and air conditioning. Only units that answer are shown. On Ford and Mazda some units sit on a second
-bus (MS-CAN) that only an adapter supporting it can reach (e.g. OBDLink MX+); with a basic adapter the app says so and everything
-else works the same. These codes are read only; they cannot be cleared.
+**All control units (every known make, experimental):** **Read all control units** reads the codes of the engine, gearbox and other
+standard OBD units, plus every unit the app knows for the make – for example ABS/ESP, airbags, power steering, instrument cluster,
+body electronics, air conditioning, front radar and camera. On Toyota and Lexus this adds the units not listed above. Only units
+that answer are shown; a unit without a confirmed name is shown by its address (e.g. "Control unit 7A5"). These codes are read
+only; they cannot be cleared.
+
+If part of an answer is lost or the reading is interrupted, the app says so; run the reading again.
+
+**Search wider** appears after the first reading. It also asks the other known diagnostic addresses and takes one to two minutes.
+
+**Ford and Mazda:** some units sit on a second bus (MS-CAN) that only a capable adapter can reach (e.g. OBDLink MX+). With such an
+adapter the app looks there by itself, both for codes and for data; the **Vehicle** screen shows what your adapter offers. With
+a basic adapter the app says so and everything else works the same.
 
 You clear codes in the separate **Clear codes** tab (6.4).
 
@@ -586,7 +609,7 @@ labelled "SETTING", so you do not confuse it with a reading.
 - **Language:** English (default), Deutsch, Français, Español, Italiano, Português, Polski or Slovenščina. In the new
   languages, the detailed explanations of sensors and faults are (still) in English.
 - **Buy the developer a coffee:** the app is free and has no ads; the button opens the Buy Me a Coffee page in the
-  browser. The cup icon at the top right does the same. Now and then (at most every three weeks) a friendly, light-hearted
+  browser. The orange **Coffee** button at the top right and the card at the bottom of the home screen do the same (the card hides for a while after you use it). Now and then (at most every three weeks) a friendly, light-hearted
   invitation appears after connecting to a vehicle – "your car needs oil, the developer needs coffee"; if the app helps
   you, you can toss a coin for a coffee. No pressure – close it with **Maybe next time**.
 - **About:** version, what the app does, limitation of liability, privacy, open-source libraries.
@@ -647,7 +670,7 @@ Storage → Clear data).
 | The speed differs a little from the car's speedometer. | Normal – the speedometer in the car usually shows a bit more. |
 | Can I damage the car? | Reading does not affect the vehicle. Clearing codes (with a double confirmation) turns the light off and resets the self-tests – it does not fix the cause; you use it at your own risk. |
 | Does it work on iPhone? | Yes, with a Bluetooth LE or Wi-Fi adapter; it is installed from GitHub with Sideloadly (chapter 11). |
-| Can I clear an ABS/ESP fault? | On Toyota and Lexus yes, with a double confirmation (6.4). On other makes these systems are not reachable through generic OBD2. Airbag codes are never cleared. |
+| Can I clear an ABS/ESP fault? | On Toyota and Lexus yes, with a double confirmation (6.4). On other makes the app only reads these codes. Airbag codes are never cleared. |
 | Can I reset the service reminder? | Not with the app – that would mean writing to the car. Diagnosis → Clear codes explains how to do it yourself and finds the instructions for your car. |
 | My electric car shows almost nothing. | See 7.3. Over generic OBD2 electric cars share very little. |
 | Is there a demo mode? | No. You need an ELM327 adapter and a vehicle. |

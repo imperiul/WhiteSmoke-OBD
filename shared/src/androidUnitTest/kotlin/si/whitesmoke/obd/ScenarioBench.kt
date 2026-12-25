@@ -56,5 +56,6 @@ internal class Bench(car: DemoCar, fault: Fault) {
         pendingCodes = pending,
         otherCodes = other,
         reportedFuel = FuelType.reported(sim.car.fuelCode, sim.car.diesel),
+        make = if (sim.car.toyota) "Toyota" else null,
     ))
 }

@@ -15,6 +15,8 @@ import si.whitesmoke.obd.measure.PowerRecord
 interface AppStore {
     /** podatki motorja izbranega vozila (null = neznani) */
     val activeSpec: VehicleSpec?
+    /** znamka izbranega vozila (null = neznana) */
+    val activeMake: String? get() = null
     /** ali se ključni senzorji za opozorila berejo tudi v ozadju */
     val healthBackground: Flow<Boolean>
     /** »Beri vse«: vsi podprti senzorji in hibridni podatki se berejo tudi neprikazani (FS-ELM-09) */

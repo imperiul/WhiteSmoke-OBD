@@ -10,6 +10,13 @@ liability, Slovenian and English).
 Included font:
 - Roboto Condensed, Copyright Google Inc. – Apache License 2.0
 
+Facts about control unit addresses (no code or files copied):
+- opendbc, Copyright comma.ai – MIT License
+- OBDb community vehicle signal sets
+
+Facts about VIN manufacturer codes (no text copied):
+- Wikibooks, Vehicle Identification Numbers
+
 Third-party data looked up on the user's request (not included in this software):
 - RDW Open Data (opendata.rdw.nl), Netherlands Vehicle Authority – CC0
 - U.S. EPA fueleconomy.gov web services – public domain

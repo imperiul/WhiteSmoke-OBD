@@ -197,12 +197,16 @@ enum class CarItem(
     IGC_4(CarGroup.ENGINE, L("Popravek vžiga – valj 4", "Ignition correction – cylinder 4"), "°", 1, -60.0..60.0, fast = true),
     IGC_5(CarGroup.ENGINE, L("Popravek vžiga – valj 5", "Ignition correction – cylinder 5"), "°", 1, -60.0..60.0, fast = true),
     IGC_6(CarGroup.ENGINE, L("Popravek vžiga – valj 6", "Ignition correction – cylinder 6"), "°", 1, -60.0..60.0, fast = true),
-    INJ_1(CarGroup.ENGINE, L("Popravek šobe 1", "Injector correction 1"), "mg", 2, -20.0..20.0),
-    INJ_2(CarGroup.ENGINE, L("Popravek šobe 2", "Injector correction 2"), "mg", 2, -20.0..20.0),
-    INJ_3(CarGroup.ENGINE, L("Popravek šobe 3", "Injector correction 3"), "mg", 2, -20.0..20.0),
-    INJ_4(CarGroup.ENGINE, L("Popravek šobe 4", "Injector correction 4"), "mg", 2, -20.0..20.0),
-    INJ_5(CarGroup.ENGINE, L("Popravek šobe 5", "Injector correction 5"), "mg", 2, -20.0..20.0),
-    INJ_6(CarGroup.ENGINE, L("Popravek šobe 6", "Injector correction 6"), "mg", 2, -20.0..20.0),
+    INJ_1(CarGroup.ENGINE, L("Popravek šobe 1", "Injector correction 1"), "", 2, -20.0..20.0),
+    INJ_2(CarGroup.ENGINE, L("Popravek šobe 2", "Injector correction 2"), "", 2, -20.0..20.0),
+    INJ_3(CarGroup.ENGINE, L("Popravek šobe 3", "Injector correction 3"), "", 2, -20.0..20.0),
+    INJ_4(CarGroup.ENGINE, L("Popravek šobe 4", "Injector correction 4"), "", 2, -20.0..20.0),
+    INJ_5(CarGroup.ENGINE, L("Popravek šobe 5", "Injector correction 5"), "", 2, -20.0..20.0),
+    INJ_6(CarGroup.ENGINE, L("Popravek šobe 6", "Injector correction 6"), "", 2, -20.0..20.0),
+    INF_1(CarGroup.ENGINE, L("Faktor popravka šobe 1", "Injector correction factor 1"), "", 3, 0.3..1.7),
+    INF_2(CarGroup.ENGINE, L("Faktor popravka šobe 2", "Injector correction factor 2"), "", 3, 0.3..1.7),
+    INF_3(CarGroup.ENGINE, L("Faktor popravka šobe 3", "Injector correction factor 3"), "", 3, 0.3..1.7),
+    INF_4(CarGroup.ENGINE, L("Faktor popravka šobe 4", "Injector correction factor 4"), "", 3, 0.3..1.7),
     CMP_1(CarGroup.ENGINE, L("Preizkus kompresije – valj 1", "Compression test – cylinder 1"), "rpm", 0, 1.0..2000.0),
     CMP_2(CarGroup.ENGINE, L("Preizkus kompresije – valj 2", "Compression test – cylinder 2"), "rpm", 0, 1.0..2000.0),
     CMP_3(CarGroup.ENGINE, L("Preizkus kompresije – valj 3", "Compression test – cylinder 3"), "rpm", 0, 1.0..2000.0),
@@ -271,6 +275,8 @@ enum class CarItem(
     companion object {
         val PRESSURES = listOf(TP_FL, TP_FR, TP_RL, TP_RR)
         val TYRE_TEMPS = listOf(TT_FL, TT_FR, TT_RL, TT_RR)
+        /** števci izpadov in popravki šob po valjih */
+        val CYLINDERS = setOf(MIS_1, MIS_2, MIS_3, MIS_4, MIS_5, MIS_6, INJ_1, INJ_2, INJ_3, INJ_4, INJ_5, INJ_6, INF_1, INF_2, INF_3, INF_4)
         val WHEELS = listOf(WS_FL, WS_FR, WS_RL, WS_RR)
     }
 }
@@ -374,7 +380,7 @@ object CarCatalog {
     private val commands by lazy { CarFamily.entries.flatMap { it.commands } }
     val allowed: Map<String, Set<String>> by lazy { commands.groupBy { it.ecu.header }.mapValues { (_, c) -> c.map { it.cmd }.toSet() } }
     val receive: Set<String> by lazy { commands.map { it.ecu.rx }.toSet() }
-    val flowHeaders: Set<String> by lazy { commands.filter { it.ecu.flow }.map { it.ecu.header }.toSet() }
+    val flowHeaders: Set<String> by lazy { commands.filter { it.ecu.confirm }.map { it.ecu.flowId }.toSet() }
     val priorities: Set<String> by lazy { commands.mapNotNull { it.ecu.priority }.toSet() }
     /** razširjeni naslovi (BMW, Toyotin krmilnik karoserije) in naslovi testerja */
     val extended: Set<String> by lazy { commands.mapNotNull { it.ecu.ext }.toSet() }

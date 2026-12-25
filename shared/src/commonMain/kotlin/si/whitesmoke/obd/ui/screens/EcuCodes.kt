@@ -85,7 +85,7 @@ fun EcuCodesSection(app: AppServices) {
  * vodilu MS-CAN. Samo branje; prikažejo se le krmilniki, ki so se odzvali (FS-UI-15).
  */
 @Composable
-fun ModuleCodesSection(app: AppServices, make: String?) {
+fun ModuleCodesSection(app: AppServices, make: String?, toyota: Boolean = false) {
     val state by app.obd.state.collectAsStateWithLifecycle()
     val scan by app.obd.modules.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -93,37 +93,48 @@ fun ModuleCodesSection(app: AppServices, make: String?) {
     var busy by remember { mutableStateOf(false) }
     val connected = state is ConnectionState.Connected
     val family = ModuleFamily.of(make)
-    SectionCard(title = stringResource(R.string.mod_title)) {
+    SectionCard(title = stringResource(if (toyota) R.string.mod_title_more else R.string.mod_title)) {
         Text(stringResource(R.string.mod_text), style = MaterialTheme.typography.bodySmall)
         if (family == null) Text(stringResource(R.string.mod_obd_only), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedButton(enabled = connected && !busy, onClick = {
             busy = true
             scope.launch { app.obd.readModuleCodes(make) { reading = it }; reading = null; busy = false }
         }) { Text(stringResource(R.string.mod_read)) }
+        // razširjeno iskanje po znanih naslovih drugih znamk (FS-MOD-05)
+        if (scan?.done == true && scan?.wider == false && scan?.interrupted == false) {
+            Text(stringResource(R.string.mod_wider_text), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(enabled = connected && !busy, onClick = {
+                busy = true
+                scope.launch { app.obd.readModuleCodes(make, wider = true) { reading = it }; reading = null; busy = false }
+            }) { Text(stringResource(R.string.mod_wider)) }
+        }
         reading?.let { Text(stringResource(R.string.ecux_reading, moduleName(it)), style = MaterialTheme.typography.bodySmall) }
         scan?.let { s ->
             s.results.forEach { (m, r) -> CodesRow(moduleName(m), r, make) }
-            if (s.done) Text(stringResource(R.string.mod_count, s.results.size, s.asked), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // tudi, če je uporabnik med branjem zapustil zaslon
+            if (!busy && (!s.done || s.interrupted)) Notice(stringResource(R.string.mod_interrupted), NoticeKind.WARN)
+            else if (s.done) Text(stringResource(R.string.mod_count, s.results.size, s.asked), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (s.msUnreachable) Notice(stringResource(R.string.mod_ms_missing), NoticeKind.INFO)
         }
     }
 }
 
 @Composable
-private fun moduleName(m: DiagModule): String = m.label.get() + if (m.bus == ModuleBus.MS) " · " + stringResource(R.string.mod_ms_tag) else ""
+private fun moduleName(m: DiagModule): String = m.title.get() + if (m.bus == ModuleBus.MS) " · " + stringResource(R.string.mod_ms_tag) else ""
 
 @Composable
 private fun CodesRow(name: String, r: EcuDtc.Codes, make: String?) {
     val st = LocalStatus.current
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    val (color, icon, status) = if (r.codes.isEmpty()) Triple(st.ok, Icons.Filled.CheckCircle, stringResource(R.string.ecux_none))
+    val (color, icon, status) = if (r.codes.isEmpty() && !r.partial) Triple(st.ok, Icons.Filled.CheckCircle, stringResource(R.string.ecux_none))
         else Triple(st.warn, Icons.Filled.Warning, stringResource(R.string.ecux_codes, r.codes.size))
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 4.dp)) {
         Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-            Text(status, color = color, style = MaterialTheme.typography.bodySmall)
+            if (r.codes.isNotEmpty() || !r.partial) Text(status, color = color, style = MaterialTheme.typography.bodySmall)
+            if (r.partial) Text(stringResource(R.string.ecux_partial), style = MaterialTheme.typography.bodySmall, color = st.warn)
             r.codes.forEach { code ->
                 val info = DtcLibrary.explain(code.substringBefore('-'), make)
                 Text("$code – ${info.title.get()}", style = MaterialTheme.typography.bodySmall)
@@ -136,14 +147,15 @@ private fun CodesRow(name: String, r: EcuDtc.Codes, make: String?) {
 private fun EcuRow(ecu: ToyotaEcu, r: EcuDtc.Codes) {
     val st = LocalStatus.current
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    val (color, icon, status) = if (r.codes.isEmpty()) Triple(st.ok, Icons.Filled.CheckCircle, stringResource(R.string.ecux_none))
+    val (color, icon, status) = if (r.codes.isEmpty() && !r.partial) Triple(st.ok, Icons.Filled.CheckCircle, stringResource(R.string.ecux_none))
         else Triple(st.warn, Icons.Filled.Warning, stringResource(R.string.ecux_codes, r.codes.size))
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 4.dp)) {
         Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(ecu.label.get(), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-            Text(status, color = color, style = MaterialTheme.typography.bodySmall)
+            if (r.codes.isNotEmpty() || !r.partial) Text(status, color = color, style = MaterialTheme.typography.bodySmall)
+            if (r.partial) Text(stringResource(R.string.ecux_partial), style = MaterialTheme.typography.bodySmall, color = st.warn)
             r.codes.forEach { code ->
                 val info = DtcLibrary.explain(code.substringBefore('-'), "Toyota")
                 Text("$code – ${info.title.get()}", style = MaterialTheme.typography.bodySmall)

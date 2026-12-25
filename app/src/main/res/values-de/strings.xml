@@ -166,7 +166,7 @@
     <string name="disclaimer_text">Angezeigte Daten und Erklärungen dienen nur zur Information. Werte hängen vom Fahrzeug und Adapter ab; für Diagnose und Reparaturen wenden Sie sich an eine Werkstatt. Die App ersetzt nicht die Warnleuchten des Fahrzeugs.</string>
     <string name="privacy_text">Datenschutz: Einstellungen und Messergebnisse bleiben nur auf diesem Telefon. Das Internet nutzt die App nur für zwei Dinge: wenn Sie in den Fahrzeugdaten die Online-Suche drücken (gesendet werden nur die FIN oder Marke, Modell und Baujahr) und um eine neue Version auf GitHub zu prüfen und zu laden (keine Daten über Sie oder das Auto; in den Einstellungen abschaltbar).</string>
     <string name="whats_new_title">Neu in %1$s</string>
-    <string name="whats_new_text">Neu in 2.1.9:\n• Fahrzeugbild mit drei Ansichten: Übersicht, Räder und Temperaturen – jeder Wert dort, wo er im Auto hingehört\n• Daten mehrerer Steuergeräte für 24 Markengruppen (experimentell): Vergleich der Kilometerstände, Reifendruck, Batterie, Öl, Partikelfilter, Getriebe, Klima …\n• Daten in sechs Bereichen; ein Bereich mit Problem steht zuerst\n• Angezeigt wird nur, was Ihr Auto sendet; die App liest nur</string>
+    <string name="whats_new_text">• Die App verknüpft die Codes aller Steuergeräte und die Messwerte zur wahrscheinlichsten Ursache: was defekt ist, warum deshalb andere Leuchten angehen und was die Werkstatt prüfen sollte (z. B. ein defekter Injektor, der auch VSC und ABS einschaltet)\n• Wichtige Korrektur: Bei Autos mit CAN (die meisten ab 2008) mit drei oder mehr gespeicherten Fehlercodes konnte die App sie übersehen – bitte Fehler neu auslesen\n• Fehlercodes aller Steuergeräte jetzt für jede Marke (ABS, Airbags, Lenkung, Radar, Kamera …), mit erweiterter Suche nach unbekannten\n• Ein leistungsfähiger Adapter (STN-Chip) liest bei Ford und Mazda auch Daten vom zweiten Bus MS-CAN und aktualisiert schneller\n• Behoben: Füllbytes am Ende einer Antwort können nicht mehr als Fehlercode erscheinen\n• Behoben: Bei Turbomotoren mit eigenem Sensorbereich konnte der Lade- und Saugrohrdruck zu niedrig angezeigt werden\n• Behoben: Eine unvollständige Antwort wird gekennzeichnet und gilt nicht mehr als fehlerfrei\n• Der Kaffee-Knopf ist besser zu sehen</string>
     <string name="licenses_title">Open-Source-Bibliotheken</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) und Kotlin / kotlinx.coroutines – Apache-2.0-Lizenz. Diagramme und Anzeigen sind selbst entwickelt. Die App ist kostenlos und enthält keine Werbung und keine Tracker.</string>
     <string name="category_all">Alle</string>
@@ -311,6 +311,15 @@
     <string name="sev_warn">Warnung</string>
     <string name="sev_info">Info</string>
     <string name="sev_ok">OK</string>
+    <string name="cause_primary">WAHRSCHEINLICHSTE URSACHE</string>
+    <string name="cause_why">Was darauf hinweist</string>
+    <string name="cause_chain">Ursache und Folgen</string>
+    <string name="cause_codes">Erklärt die Codes: %1$s</string>
+    <string name="cause_rest">Dadurch nicht erklärt: %1$s – separat unter Fehler prüfen.</string>
+    <string name="cause_missing">Für mehr Sicherheit</string>
+    <string name="cert_confirmed">Codes und Messwerte stimmen überein</string>
+    <string name="cert_likely">Wahrscheinlich: typische Kombination von Codes</string>
+    <string name="cert_possible">Möglich: eine der Erklärungen</string>
     <string name="kind_now">jetzt</string>
     <string name="kind_trend">Trend</string>
     <string name="kind_forecast">Prognose</string>
@@ -573,7 +582,7 @@
     <string name="accel_dip">Während der Messung fiel die Geschwindigkeit kurz um %1$s km/h; die Zeit enthält das.</string>
     <string name="brake_retry_released">Die Bremse wurde gelöst. Kein Problem – erneut beschleunigen und nochmal versuchen.</string>
     <string name="brake_retry_slow">Die Bremsung begann unter %1$s km/h und zählt daher nicht. Mindestens %1$s km/h erreichen und nochmal versuchen.</string>
-    <string name="adapter_capable">Leistungsfähiger Adapter: Die App nutzt automatisch den schnellen Modus und liest mehrere Werte gleichzeitig.</string>
+    <string name="adapter_capable">Schneller Modus, mehrere Werte pro Abfrage und häufigeres Lesen der Daten anderer Steuergeräte.</string>
     <string name="freeze_title">Was beim Auftreten des Fehlers geschah</string>
     <string name="freeze_text">Beim Auftreten eines Fehlers speichert das Auto ein „Freeze Frame“: ob der Motor kalt war, wie schnell Sie fuhren, wie stark er belastet war. Das hilft der Werkstatt bei der Suche.</string>
     <string name="freeze_read">Auslesen</string>
@@ -782,7 +791,7 @@
     <string name="home_band">grüner Bereich = normal</string>
     <string name="drv_cells_dev">Abweichung vom Mittelwert (mV); nach unten = schwächer</string>
     <string name="mod_title">Fehler aller Steuergeräte</string>
-    <string name="mod_text">Liest Fehlercodes aus Motor, Getriebe und den anderen Steuergeräten, die die App für diese Marke kennt (ABS/ESP, Airbags, Kombiinstrument, Karosserie, Klima). Nur Lesen, experimentell; nur antwortende Steuergeräte werden angezeigt.</string>
+    <string name="mod_text">Liest Fehlercodes von Motor, Getriebe und allen anderen Steuergeräten, die die App bei dieser Marke kennt (z. B. ABS/ESP, Airbags, Servolenkung, Radar, Kamera). Nur Lesen, experimentell; angezeigt werden nur Geräte, die antworten. Ein Gerät ohne bestätigten Namen wird mit seiner Adresse angezeigt.</string>
     <string name="mod_obd_only">Für diese Marke kennt die App nur die Standard-OBD-Steuergeräte (Motor, Getriebe u. ä.).</string>
     <string name="mod_read">Alle Steuergeräte lesen</string>
     <string name="mod_count">%1$d von %2$d bekannten Steuergeräten haben geantwortet.</string>
@@ -1025,4 +1034,14 @@
     <string name="sec_battery">schwach geladen</string>
     <string name="sec_count">Werte: %1$s</string>
     <string name="sec_all">Alle Steuergerätedaten</string>
+    <string name="coffee_short">Kaffee</string>
+    <string name="coffee_card_text">Die App ist kostenlos, ohne Werbung und ohne Tracking. Wenn sie Ihnen hilft, ist ein Kaffee ein schönes Dankeschön.</string>
+    <string name="mod_title_more">Fehlercodes der übrigen Steuergeräte</string>
+    <string name="mod_wider">Erweitert suchen</string>
+    <string name="mod_wider_text">Das Auto kann weitere Steuergeräte haben. Die erweiterte Suche fragt auch alle anderen bekannten Adressen ab; das dauert ein bis zwei Minuten. So gefundene Geräte werden mit ihrer Adresse angezeigt, weil ihr Name bei diesem Auto nicht bekannt ist.</string>
+    <string name="adapter_capable_title">Leistungsfähiger Adapter</string>
+    <string name="adapter_ms_yes">Zweiter Bus (MS-CAN): verfügbar. Steuergeräte, die auf dem Hauptbus nicht antworten (z. B. Kombiinstrument, Karosserie, Klima), sucht die App automatisch auch dort – für Daten und Fehlercodes.</string>
+    <string name="adapter_ms_no">Zweiter Bus (MS-CAN): vom Adapter abgelehnt, daher liest die App nur den Hauptbus.</string>
+    <string name="ecux_partial">Die Antwort des Steuergeräts kam unvollständig an – es kann weitere Codes geben. Bitte erneut versuchen.</string>
+    <string name="mod_interrupted">Das Auslesen wurde unterbrochen – noch nicht alle Steuergeräte wurden abgefragt. Bitte erneut starten.</string>
 </resources>

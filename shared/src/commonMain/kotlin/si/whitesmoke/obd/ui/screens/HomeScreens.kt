@@ -220,6 +220,7 @@ fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiag
                     Text(stringResource(R.string.home_edit))
                 }
             }
+            si.whitesmoke.obd.ui.components.CoffeeCard(app, Modifier.padding(horizontal = if (cockpit) 0.dp else 12.dp))
         }
     }
     detail?.let { SensorDetailDialog(app, it) { detail = null } }

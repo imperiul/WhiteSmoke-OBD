@@ -33,7 +33,7 @@ object PidCatalog {
             L(
                 "Koliko diagnostičnih napak je trenutno shranjenih v krmilniku. 0 pomeni, da ni zabeleženih napak. " +
                     "Če je število večje od 0, napake preberete na zaslonu Diagnoza → Napake.",
-                "How many diagnostic trouble codes are stored. 0 means none. Read them on the Connection screen (read only).",
+                "How many diagnostic trouble codes are stored. 0 means none. Read them under Diagnosis → Faults.",
             ),
             STATUS, 0.0, 20.0, zones = z(0.5 to NORMAL, INF to ELEVATED),
         ) { (it[0] and 0x7F).toDouble() },

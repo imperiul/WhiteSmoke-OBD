@@ -166,7 +166,7 @@
     <string name="disclaimer_text">Les données et explications affichées sont indicatives. Les valeurs dépendent du véhicule et de l’adaptateur ; pour le diagnostic et les réparations, adressez-vous à un garage. L’application ne remplace pas les voyants du véhicule.</string>
     <string name="privacy_text">Confidentialité : les réglages et résultats de mesure restent uniquement sur ce téléphone. L’application n’utilise Internet que pour deux choses : la recherche en ligne que vous lancez dans les données du véhicule (elle n’envoie que le VIN ou la marque, le modèle et l’année) et la vérification et le téléchargement d’une nouvelle version depuis GitHub (aucune donnée sur vous ou la voiture ; désactivable dans les Réglages).</string>
     <string name="whats_new_title">Nouveautés de %1$s</string>
-    <string name="whats_new_text">Nouveau dans la 2.1.9 :\n• Image de la voiture avec trois vues : Aperçu, Roues et Températures – chaque valeur à sa place dans la voiture\n• Données de plusieurs calculateurs pour 24 groupes de marques (expérimental) : comparaison des kilométrages, pression des pneus, batterie, huile, filtre à particules, boîte, climatisation …\n• Données classées en six rubriques ; une rubrique avec un problème vient en premier\n• Seul ce que votre voiture envoie est affiché ; l’application ne fait que lire</string>
+    <string name="whats_new_text">• L’application relie les codes de tous les calculateurs et les mesures à la cause la plus probable : ce qui est en panne, pourquoi d’autres voyants s’allument et ce que le garage doit vérifier (p. ex. un injecteur défectueux qui allume aussi VSC et ABS)\n• Correction importante : sur les voitures CAN (la plupart depuis 2008) avec trois codes défaut mémorisés ou plus, l’application pouvait les manquer – relisez les codes\n• Codes défaut de tous les calculateurs, désormais pour toutes les marques (ABS, airbags, direction, radar, caméra…), avec recherche élargie des inconnus\n• Un adaptateur performant (puce STN) lit aussi les données du second bus MS-CAN sur Ford et Mazda et actualise plus vite\n• Corrigé : les octets de remplissage en fin de réponse ne peuvent plus apparaître comme un code défaut\n• Corrigé : la pression d’admission et de suralimentation pouvait être trop basse sur les moteurs turbo ayant leur propre plage de capteur\n• Corrigé : une réponse incomplète est signalée et n’est plus considérée comme sans défaut\n• Le bouton café est plus visible</string>
     <string name="licenses_title">Bibliothèques open source</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) et Kotlin / kotlinx.coroutines – licence Apache 2.0. Les graphiques et cadrans sont développés sur mesure. L’application est gratuite, sans publicité ni traceur.</string>
     <string name="category_all">Tous</string>
@@ -311,6 +311,15 @@
     <string name="sev_warn">Avertissement</string>
     <string name="sev_info">Info</string>
     <string name="sev_ok">OK</string>
+    <string name="cause_primary">CAUSE LA PLUS PROBABLE</string>
+    <string name="cause_why">Ce qui l’indique</string>
+    <string name="cause_chain">Cause et conséquences</string>
+    <string name="cause_codes">Explique les codes : %1$s</string>
+    <string name="cause_rest">Non expliqué par cette cause : %1$s – à vérifier à part dans Défauts.</string>
+    <string name="cause_missing">Pour plus de certitude</string>
+    <string name="cert_confirmed">Codes et mesures concordent</string>
+    <string name="cert_likely">Probable : combinaison de codes typique</string>
+    <string name="cert_possible">Possible : une des explications</string>
     <string name="kind_now">maintenant</string>
     <string name="kind_trend">tendance</string>
     <string name="kind_forecast">prévision</string>
@@ -573,7 +582,7 @@
     <string name="accel_dip">La vitesse a brièvement baissé de %1$s km/h pendant la mesure ; le temps en tient compte.</string>
     <string name="brake_retry_released">Le frein a été relâché. Pas de souci – réaccélérez et réessayez.</string>
     <string name="brake_retry_slow">Le freinage a commencé sous %1$s km/h et ne compte donc pas. Atteignez au moins %1$s km/h et réessayez.</string>
-    <string name="adapter_capable">Adaptateur performant : l’application utilise d’elle-même le mode rapide et lit plusieurs valeurs à la fois.</string>
+    <string name="adapter_capable">Mode rapide, plusieurs valeurs par requête et lecture plus fréquente des données des autres calculateurs.</string>
     <string name="freeze_title">Ce qui se passait lors du défaut</string>
     <string name="freeze_text">Lors d’un défaut, la voiture enregistre une « image figée » : moteur froid ou non, vitesse, charge. Cela aide le mécanicien à trouver la cause.</string>
     <string name="freeze_read">Lire</string>
@@ -782,7 +791,7 @@
     <string name="home_band">bande verte = normal</string>
     <string name="drv_cells_dev">Écart à la moyenne (mV) ; vers le bas = plus faible</string>
     <string name="mod_title">Codes de tous les calculateurs</string>
-    <string name="mod_text">Lit les codes défaut du moteur, de la boîte et des autres calculateurs connus pour cette marque (ABS/ESP, airbags, combiné, carrosserie, climatisation). Lecture seule, expérimental ; seuls les calculateurs qui répondent sont affichés.</string>
+    <string name="mod_text">Lit les codes défaut du moteur, de la boîte et de tous les autres calculateurs connus pour cette marque (p. ex. ABS/ESP, airbags, direction assistée, radar, caméra). Lecture seule, expérimental ; seuls les calculateurs qui répondent sont affichés. Un calculateur sans nom confirmé est affiché par son adresse.</string>
     <string name="mod_obd_only">Pour cette marque, l’app ne connaît que les calculateurs OBD standard (moteur, boîte, etc.).</string>
     <string name="mod_read">Lire tous les calculateurs</string>
     <string name="mod_count">%1$d calculateurs connus sur %2$d ont répondu.</string>
@@ -1025,4 +1034,14 @@
     <string name="sec_battery">peu chargée</string>
     <string name="sec_count">Valeurs : %1$s</string>
     <string name="sec_all">Toutes les données</string>
+    <string name="coffee_short">Café</string>
+    <string name="coffee_card_text">L’application est gratuite, sans publicité ni pistage. Si elle vous est utile, un café est un joli merci.</string>
+    <string name="mod_title_more">Codes des autres calculateurs</string>
+    <string name="mod_wider">Rechercher plus largement</string>
+    <string name="mod_wider_text">La voiture peut avoir d’autres calculateurs. La recherche élargie interroge aussi toutes les autres adresses connues ; elle dure une à deux minutes. Les calculateurs trouvés ainsi sont affichés par adresse, car leur nom n’est pas connu pour cette voiture.</string>
+    <string name="adapter_capable_title">Adaptateur performant</string>
+    <string name="adapter_ms_yes">Second bus (MS-CAN) : disponible. Les calculateurs muets sur le bus principal (p. ex. combiné, carrosserie, climatisation) y sont aussi recherchés automatiquement – pour les données et les codes défaut.</string>
+    <string name="adapter_ms_no">Second bus (MS-CAN) : refusé par l’adaptateur, l’application ne lit donc que le bus principal.</string>
+    <string name="ecux_partial">La réponse du calculateur est arrivée incomplète – il peut y avoir d’autres codes. Réessayez.</string>
+    <string name="mod_interrupted">La lecture a été interrompue – tous les calculateurs n’ont pas encore été interrogés. Relancez-la.</string>
 </resources>

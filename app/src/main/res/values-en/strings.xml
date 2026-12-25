@@ -173,7 +173,7 @@
     <string name="disclaimer_text">Displayed data and explanations are informative. Values depend on the vehicle and adapter; for diagnosis and repairs consult a workshop. The app does not replace the vehicle\'s warning lights.</string>
     <string name="privacy_text">Privacy: settings and measurement results stay on this phone only. The app uses the internet for two things only: when you press an online lookup in the vehicle details (it sends only the VIN or the make, model and year), and to check for and download a new version from GitHub (no data about you or the car is sent; you can turn it off in Settings).</string>
     <string name="whats_new_title">What\'s new in %1$s</string>
-    <string name="whats_new_text">New in 2.1.9:\n• Car picture with three views: Overview, Wheels and Temperatures – every value where it belongs in the car\n• Data from several control units for 24 groups of makes (experimental): mileage comparison, tyre pressures, battery, oil, particulate filter, gearbox, climate …\n• Data sorted into six sections; a section with a problem comes first\n• Only what your car sends is shown; the app only reads</string>
+    <string name="whats_new_text">• The app links the codes of all control units and the readings into the most likely root cause: what is faulty, why other lights come on because of it and what a mechanic should check (e.g. one bad injector that also turns on VSC and ABS)\n• Important fix: on CAN cars (most from 2008 on) with three or more stored fault codes, the app could miss them – please read the codes again\n• Fault codes from all control units, now for every make (ABS, airbags, steering, radar, camera …), with a wider search for unknown ones\n• A capable adapter (STN chip) also reads data from the second bus MS-CAN on Ford and Mazda, and refreshes faster\n• Fixed: filler bytes at the end of an answer can no longer show up as a fault code\n• Fixed: intake and boost pressure could read too low on turbo cars that report their own sensor range\n• Fixed: an incomplete answer is now marked instead of being shown as fault-free\n• The coffee button is easier to spot</string>
     <string name="licenses_title">Open-source libraries</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) and Kotlin / kotlinx.coroutines – Apache 2.0 licence. Charts and gauges are custom-built. The app is free and contains no ads or trackers.</string>
     <string name="category_all">All</string>
@@ -319,6 +319,15 @@
     <string name="sev_warn">Warning</string>
     <string name="sev_info">Info</string>
     <string name="sev_ok">OK</string>
+    <string name="cause_primary">MOST LIKELY ROOT CAUSE</string>
+    <string name="cause_why">What points to it</string>
+    <string name="cause_chain">Cause and effect</string>
+    <string name="cause_codes">Explains the codes: %1$s</string>
+    <string name="cause_rest">Not explained by this cause: %1$s – check separately under Faults.</string>
+    <string name="cause_missing">To be more certain</string>
+    <string name="cert_confirmed">Codes and measurements agree</string>
+    <string name="cert_likely">Likely: a typical combination of codes</string>
+    <string name="cert_possible">Possible: one of the explanations</string>
     <string name="kind_now">now</string>
     <string name="kind_trend">trend</string>
     <string name="kind_forecast">forecast</string>
@@ -581,7 +590,7 @@
     <string name="accel_dip">Speed briefly dropped by %1$s km/h during the run; the time includes it.</string>
     <string name="brake_retry_released">The brake was released. No problem – speed up again and retry.</string>
     <string name="brake_retry_slow">Braking started below %1$s km/h, so it does not count. Reach at least %1$s km/h and retry.</string>
-    <string name="adapter_capable">Capable adapter: the app automatically uses fast mode and reads several values at once.</string>
+    <string name="adapter_capable">Fast mode, several values in one request, and more frequent reading of data from the other control units.</string>
     <string name="freeze_title">What was happening at the fault</string>
     <string name="freeze_text">When a fault occurs the car saves a “freeze frame”: whether the engine was cold, how fast you drove, how hard it worked. It helps a mechanic find the cause.</string>
     <string name="freeze_read">Read</string>
@@ -790,7 +799,7 @@
     <string name="home_band">green band = normal</string>
     <string name="drv_cells_dev">Deviation from the average (mV); down = weaker</string>
     <string name="mod_title">Codes from all control units</string>
-    <string name="mod_text">Reads fault codes from the engine, gearbox and the other control units the app knows for this make (ABS/ESP, airbags, instrument cluster, body, air conditioning). Read only, experimental; only units that answer are shown.</string>
+    <string name="mod_text">Reads fault codes from the engine, gearbox and all other control units the app knows for this make (e.g. ABS/ESP, airbags, power steering, radar, camera). Read only, experimental; only units that answer are shown. A unit without a confirmed name is shown by its address.</string>
     <string name="mod_obd_only">For this make the app knows only the standard OBD units (engine, gearbox and similar).</string>
     <string name="mod_read">Read all control units</string>
     <string name="mod_count">%1$d of %2$d known control units answered.</string>
@@ -1033,4 +1042,14 @@
     <string name="sec_battery">low charge</string>
     <string name="sec_count">Values: %1$s</string>
     <string name="sec_all">All control unit data</string>
+    <string name="coffee_short">Coffee</string>
+    <string name="coffee_card_text">The app is free, with no ads and no tracking. If it helps you, a coffee is a nice way to say thanks.</string>
+    <string name="mod_title_more">Codes from the other control units</string>
+    <string name="mod_wider">Search wider</string>
+    <string name="mod_wider_text">The car may have more control units. A wider search also asks all other known addresses; it takes one to two minutes. Units found this way are shown by address, because their name is not known for this car.</string>
+    <string name="adapter_capable_title">Capable adapter</string>
+    <string name="adapter_ms_yes">Second bus (MS-CAN): available. Units that stay silent on the main bus (e.g. instrument cluster, body, air conditioning) are automatically looked for there too – for data and for fault codes.</string>
+    <string name="adapter_ms_no">Second bus (MS-CAN): refused by the adapter, so the app reads the main bus only.</string>
+    <string name="ecux_partial">The unit’s answer arrived incomplete – there may be more codes. Try again.</string>
+    <string name="mod_interrupted">The reading was interrupted – not all control units have been asked. Run it again.</string>
 </resources>

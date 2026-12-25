@@ -39,11 +39,11 @@ object Terminal {
     }
 
     /** Pomen odgovora na en PID (Mode 01), če ga aplikacija pozna. */
-    fun explain(command: String, lines: List<String>): List<String> {
+    fun explain(command: String, lines: List<String>, scale: si.whitesmoke.obd.obd.pid.PidScale = si.whitesmoke.obd.obd.pid.PidScale.NONE): List<String> {
         val c = CommandPolicy.normalize(command)
         if (!c.startsWith("01") || c.length !in 4..5) return emptyList()
         val pid = c.substring(2, 4).toInt(16)
         val data = ElmResponseParser.extractMode01(lines, pid) ?: return emptyList()
-        return PidCatalog.forPid(pid).mapNotNull { d -> d.decodeOrNull(data)?.let { "${d.name.get()}: ${it.fixed(d.decimals)} ${d.unit}".trim() } }
+        return PidCatalog.forPid(pid).mapNotNull { d -> d.decodeOrNull(data)?.let { scale.apply(d.key, it) }?.let { "${d.name.get()}: ${it.fixed(d.decimals)} ${d.unit}".trim() } }
     }
 }

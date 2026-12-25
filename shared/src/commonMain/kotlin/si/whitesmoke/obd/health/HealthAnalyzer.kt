@@ -30,6 +30,12 @@ class HealthInput(
     val monitor: List<MonitorTest> = emptyList(),
     /** povzetki preteklih voženj, najstarejši prvi */
     val drives: List<DriveSummary> = emptyList(),
+    /** znamka: nekatere kode imajo pomen le pri njej */
+    val make: String? = null,
+    /** podatki krmilnikov (izpadi po valjih, popravki šob) */
+    val car: Map<si.whitesmoke.obd.obd.car.CarItem, Double> = emptyMap(),
+    /** razmere ob nastanku napake */
+    val freeze: si.whitesmoke.obd.obd.FreezeFrame? = null,
 )
 
 /**
@@ -39,6 +45,9 @@ class HealthInput(
  * Vse je informativno – ni diagnoza.
  */
 object HealthAnalyzer {
+
+    /** najprej nevarno, nato korenski vzrok, opozorila in informacije */
+    val ORDER: Comparator<Insight> = compareByDescending<Insight> { it.severity }.thenByDescending { it.primary }.thenBy { it.kind }
 
     private const val MIN = 60_000.0
 
@@ -60,6 +69,7 @@ object HealthAnalyzer {
         overRev(i, fuel, out)
         codes(i, out)
         Links.analyze(i, fuel, running, out)
+        Causes.analyze(i, fuel, running, out)
         monitor(i, out)
         trends(i, out)
 
@@ -72,7 +82,7 @@ object HealthAnalyzer {
                     "The app continuously checks $seen sensor${if (seen == 1) "" else "s"} and how they agree with each other."),
             )
         }
-        return out.sortedWith(compareByDescending<Insight> { it.severity }.thenBy { it.kind })
+        return out.sortedWith(ORDER)
     }
 
     // ------------------------------------------------------------------------------------------- pravila zdaj

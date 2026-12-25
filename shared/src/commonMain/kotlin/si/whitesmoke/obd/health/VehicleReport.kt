@@ -42,7 +42,7 @@ object VehicleReport {
                     DtcKind.STORED -> L("shranjene", "stored"); DtcKind.PENDING -> L("čakajoče", "pending"); DtcKind.PERMANENT -> L("trajne", "permanent")
                 }
                 ReportRow(name.get(), if (k in dtc.unsupported) notRead else dtc.byKind[k].orEmpty().joinToString().ifEmpty { none })
-            }
+            } + if (dtc.partial) listOf(ReportRow(L("odgovor ni popoln, kod je lahko še več", "incomplete answer, there may be more codes").get())) else emptyList()
             else -> listOf(ReportRow(notRead))
         })
         if (otherEcus.isNotEmpty()) section("Napake drugih krmilnikov", "Codes of other control units",
@@ -52,7 +52,17 @@ object VehicleReport {
         section("Samopreverjanja", "Self-tests", readiness?.monitors?.map {
             ReportRow(it.name.get(), (if (it.complete) L("opravljeno", "complete") else L("ni končano", "not complete")).get())
         } ?: listOf(ReportRow(notRead)))
-        val warn = insights.filter { it.severity >= Severity.WARN }
+        insights.firstOrNull { it.primary }?.let { r ->
+            section("Najverjetnejši skupni vzrok (ocena)", "Most likely root cause (estimate)", buildList {
+                add(ReportRow(r.title.get(), r.text.get()))
+                r.chain.forEachIndexed { k, s -> add(ReportRow("${k + 1}. ${s.get()}")) }
+                r.proof.forEach { add(ReportRow(L("Dokaz", "Evidence").get(), it.get())) }
+                r.advice?.let { add(ReportRow(L("Kaj preveriti", "What to check").get(), it.get())) }
+                add(ReportRow(L("Pojasni kode", "Explains the codes").get(), r.codes.joinToString()))
+                if (r.unexplained.isNotEmpty()) add(ReportRow(L("Ne pojasni", "Does not explain").get(), r.unexplained.joinToString()))
+            })
+        }
+        val warn = insights.filter { it.severity >= Severity.WARN && !it.primary }
         if (warn.isNotEmpty()) section("Opozorila aplikacije (ocena iz meritev)", "App warnings (estimated from readings)",
             warn.map { ReportRow(it.title.get(), it.text.get()) })
         val shown = PidCatalog.all.filter { !PidKeys.isGps(it.key) && it.key in values }

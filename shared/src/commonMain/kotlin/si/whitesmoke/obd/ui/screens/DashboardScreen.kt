@@ -222,6 +222,7 @@ fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> 
             }
         }
         if (state is ConnectionState.Connected && !editing && car.usable(carFamily)) item(key = "cardata") { CarSections(app, goCar) }
+        if (!editing) item(key = "coffee") { si.whitesmoke.obd.ui.components.CoffeeCard(app) }
     }
 
     if (adding) AddWidgetDialog(app, items, onDismiss = { adding = false }) { save(items + it); adding = false }

@@ -8,6 +8,8 @@ enum class Fault {
     NONE,
     /** dizel: šoba enega valja izven tolerance – motor rahlo cuka, v prostem teku nihajo obrati; Toyota prižge še VSC/ABS */
     INJECTOR,
+    /** dizel: šoba pušča – valj slabo dela, v vodu ni dovolj tlaka goriva (Toyota P1238 + P0093) */
+    INJECTOR_LEAK,
     /** alternator ne polni: napetost med vožnjo pod 12,5 V in pada */
     ALTERNATOR,
     /** termostat obstal odprt: motor se med vožnjo ne ogreje čez ~66 °C */

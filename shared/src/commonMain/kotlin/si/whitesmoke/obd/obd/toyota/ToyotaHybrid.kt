@@ -263,7 +263,13 @@ object ToyotaHybridDecoder {
         return null
     }
 
-    /** Kode napak iz UDS odgovora 59 02 <maska> (zapisi po 4 bajte: 3 bajti koda + stanje). */
+    /** bit 0 = test ravnokar ni uspel, 2 = čakajoča, 3 = potrjena napaka (ISO 14229-1) – ista maska kot v ukazu 19020D */
+    private const val FAULT_STATUS = 0x0D
+
+    /**
+     * Kode napak iz UDS odgovora 59 02 <maska> (zapisi po 4 bajte: 3 bajti koda + stanje). Nekateri krmilniki masko prezrejo
+     * in pošljejo vse znane kode; tiste, ki po stanju niso napaka (npr. »test še ni opravljen«), se izpustijo.
+     */
     fun udsCodes(bytes: IntArray): List<String>? {
         var i = -1
         for (k in 0 until bytes.size - 1) if (bytes[k] == 0x59 && bytes[k + 1] == 0x02) { i = k; break }
@@ -272,7 +278,7 @@ object ToyotaHybridDecoder {
         var p = i + 3
         while (p + 3 < bytes.size) {
             val a = bytes[p]; val b = bytes[p + 1]; val ft = bytes[p + 2]
-            if (a != 0 || b != 0) out += DtcDecoder.code(a, b) + if (ft != 0) "-" + ft.hex() else ""
+            if ((a != 0 || b != 0) && bytes[p + 3] and FAULT_STATUS != 0) out += DtcDecoder.code(a, b) + if (ft != 0) "-" + ft.hex() else ""
             p += 4
         }
         return out.distinct()

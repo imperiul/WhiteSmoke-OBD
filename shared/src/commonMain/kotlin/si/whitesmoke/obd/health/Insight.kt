@@ -22,7 +22,24 @@ data class Insight(
     val advice: L? = null,
     /** senzorji, na katerih temelji ugotovitev */
     val keys: List<Int> = emptyList(),
+    /** kako zanesljiv je vzrok (FS-HLT-10); null = ni sklep o vzroku */
+    val certainty: Certainty? = null,
+    /** vzrok → posledica, po korakih */
+    val chain: List<L> = emptyList(),
+    /** kode, ki jih vzrok pojasni */
+    val codes: List<String> = emptyList(),
+    /** kaj kaže na ta vzrok (kode, meritve) */
+    val proof: List<L> = emptyList(),
+    /** kaj bi sklep še utrdilo */
+    val missing: L? = null,
+    /** kode, ki jih ta vzrok ne pojasni */
+    val unexplained: List<String> = emptyList(),
+    /** korenski vzrok: prikaže se prvi */
+    val primary: Boolean = false,
 )
+
+/** Zanesljivost vzroka: [CONFIRMED] = kode in meritev se ujemajo, [LIKELY] = značilna kombinacija kod, [POSSIBLE] = ena od možnosti. */
+enum class Certainty { CONFIRMED, LIKELY, POSSIBLE }
 
 /** Ključni senzorji za opozorila; berejo se tudi, ko niso prikazani (redko, odločitev lastnika 7. 12. 2026). */
 object HealthKeys {
@@ -45,6 +62,25 @@ object HealthKeys {
     const val OIL = 0x5C
     val O2_B1S1 = PidKeys.sub(0x14, 0)
     val O2_B1S2 = PidKeys.sub(0x15, 0)
+    /** tlak goriva v vodu: izmerjeni (0x23) ter zahtevani in dejanski (0x6D) */
+    const val RAIL = 0x23
+    val RAIL_TARGET = PidKeys.sub(0x6D, 0)
+    val RAIL_ACTUAL = PidKeys.sub(0x6D, 1)
+    /** diferenčni tlak filtra delcev */
+    val DPF_DP = PidKeys.sub(0x7A, 0)
+
+    /** meritve, ki potrdijo ali ovržejo vzrok shranjenih kod; brez kod se dodatno ne bere nič (FS-HLT-10) */
+    fun evidence(codes: Collection<String>): Set<Int> = buildSet {
+        val c = codes.map { it.uppercase() }
+        if (c.any { it.startsWith("P030") || it.startsWith("P02") || it in FUEL }) { add(RAIL); add(RAIL_TARGET); add(RAIL_ACTUAL) }
+        if (c.any { it in Links.DPF_CODES }) add(DPF_DP)
+        if (c.any { it == "P0420" || it == "P0430" }) { add(O2_B1S1); add(O2_B1S2) }
+        if (c.any { it in Links.BOOST_CODES }) add(BARO)
+    }
+    /** ali kode zadevajo posamezne valje (takrat so koristni števci izpadov in popravki šob) */
+    fun aboutCylinders(codes: Collection<String>) = codes.any { val c = it.uppercase(); c.startsWith("P030") || c.startsWith("P02") || c in FUEL }
+    private val FUEL = setOf("P1238", "P0087", "P0088", "P0093", "P0094", "P0611", "P062D", "P2146", "P2149")
+
     /** dizel: poteka regeneracija filtra delcev (PID 0x8B) */
     val DPF_REGEN = PidKeys.sub(0x8B, 0)
 

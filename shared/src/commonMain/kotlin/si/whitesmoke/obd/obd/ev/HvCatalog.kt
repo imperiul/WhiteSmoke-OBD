@@ -25,6 +25,15 @@ data class HvEcu(
     val ext: String? = null, val tester: String? = null,
 ) {
     val extended: Boolean get() = header.length == 6
+
+    /** naslov v ukazu ATFCSH: pri 29 bitih zahteva ELM327 celih osem znakov (s prednostjo), sicer ga zavrne */
+    val flowId: String get() = if (extended) (priority ?: "18") + header else header
+
+    /**
+     * Ali mora adapter dobiti naslov za potrditev večokvirnega odgovora. Sam jo pošlje le na običajni par naslovov (odgovor
+     * = naslov + 8 oziroma 18DAF1xx); pri ostalih (npr. 710 → 77A, 17FC0076 → 17FE0076) bi krmilnik poslal le prvi okvir.
+     */
+    val confirm: Boolean get() = flow || if (extended) rx != "18DAF1" + header.substring(2, 4) else rx.toInt(16) != header.toInt(16) + 8
 }
 
 /**
@@ -277,7 +286,7 @@ object HvCatalog {
     /** dovoljeni ukazi po naslovu (ATSH) – CommandPolicy */
     val allowed: Map<String, Set<String>> = addressed.groupBy { it.ecu!!.header }.mapValues { (_, c) -> c.map { it.cmd }.toSet() }
     val receive: Set<String> = addressed.map { it.ecu!!.rx }.toSet()
-    val flowHeaders: Set<String> = addressed.mapNotNull { it.ecu!!.takeIf { e -> e.flow }?.header }.toSet()
+    val flowHeaders: Set<String> = addressed.mapNotNull { it.ecu!!.takeIf { e -> e.confirm }?.flowId }.toSet()
     val priorities: Set<String> = addressed.mapNotNull { it.ecu!!.priority }.toSet()
 }
 

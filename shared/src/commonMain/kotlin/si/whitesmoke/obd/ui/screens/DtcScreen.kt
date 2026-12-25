@@ -101,6 +101,7 @@ fun DtcScreen(app: AppServices) {
                 is DtcResult.Failed -> Notice(stringResource(R.string.dtc_failed, r.message), NoticeKind.WARN)
                 null -> Unit
             }
+            if ((dtc as? DtcResult.Codes)?.partial == true) Notice(stringResource(R.string.ecux_partial), NoticeKind.WARN)
             (dtc as? DtcResult.Codes)?.unsupported?.takeIf { it.isNotEmpty() }?.let { u ->
                 Text(stringResource(R.string.dtc_unsupported, u.map { kindLabel(it) }.joinToString(", ")),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -108,6 +109,10 @@ fun DtcScreen(app: AppServices) {
             Text(stringResource(R.string.dtc_kinds_help), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+
+        // najprej skupni vzrok vseh kod, nato vsaka koda posebej (FS-HLT-10)
+        val insights by app.health.insights.collectAsStateWithLifecycle()
+        if ((dtc as? DtcResult.Codes)?.codes?.isNotEmpty() == true) insights.firstOrNull { it.primary || it.id == "cause-none" }?.let { InsightCard(it) }
 
         (dtc as? DtcResult.Codes)?.let { r ->
             val diesel = rememberFuel(app) == FuelType.DIESEL
@@ -121,10 +126,9 @@ fun DtcScreen(app: AppServices) {
 
         // Toyota / Lexus: napake drugih krmilnikov (FS-TOY-05)
         if (rememberToyotaEnabled(app)) { if (!connected || app.obd.canAddressEcus) EcuCodesSection(app) }
-        // druge znamke: napake vseh krmilnikov (FS-MOD-01)
-        else if (!connected || app.obd.canAddressEcus) {
-            ModuleCodesSection(app, vehicle?.make ?: si.whitesmoke.obd.ui.components.LocalVehicle.current?.make)
-        }
+        // vse znamke: napake vseh znanih krmilnikov (FS-MOD-01); pri Toyoti poleg zgornjih še ostali
+        val make = vehicle?.make ?: si.whitesmoke.obd.ui.components.LocalVehicle.current?.make
+        if (!connected || app.obd.canReadModules) ModuleCodesSection(app, make, toyota = rememberToyotaEnabled(app))
     }
 }
 

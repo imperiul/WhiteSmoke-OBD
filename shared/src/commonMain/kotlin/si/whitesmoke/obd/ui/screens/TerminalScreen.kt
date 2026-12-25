@@ -71,7 +71,7 @@ fun TerminalScreen(app: AppServices) {
             try {
                 val r = app.obd.terminal(c)
                 val answer = r?.lines?.joinToString("\n")?.ifBlank { null } ?: r?.raw?.trim()?.ifBlank { null } ?: noAnswer
-                add(TermLine(c, answer, r?.let { Terminal.explain(c, it.lines) }.orEmpty(), r?.elapsedMs, false))
+                add(TermLine(c, answer, r?.let { Terminal.explain(c, it.lines, app.obd.pidScale) }.orEmpty(), r?.elapsedMs, false))
                 input = ""
             } finally { busy = false }
         }
