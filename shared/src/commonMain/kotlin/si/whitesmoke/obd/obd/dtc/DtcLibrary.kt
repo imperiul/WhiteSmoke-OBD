@@ -1,7 +1,6 @@
 package si.whitesmoke.obd.obd.dtc
 
 import si.whitesmoke.obd.i18n.L
-import si.whitesmoke.obd.obd.pid.DtcDecoder
 
 /** Kako nujno je ukrepati (vedno skupaj z barvo, ikono in besedilom – GR-UX-02). */
 enum class DtcSeverity(val label: L) {
@@ -17,9 +16,23 @@ data class DtcInfo(
     val causes: L,
     val fixes: L,
     val severity: DtcSeverity,
-    /** true: podroben vnos iz knjižnice; false: splošna razlaga iz zgradbe kode */
+    /** true: podroben vnos iz knjižnice; false: splošna razlaga iz pomena ali zgradbe kode */
     val detailed: Boolean,
+    /** varnostno opozorilo (zavore, zračne blazine, volan, visoka napetost …) – vedno vidno, FS-DTC-11 */
+    val danger: L? = null,
+    /** od kod je pomen kode – uporabnik mora vedeti, koliko mu gre zaupati */
+    val source: DtcSource = DtcSource.DETAILED,
+    /** pripona UDS (C1214-62): vrsta okvare po standardu */
+    val failure: L? = null,
 )
+
+enum class DtcSource(val label: L?) {
+    DETAILED(null),
+    STANDARD(L("Pomen po standardu; vzroki in nasvet so splošni", "Meaning from the standard; causes and advice are general")),
+    MAKE(L("Pomen za to znamko iz javnih virov; vzroki in nasvet so splošni", "Meaning for this make from public sources; causes and advice are general")),
+    RELATED(L("Nepreverjeno: pomen je s seznama sorodne znamke in je lahko pri vašem avtu drugačen", "Unconfirmed: the meaning is from the list of a related make and may differ on your car")),
+    NONE(L("Pomen ni javno objavljen", "No published meaning")),
+}
 
 /**
  * Vgrajena knjižnica razlag standardnih (SAE J2012) kod napak – deluje brez interneta (odločitev lastnika
@@ -28,7 +41,7 @@ data class DtcInfo(
  */
 object DtcLibrary {
 
-    private class E(val sev: DtcSeverity, val title: L, val causes: L, val fixes: L)
+    private class E(val sev: DtcSeverity, val title: L, val causes: L, val fixes: L, val danger: L? = null)
 
     private val L_ = DtcSeverity.LOW
     private val M_ = DtcSeverity.MEDIUM
@@ -112,7 +125,7 @@ object DtcLibrary {
         "P0200" to E(H_, L("Tokokrog šob za gorivo", "Injector circuit"),
             L("prekinjen kabel ali slab vtič šob, okvarjen krmilnik šob, šoba s kratkim stikom", "broken wiring or bad injector connector, faulty injector driver, a shorted injector"),
             L("preverite vtiče in kable šob, nato upornost šob in krmilnik šob", "check injector connectors and wiring, then injector resistance and the injector driver")),
-        "P0217" to E(H_, L("Motor se pregreva", "Engine over-temperature"),
+        "P0217" to E(H_, L("Motor se pregreva", "Engine overheating"),
             L("premalo hladilne tekočine, ventilator, termostat, vodna črpalka", "low coolant, cooling fan, thermostat, water pump"),
             L("na varnem ustavite in počakajte, da se motor ohladi; nivo preverite šele, ko je hladen", "stop safely and let the engine cool down; check the level only when it is cold")),
         "P0313" to E(M_, L("Izpadi vžiga ob skoraj prazni posodi", "Misfire detected with low fuel"),
@@ -293,8 +306,28 @@ object DtcLibrary {
         L("servis preveri korekcijske vrednosti šob in naredi test povratnega goriva (leak-off); slabo šobo zamenja in kodira v krmilnik. Ne vozite dolgo s to napako – nezgorelo gorivo redči olje.",
             "a workshop checks the injector correction values and does a leak-off (back-flow) test, then replaces the faulty injector and codes it into the ECU. Do not drive long with this fault – unburnt fuel dilutes the oil."))
 
+    private fun booster(title: L, causes: L) = E(H_, title, causes,
+        L("naj servis z diagnostično opremo izmeri tlak in delovanje črpalke; pogosto se menja sklop ojačevalnika zavor. Vprašajte pooblaščeni servis, ali za vaš VIN obstaja servisna akcija ali podaljšana garancija. Napake ne le brišite.",
+            "have a workshop with diagnostic equipment measure the pressure and the pump; often the brake booster assembly is replaced. Ask a dealer whether there is a service campaign or extended warranty for your VIN. Do not just clear the code."), DtcAdvice.BRAKES)
+
     /** kode, katerih pomen določi proizvajalec (C1xxx …): le za znamke, pri katerih je pomen javno znan */
     private val toyota: Map<String, E> = mapOf(
+        "C1214" to E(H_, L("Napaka hidravličnega krmiljenja zavor (Toyota/Lexus)", "Hydraulic brake control system malfunction (Toyota/Lexus)"),
+            L("puščanje zavorne tekočine, zelo obrabljene obloge ali diski, okvarjen sklop ojačevalnika zavor z glavnim valjem (pri hibridih je to zavorni aktuator)",
+                "brake fluid leak, badly worn pads or discs, a faulty brake booster with master cylinder (on hybrids this is the brake actuator)"),
+            L("takoj preverite raven zavorne tekočine in rdečo lučko zavor; servis pregleda puščanje, obloge in tlak v ojačevalniku. Pri hibridih Toyota/Lexus vprašajte pooblaščeni servis, ali za vaš VIN obstaja servisna akcija za ojačevalnik zavor. Napake ne le brišite.",
+                "check the brake fluid level and the red brake lamp right away; a workshop checks for leaks, the pads and the booster pressure. On Toyota/Lexus hybrids ask a dealer whether there is a service campaign for the brake booster for your VIN. Do not just clear the code."), DtcAdvice.BRAKES),
+        "C1252" to booster(L("Črpalka ojačevalnika zavor dela nenavadno dolgo (Toyota/Lexus)", "Brake booster pump runs abnormally long (Toyota/Lexus)"),
+            L("ojačevalnik ne zadrži tlaka (notranje puščanje), obrabljena črpalka ali prenizka napetost akumulatorja", "the booster does not hold pressure (internal leak), a worn pump or low battery voltage")),
+        "C1253" to booster(L("Rele ali motor črpalke ojačevalnika zavor (Toyota/Lexus)", "Brake booster pump motor or its relay (Toyota/Lexus)"),
+            L("prekinitev ali kratek stik v tokokrogu motorja črpalke, okvarjen rele ali okvarjen sklop ojačevalnika zavor s krmilnikom", "open or short in the pump motor circuit, a faulty relay or a faulty brake booster assembly with its control unit")),
+        "C1256" to booster(L("Prenizek tlak v tlačni posodi zavor (Toyota/Lexus)", "Brake accumulator pressure low (Toyota/Lexus)"),
+            L("puščanje v ojačevalniku zavor, okvarjena črpalka ali tlačna posoda, puščanje zavorne tekočine", "a leak in the brake booster, a faulty pump or accumulator, a brake fluid leak")),
+        "C1391" to booster(L("Tlačna posoda zavor izgublja tlak (Toyota/Lexus)", "Brake accumulator leak (Toyota/Lexus)"),
+            L("notranje puščanje v sklopu ojačevalnika zavor", "internal leak in the brake booster assembly")),
+        "C1202" to E(H_, L("Nizka raven zavorne tekočine (Toyota/Lexus)", "Brake fluid level low (Toyota/Lexus)"),
+            L("obrabljene zavorne obloge, puščanje ali okvarjeno stikalo ravni", "worn brake pads, a leak or a faulty level switch"),
+            L("preverite raven zavorne tekočine; če pada, avta ne vozite, dokler servis ne najde puščanja", "check the brake fluid level; if it keeps dropping, do not drive until a workshop finds the leak"), DtcAdvice.BRAKES),
         "P1238" to E(H_, L("Okvara šobe (Toyota/Lexus dizel)", "Injector malfunction (Toyota/Lexus diesel)"),
             L("obrati med valji preveč nihajo: šoba izven tolerance ali slaba kompresija valja; skupaj s P0093 šoba pušča, skupaj s P0200 je kriv električni del",
                 "the engine speed differs too much between cylinders: an injector out of tolerance or poor compression; with P0093 the injector leaks, with P0200 the electrical part is at fault"),
@@ -326,23 +359,59 @@ object DtcLibrary {
             L("preverite polnjenje (13,5–14,7 V pri delujočem motorju); če je v redu, napako izbrišite", "check charging (13.5–14.7 V with the engine running); if it is fine, clear the code")),
     )
 
-    /** Razlaga kode: podroben vnos, vzorec (npr. P0301 = valj 1) ali splošna razlaga iz zgradbe. */
+    /**
+     * Razlaga katere koli kode: podroben vnos, vzorec (npr. P0301 = valj 1), pomen iz vgrajene zbirke s splošnim nasvetom ali –
+     * če pomen ni javno znan – razlaga iz zgradbe kode. Pomena druge znamke nikoli ne pokaže kot svojega (FS-DTC-11).
+     */
     fun explain(code: String, make: String? = null, diesel: Boolean = false): DtcInfo {
-        val c = code.uppercase()
-        entries[c]?.let { return DtcInfo(c, it.title, it.causes, it.fixes, it.sev, true) }
-        if (make?.lowercase() in setOf("toyota", "lexus")) toyota[c]?.let { return DtcInfo(c, it.title, it.causes, it.fixes, it.sev, true) }
-        pattern(c, diesel)?.let { return it }
-        val generic = DtcDecoder.describe(c)
-        val mfr = c.getOrNull(1) == '1' || c.getOrNull(1) == '3'
-        return DtcInfo(
-            c,
-            if (mfr) L("Koda proizvajalca vozila", "Manufacturer-specific code") else L("Standardna koda brez podrobne razlage v aplikaciji", "Generic code without a detailed explanation in the app"),
-            L(generic.sl + (if (mfr) " Pomen te kode določi proizvajalec in se med znamkami razlikuje." else ""),
-                generic.en + (if (mfr) " Its meaning is defined by the manufacturer and differs between brands." else "")),
-            L("Uporabite gumb »Poišči na spletu« (dodajte znamko in model vozila) ali vprašajte servis.",
-                "Use »Search the web« (add your make and model) or ask a workshop."),
-            DtcSeverity.MEDIUM, false,
+        val c = code.uppercase().substringBefore('-')
+        val f = DtcAdvice.failureType(code.substringAfter('-', "").ifEmpty { null })
+        return base(c, make, diesel).let { if (f == null) it else it.copy(failure = f) }
+    }
+
+    private fun base(c: String, make: String?, diesel: Boolean): DtcInfo {
+        val group = Group.of(make)
+        entries[c]?.let { return DtcInfo(c, it.title, it.causes, it.fixes, it.sev, true, it.danger ?: DtcAdvice.dangerOf(c, it.title.en)) }
+        if (group?.first == "TOYOTA") toyota[c]?.let { return DtcInfo(c, it.title, it.causes, it.fixes, it.sev, true, it.danger) }
+        pattern(c, diesel)?.let { return it.copy(danger = DtcAdvice.dangerOf(c, it.title.en)) }
+        if (group != null) meaning(group.first, c)?.let { return DtcAdvice.info(c, it, if (group.second) DtcSource.MAKE else DtcSource.RELATED) }
+        meaning("GENERIC", c)?.let { return DtcAdvice.info(c, it, DtcSource.STANDARD) }
+        // zbirka brez navedene znamke uporablja Fordov zapis: drugod pomen ne velja
+        if (group?.first == "FORD") meaning("MIXED", c)?.let { return DtcAdvice.info(c, it, DtcSource.RELATED) }
+        val u = DtcAdvice.unknown(c)
+        if (make != null) return u
+        // znamka ni znana: pokaži, kaj koda pomeni pri posameznih
+        val by = DtcTables.groups.keys.filter { it != "GENERIC" && it != "MIXED" }.mapNotNull { g -> meaning(g, c)?.let { "${Group.label(g)}: $it" } }
+        return if (by.isEmpty()) u else u.copy(causes = L("Pomen je odvisen od znamke – vpišite jo v Nastavitve → Vozilo. " + by.joinToString("; "), "The meaning depends on the make – enter it in Settings → Vehicle. " + by.joinToString("; ")))
+    }
+
+    /** Skupina znamk v zbirki; second = false, če je zbirka od sorodne znamke in pomen ni preverjen. */
+    private object Group {
+        private val own = mapOf(
+            "FORD" to listOf("ford", "lincoln", "mercury"), "GM" to listOf("chevrolet", "gm", "gmc", "cadillac", "buick", "pontiac", "saturn", "oldsmobile", "hummer", "geo"),
+            "VAG" to listOf("volkswagen", "vw", "audi", "skoda", "seat", "cupra"), "BMW" to listOf("bmw"), "MAZDA" to listOf("mazda"), "JAGUAR" to listOf("jaguar"),
+            "CHRYSLER" to listOf("chrysler", "dodge", "jeep", "ram", "plymouth"), "HONDA" to listOf("honda", "acura"), "SUBARU" to listOf("subaru"), "HK" to listOf("kia"),
+            "NISSAN" to listOf("nissan", "infiniti", "datsun"), "TOYOTA" to listOf("toyota", "lexus", "scion"), "MITSUBISHI" to listOf("mitsubishi"),
+            "MERCEDES" to listOf("mercedes-benz", "mercedes"), "SUZUKI" to listOf("suzuki", "maruti"),
         )
+        private val related = mapOf("GM" to listOf("opel", "vauxhall", "holden", "daewoo"), "JAGUAR" to listOf("land rover"), "HK" to listOf("hyundai", "genesis"), "BMW" to listOf("mini", "rolls-royce"),
+            "TOYOTA" to listOf("daihatsu"), "MERCEDES" to listOf("smart"), "VAG" to listOf("porsche", "bentley", "lamborghini"))
+        private val labels = mapOf("HK" to "Kia", "VAG" to "Volkswagen / Audi / Škoda / SEAT", "TOYOTA" to "Toyota / Lexus", "BMW" to "BMW")
+
+        fun of(make: String?): Pair<String, Boolean>? {
+            val m = make?.lowercase()?.trim()?.replace('š', 's')?.ifEmpty { null } ?: return null
+            own.entries.firstOrNull { m in it.value }?.let { return it.key to true }
+            return related.entries.firstOrNull { m in it.value }?.let { it.key to false }
+        }
+        fun label(g: String) = labels[g] ?: g.lowercase().replaceFirstChar { it.uppercase() }
+    }
+
+    /** Poišče kodo v zbirki; kosi so urejeni, zato se pregleda le pravi. */
+    internal fun meaning(group: String, code: String): String? {
+        if (code.length != 5) return null
+        val part = DtcTables.groups[group]?.lastOrNull { it.substring(0, 5) <= code } ?: return null
+        val at = if (part.startsWith("$code ")) 0 else part.indexOf("\n$code ").let { if (it < 0) return null else it + 1 }
+        return part.substring(at + 6, part.indexOf('\n', at).let { if (it < 0) part.length else it })
     }
 
     private fun pattern(c: String, diesel: Boolean = false): DtcInfo? {

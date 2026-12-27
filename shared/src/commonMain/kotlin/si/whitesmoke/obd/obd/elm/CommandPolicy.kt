@@ -3,8 +3,10 @@ package si.whitesmoke.obd.obd.elm
 import si.whitesmoke.obd.i18n.tr
 import si.whitesmoke.obd.obd.body.BodyCatalog
 import si.whitesmoke.obd.obd.car.CarCatalog
+import si.whitesmoke.obd.obd.control.ControlCatalog
 import si.whitesmoke.obd.obd.ev.HvCatalog
 import si.whitesmoke.obd.obd.modules.ModuleCatalog
+import si.whitesmoke.obd.obd.raw.RawCatalog
 import si.whitesmoke.obd.obd.toyota.ToyotaEcu
 import si.whitesmoke.obd.obd.toyota.ToyotaHybridCatalog
 
@@ -43,11 +45,17 @@ import si.whitesmoke.obd.obd.toyota.ToyotaHybridCatalog
  *    naslovi in ukazi Mode 21 / 22 samo iz [CarCatalog] in samo za TRENUTNO izbrani krmilnik; nastavitvi adapterja ATCEA
  *    (razširjeni naslov) in ATTA (naslov testerja) le z vrednostmi iz istega seznama.
  *
+ *  - vsi ostali javno znani podatki krmilnikov vseh znamk (zahteva lastnika 27. 12. 2026, FS-VSE): naslovi in ukazi Mode 21 / 22
+ *    samo iz [RawCatalog] in samo za TRENUTNO izbrani krmilnik; VIN (22F190) in drugi osebni podatki niso na seznamu.
+ *
  * Brisanje napak (edina izjema od branja) je dovoljeno le z izrecnim dovoljenjem [ClearPermit], ki ga ustvari samo
  * [si.whitesmoke.obd.obd.ObdManager] po dvojni potrditvi uporabnika:
  *  - "04" na privzetem naslovu (krmilnik motorja – odločitev 7. 12. 2026, FS-DTC-09),
  *  - "14FFFFFF" (UDS), "14FF00" (KWP) ali "04" na krmilniku, ki ima [ToyotaEcu.clearAllowed] (ABS/VSC, instrumentna
  *    plošča, klima – odločitev 8. 12. 2026). Krmilnika hibrida in baterije ter zračnih blazin se ne briše.
+ *
+ * Upravljanje funkcij vozila (zahteva lastnika 27. 12. 2026, FS-UPR): ukazi iz [ControlCatalog] le z dovolilnico [ControlPermit] in le na
+ * naslovu, pri katerem so našteti. Ustvari jo samo ObdManager po potrditvi uporabnika, ko je preveril, da vozilo miruje.
  *
  * Vse ostalo (npr. 0400, 08, 2E, 31, 27, 10, ATSH na drug naslov, ATWS, ATPP …) sproži [ReadOnlyViolation].
  * Seznam je namenoma "dovoli samo znano" in ne "prepovej znano slabo".
@@ -95,23 +103,26 @@ object CommandPolicy {
     const val CLEAR_KWP = "14FF00"
 
     /** Ali je ukaz dovoljen; [header] = trenutno izbrani krmilnik (null ali 7DF = privzeto), brisanje samo s [permit]. */
-    fun isAllowed(command: String, permit: ClearPermit?, header: String? = null): Boolean {
+    fun isAllowed(command: String, permit: WritePermit?, header: String? = null): Boolean {
         val c = normalize(command)
         if (c.isEmpty()) return false
         // nastavitve vmesnika veljajo ne glede na izbrani krmilnik
         if (c in allowedAt || atTimeout.matches(c)) return true
-        if (c.startsWith("ATSH")) return c.removePrefix("ATSH") in headers
-        if (c.startsWith("ATCRA")) return c.removePrefix("ATCRA") in receive
+        if (c.startsWith("ATSH")) return c.removePrefix("ATSH").let { it in headers || it in RawCatalog.allowed || it in ControlCatalog.controls }
+        if (c.startsWith("ATCRA")) return c.removePrefix("ATCRA").let { it in receive || it in RawCatalog.receive || it in ControlCatalog.receive }
 
-        if (c.startsWith("ATFCSH")) return c.removePrefix("ATFCSH") .let { it in HvCatalog.flowHeaders || it in BodyCatalog.flowHeaders || it in CarCatalog.flowHeaders || it in ModuleCatalog.flowHeaders }
-        if (c.startsWith("ATCP")) return c.removePrefix("ATCP") .let { it in HvCatalog.priorities || it in BodyCatalog.priorities || it in CarCatalog.priorities }
-        if (c.startsWith("ATCEA")) return c.removePrefix("ATCEA").let { it in CarCatalog.extended || it in ModuleCatalog.extended }
-        if (c.startsWith("ATTA")) return c.removePrefix("ATTA").let { it in CarCatalog.testers || it in ModuleCatalog.testers }
-        if (c.startsWith("ATFCSD")) return c.removePrefix("ATFCSD").let { it.endsWith("300000") && it.removeSuffix("300000").let { e -> e in CarCatalog.extended || e in ModuleCatalog.extended } }
+        if (c.startsWith("ATFCSH")) return c.removePrefix("ATFCSH") .let { it in HvCatalog.flowHeaders || it in BodyCatalog.flowHeaders || it in CarCatalog.flowHeaders || it in ModuleCatalog.flowHeaders || it in RawCatalog.flowHeaders || it in ControlCatalog.flowHeaders }
+        if (c.startsWith("ATCP")) return c.removePrefix("ATCP") .let { it in HvCatalog.priorities || it in BodyCatalog.priorities || it in CarCatalog.priorities || it in RawCatalog.priorities }
+        if (c.startsWith("ATCEA")) return c.removePrefix("ATCEA").let { it in CarCatalog.extended || it in ModuleCatalog.extended || it in RawCatalog.extended || it in ControlCatalog.extended }
+        if (c.startsWith("ATTA")) return c.removePrefix("ATTA").let { it in CarCatalog.testers || it in ModuleCatalog.testers || it in RawCatalog.testers || it in ControlCatalog.testers }
+        if (c.startsWith("ATFCSD")) return c.removePrefix("ATFCSD").let { it.endsWith("300000") && it.removeSuffix("300000").let { e -> e in CarCatalog.extended || e in ModuleCatalog.extended || e in RawCatalog.extended || e in ControlCatalog.extended } }
 
+        if (header != null && ControlCatalog.reads[header]?.contains(c) == true) return true // trenutna nastavitev: le branje
+        if (permit is ControlPermit) return header != null && ControlCatalog.controls[header]?.contains(c) == true // z njo NIČ drugega
         if (header != null && BodyCatalog.allowed[header]?.contains(c) == true) return true // stanje naprav: le naštete poizvedbe
         if (header != null && CarCatalog.allowed[header]?.contains(c) == true) return true // podatki krmilnikov: le naštete poizvedbe
         if (header != null && ModuleCatalog.allows(header, c)) return true // napake krmilnikov drugih znamk: le branje
+        if (header != null && (c.startsWith("21") || c.startsWith("22")) && RawCatalog.allows(header, c)) return true // vsi javno znani podatki: le naštete poizvedbe
         HvCatalog.allowed[header]?.let { return c in it } // električna in hibridna vozila: le naštete poizvedbe
         val default = header == null || header == DEFAULT_HEADER || header == DEFAULT_HEADER_29
         val ecu = if (default) null else ToyotaEcu.byTx(header)
@@ -119,7 +130,7 @@ object CommandPolicy {
 
         if (ecu == null) {
             if (mode01.matches(c) || mode01Batch.matches(c) || freezeFrame.matches(c) || mode06.matches(c) || c in readCodes) return true
-            return permit != null && c == CLEAR_CODES
+            return permit is ClearPermit && c == CLEAR_CODES
         }
         // izbran je drug krmilnik: samo branje iz kataloga, napake in (z dovoljenjem) brisanje napak
         mode22.matchEntire(c)?.let { m ->
@@ -127,17 +138,23 @@ object CommandPolicy {
             return did in ToyotaHybridCatalog.allowed[ecu].orEmpty()
         }
         if (c in ecuReadCodes || c == "03") return true
-        if (permit != null && ecu.clearAllowed && (c == CLEAR_UDS || c == CLEAR_KWP || c == CLEAR_CODES)) return true
+        if (permit is ClearPermit && ecu.clearAllowed && (c == CLEAR_UDS || c == CLEAR_KWP || c == CLEAR_CODES)) return true
         return false
     }
 
-    fun requireAllowed(command: String, permit: ClearPermit? = null, header: String? = null) {
+    fun requireAllowed(command: String, permit: WritePermit? = null, header: String? = null) {
         if (!isAllowed(command, permit, header)) throw ReadOnlyViolation(command)
     }
 }
 
 /** Izrecno dovoljenje za brisanje napak – ustvari se šele po dvojni potrditvi uporabnika. */
-class ClearPermit internal constructor()
+class ClearPermit internal constructor() : WritePermit
+
+/** Izrecno dovoljenje za en ukaz iz [ControlCatalog] – po potrditvi uporabnika in preverjenem mirovanju vozila (FS-UPR-02). */
+class ControlPermit internal constructor() : WritePermit
+
+/** Dovolilnica za ukaz, ki ni branje. */
+sealed interface WritePermit
 
 class ReadOnlyViolation(command: String) :
     IllegalArgumentException(tr("Ukaz \"$command\" ni dovoljen – aplikacija deluje samo v načinu branja.", "Command \"$command\" is not allowed – the app only reads."))

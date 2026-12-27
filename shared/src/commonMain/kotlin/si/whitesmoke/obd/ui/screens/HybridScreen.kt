@@ -222,6 +222,7 @@ fun HybridScreen(app: AppServices) {
             if (d.hvCurrent != null && d.comparable.size >= 4) BatteryTestCard(app, d)
             HealthCard(d, ev)
             TemperatureCard(d, ev)
+            ResistanceCard(d)
             DetailsCard(d, toyota)
             when {
                 toyota -> Notice(stringResource(R.string.hyb_experimental), NoticeKind.INFO, stringResource(R.string.hyb_experimental_title))
@@ -639,6 +640,8 @@ private fun TemperatureCard(d: HybridData, ev: Boolean) {
         d.tempMin?.takeIf { d.batteryTemps.isEmpty() }?.let { Triple(stringResource(R.string.hv_temp_min), it, 60.0 to bat) },
         d.tempAvg?.takeIf { d.batteryTemps.isEmpty() && d.tempMin == null }?.let { Triple(stringResource(R.string.hv_temp_avg), it, 60.0 to bat) },
         d.motorT?.let { Triple(stringResource(R.string.ev_motor_t), it, 150.0 to 120.0) },
+        d.genT?.let { Triple(stringResource(R.string.hyb_gen_t), it, 150.0 to 120.0) },
+        d.converterT?.let { Triple(stringResource(R.string.hyb_converter_t), it, 120.0 to HybridHealth.INVERTER_WARM) },
         d.motorInverterT?.let { Triple(stringResource(R.string.hyb_inv_motor), it, 120.0 to HybridHealth.INVERTER_WARM) },
         d.genInverterT?.let { Triple(stringResource(R.string.hyb_inv_gen), it, 120.0 to HybridHealth.INVERTER_WARM) },
         d.inverterCoolantT?.let { Triple(stringResource(R.string.hyb_inv_coolant), it, 120.0 to HybridHealth.INVERTER_WARM) },
@@ -684,8 +687,34 @@ private fun DetailsCard(d: HybridData, toyota: Boolean) {
         d.motorTorque?.let { KeyValue(stringResource(R.string.hyb_motor_torque), Fmt.num(it, 0) + " Nm") }
         if (d.voltageBeforeBoost != null && d.voltageAfterBoost != null) KeyValue(stringResource(R.string.hyb_boost),
             Fmt.num(d.voltageBeforeBoost, 0) + " → " + Fmt.num(d.voltageAfterBoost, 0) + " V")
+        d.genRpm?.let { KeyValue(stringResource(R.string.hyb_gen_rpm), Fmt.num(it, 0) + " min⁻¹") }
+        d.genTorque?.let { KeyValue(stringResource(R.string.hyb_gen_torque), Fmt.num(it, 0) + " Nm") }
         d.fanPercent?.let { KeyValue(stringResource(R.string.hyb_fan), Fmt.num(it, 0) + " %") }
         if (d.motorKw != null) Text(stringResource(R.string.hyb_motor_power_help), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Notranja upornost posameznih blokov, kot jo izračuna krmilnik v avtu (starejši hibridi Toyota / Lexus, FS-TOY-11). */
+@Composable
+private fun ResistanceCard(d: HybridData) {
+    val r = d.blockResistance
+    if (r.size < 4) return
+    val st = LocalStatus.current
+    val typical = r.sorted()[r.size / 2]
+    val top = r.max()
+    SectionCard(title = stringResource(R.string.hyb_block_r_title)) {
+        r.forEachIndexed { i, v ->
+            // izstopa le blok, ki je občutno nad ostalimi istega avta – splošna meja ni objavljena
+            val odd = v >= typical * 1.5 && v - typical >= 8
+            Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.hyb_block_n, i + 1), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(72.dp))
+                val color = if (odd) st.warn else MaterialTheme.colorScheme.primary
+                Canvas(Modifier.weight(1f).height(8.dp)) { drawRect(color, Offset.Zero, Size(size.width * (v / top).toFloat(), size.height)) }
+                Text((if (odd) "▲ " else "") + Fmt.num(v, 0) + " mΩ", style = MaterialTheme.typography.titleSmall, color = if (odd) st.warn else Color.Unspecified,
+                    modifier = Modifier.width(84.dp), textAlign = TextAlign.End)
+            }
+        }
+        Text(stringResource(R.string.hyb_block_r_help), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

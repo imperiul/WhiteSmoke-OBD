@@ -40,7 +40,6 @@ import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.obd.ConnectionState
 import si.whitesmoke.obd.obd.EcuDtc
 import si.whitesmoke.obd.obd.ObdManager.ClearResult
-import si.whitesmoke.obd.obd.dtc.DtcLibrary
 import si.whitesmoke.obd.obd.toyota.ToyotaEcu
 import si.whitesmoke.obd.obd.modules.DiagModule
 import si.whitesmoke.obd.obd.modules.ModuleBus
@@ -135,10 +134,7 @@ private fun CodesRow(name: String, r: EcuDtc.Codes, make: String?) {
             Text(name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
             if (r.codes.isNotEmpty() || !r.partial) Text(status, color = color, style = MaterialTheme.typography.bodySmall)
             if (r.partial) Text(stringResource(R.string.ecux_partial), style = MaterialTheme.typography.bodySmall, color = st.warn)
-            r.codes.forEach { code ->
-                val info = DtcLibrary.explain(code.substringBefore('-'), make)
-                Text("$code – ${info.title.get()}", style = MaterialTheme.typography.bodySmall)
-            }
+            r.codes.forEach { code -> DtcLine(code, make) }
         }
     }
 }
@@ -156,10 +152,7 @@ private fun EcuRow(ecu: ToyotaEcu, r: EcuDtc.Codes) {
             Text(ecu.label.get(), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
             if (r.codes.isNotEmpty() || !r.partial) Text(status, color = color, style = MaterialTheme.typography.bodySmall)
             if (r.partial) Text(stringResource(R.string.ecux_partial), style = MaterialTheme.typography.bodySmall, color = st.warn)
-            r.codes.forEach { code ->
-                val info = DtcLibrary.explain(code.substringBefore('-'), "Toyota")
-                Text("$code – ${info.title.get()}", style = MaterialTheme.typography.bodySmall)
-            }
+            r.codes.forEach { code -> DtcLine(code, "Toyota") }
         }
     }
 }

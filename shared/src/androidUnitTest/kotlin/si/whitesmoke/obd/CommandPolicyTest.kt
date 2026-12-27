@@ -7,6 +7,21 @@ import si.whitesmoke.obd.obd.elm.CommandPolicy
 
 /** URS-VAR-01: dovoljeno je samo branje. */
 class CommandPolicyTest {
+    /** FS-VSE: veliki seznam dovoli samo Mode 21/22 z našteto kombinacijo naslova in ukaza; VIN in pisanje nikoli. */
+    @Test fun allPublicDataIsReadOnly() {
+        val all = si.whitesmoke.obd.obd.raw.RawCatalog.allowed
+        assertTrue(all.values.sumOf { it.size } > 8_000)
+        val shape = Regex("21[0-9A-F]{2}|22[0-9A-F]{4}")
+        for ((h, cmds) in all) {
+            assertTrue(h, Regex("[0-9A-F]{3}|[0-9A-F]{6}").matches(h) && h != "7DF" && h != "DB33F1")
+            assertTrue(h, cmds.all(shape::matches) && "22F190" !in cmds)
+            assertTrue(CommandPolicy.isAllowed("ATSH$h"))
+            for (bad in listOf("2EF190", "2701", "3101FF00", "2F0101", "1003", "1101", "3E00", "2802", "8502", "14FFFFFF", "04"))
+                assertFalse("$h $bad", CommandPolicy.isAllowed(bad, null, h))
+        }
+        assertFalse(CommandPolicy.isAllowed(all.getValue("7E2").first { it.startsWith("21") }, null, null))
+    }
+
     @Test fun allowsInitAndReadCommands() {
         listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0", "ATI", "ATRV", "ATDPN", "ATAT1", "AT@1", "ATST32",
             "0100", "0120", "010C", "010D", "010C1", "01A6", "03", "07", "0A", "0a", "0902", "09 02", "at z", "atrv",
@@ -44,7 +59,7 @@ class ToyotaPolicyTest {
         listOf("ATSH7D2", "ATSH747", "ATSH7B0", "ATSH780", "ATSH7C0", "ATSH7C4", "ATSH7DF", "ATCRA7DA", "ATCRA74F", "ATCRA7B8", "ATAR").forEach {
             assertTrue("mora biti dovoljen: $it", CommandPolicy.isAllowed(it))
         }
-        listOf("ATSH7F0", "ATSH7F1", "ATSH755", "ATSH18DA10F1", "ATSH", "ATCRA", "ATCRA7F8", "ATCEAFF", "ATFCSH7D2", "ATWS").forEach {
+        listOf("ATSH7F0", "ATSH7F1", "ATSH7F2", "ATSH18DA10F1", "ATSH", "ATCRA", "ATCRA7F8", "ATCEAFF", "ATFCSH7D2", "ATWS").forEach {
             assertFalse("mora biti zavrnjen: $it", CommandPolicy.isAllowed(it))
         }
     }
@@ -64,7 +79,8 @@ class ToyotaPolicyTest {
         assertFalse(CommandPolicy.isAllowed("221F5B"))
         assertFalse(CommandPolicy.isAllowed("221F5B", null, "7DF"))
         // identifikator drugega krmilnika ali zunaj kataloga
-        assertFalse(CommandPolicy.isAllowed("221F5B", null, "747"))
+        assertFalse(CommandPolicy.isAllowed("22FFFF", null, "747")) // 221F5B je od 27. 12. 2026 na javnem seznamu (RawCatalog)
+        assertFalse(CommandPolicy.isAllowed("22FFFF", null, "7D2"))
         assertFalse(CommandPolicy.isAllowed("22F190", null, "7D2"))
         assertFalse(CommandPolicy.isAllowed("221F5B", null, "7B0"))
         // neznan ali nepotrjen naslov: nič proti vozilu, nastavitve vmesnika pa da

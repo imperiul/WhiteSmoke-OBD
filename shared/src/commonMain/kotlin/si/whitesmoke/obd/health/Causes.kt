@@ -62,6 +62,7 @@ internal object Causes {
         sensorSupply(c, out)
         network(c, out)
         wheelSpeed(c, out)
+        brakeBooster(c, out)
         hybrid(c, out)
         // P1238 je pri Toyoti okvara šobe, drugod nekaj drugega: brez znamke se pomena ne ugiba
         if (c.makeUnknown && "P1238" in c.engine) out += Insight("cause-make", Severity.INFO, InsightKind.NOW,
@@ -470,6 +471,26 @@ internal object Causes {
             certainty = Certainty.LIKELY, chain = listOf(L("Signal hitrosti enega kolesa manjka.", "The speed signal of one wheel is missing."), L("ABS in ESP se izklopita in prižgeta svoji lučki.", "ABS and ESP switch off and turn on their lights.")), codes = w + speed, proof = listOf(codesProof(w + speed)))
     }
 
+    /**
+     * Toyota / Lexus hibrid: kode tlaka in črpalke skupaj kažejo na sklop ojačevalnika zavor (servisni bilteni T-SB-0089-20 …
+     * vežejo C1391, C1252, C1253 in C1256 na notranjo okvaro sklopa). To je varnostna napaka, zato vedno DANGER.
+     */
+    private fun brakeBooster(c: Ctx, out: MutableList<Insight>) {
+        if (!c.toyota) return
+        val b = c.other.filter { it in BOOSTER }
+        if (b.isEmpty()) return
+        val several = b.size >= 2
+        out += Insight("link-brakes", Severity.DANGER, InsightKind.NOW,
+            L("Zavore: ojačevalnik zavor ali njegova črpalka", "Brakes: the brake booster or its pump"),
+            L("Krmilnik zavor javlja ${b.joinToString()}. Kode tlaka in črpalke kažejo na sklop ojačevalnika zavor" + (if ("C1214" in b) ", lahko pa tudi na puščanje zavorne tekočine ali obrabljene obloge." else "."),
+                "The brake unit reports ${b.joinToString()}. Pressure and pump codes point to the brake booster assembly" + (if ("C1214" in b) ", but also possibly to a brake fluid leak or worn pads." else ".")),
+            L("Zavore naj servis pregleda čim prej. Preverite raven zavorne tekočine. Če sveti rdeča lučka zavor, pedal popusti ali postane trd, ne vozite. Vprašajte pooblaščeni servis, ali za vaš VIN obstaja akcija za ojačevalnik zavor.",
+                "Have the brakes checked as soon as possible. Check the brake fluid level. If the red brake lamp is on, or the pedal sinks or gets hard, do not drive. Ask a dealer whether there is a campaign for the brake booster for your VIN."),
+            certainty = if (several) Certainty.LIKELY else Certainty.POSSIBLE,
+            chain = listOf(L("Črpalka ne vzdržuje tlaka ali ta uhaja.", "The pump does not maintain the pressure or it leaks away."), L("Pomoč pri zaviranju, ABS in VSC lahko odpovejo, zavorna pot se podaljša.", "Brake assistance, ABS and VSC may fail and the braking distance grows.")),
+            codes = b, proof = listOf(codesProof(b)))
+    }
+
     private fun hybrid(c: Ctx, out: MutableList<Insight>) {
         val bat = c.all.filter { it == "P0A80" || it == "P0A7F" }
         val cool = c.all.filter { it == "P0A93" }
@@ -532,6 +553,7 @@ internal object Causes {
 
     private class Meta(val certainty: Certainty, val chain: List<L>, val explains: (String) -> Boolean)
 
+    private val BOOSTER = setOf("C1214", "C1252", "C1253", "C1256", "C1391")
     private val LEAN = setOf("P0171", "P0174")
     private val DPF = setOf("P2002", "P2003", "P2463", "P244A", "P244B", "P242F")
     private val TIMING = setOf("P0008", "P0009", "P0016", "P0017", "P0018", "P0019")
@@ -559,9 +581,9 @@ internal object Causes {
     )
 
     /** od najbolj temeljnega vzroka k posledicam */
-    private val ORDER = listOf("link-oil", "link-voltage", "link-sensor-supply", "link-network", "link-timing", "link-injector-circuit", "link-injector", "link-fuel-pressure", "link-misfire", "link-misfire-all",
+    private val ORDER = listOf("link-oil", "link-brakes", "link-voltage", "link-sensor-supply", "link-network", "link-timing", "link-injector-circuit", "link-injector", "link-fuel-pressure", "link-misfire", "link-misfire-all",
         "link-maf", "link-purge", "link-egr", "link-boost", "link-lean", "link-fan", "link-throttle", "link-hybrid", "link-scr", "link-dpf", "link-catalyst", "link-o2-heaters", "link-glow", "link-thermostat", "link-gearbox", "link-wheel", "link-oil-sensor")
-    private val ENGINE_ROOTS = ORDER.toSet() - setOf("link-voltage", "link-network", "link-hybrid", "link-wheel", "link-gearbox")
+    private val ENGINE_ROOTS = ORDER.toSet() - setOf("link-brakes", "link-voltage", "link-network", "link-hybrid", "link-wheel", "link-gearbox")
     private val BURN = setOf("link-injector", "link-injector-circuit", "link-misfire", "link-misfire-all", "link-timing", "link-fuel-pressure")
 
     private fun n(x: Double, d: Int = 0) = formatNumber(x, d, grouping = '.', point = ',')

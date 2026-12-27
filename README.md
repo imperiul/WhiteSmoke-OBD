@@ -43,9 +43,11 @@ Screenshots show the built-in demo vehicle (simulated data).
 ## Features
 
 - **Reads, does not tamper:** every command passes a closed allow-list (adapter setup, OBD2 read modes, and read-only
-  requests to a fixed list of hybrid/battery control units). Coding, actuator tests and similar are rejected before they reach
-  the adapter. **The only exception is clearing trouble codes** – only after a double confirmation by the user and at their
-  own risk.
+  requests to a fixed list of control units). Everything else is rejected before it reaches the adapter. **Two exceptions,**
+  both only after a double confirmation by the user and at their own risk: clearing trouble codes, and car functions.
+- **Car functions and settings (experimental):** locking, boot, lights and a few comfort settings for Toyota/Lexus, Hyundai/Kia,
+  Nissan, Renault, smart and GM/Opel, using publicly documented commands. Sent only while the car reports standing still; not yet
+  tested by us on real cars. Brakes, airbags, ignition, seat belt warnings and keys are never touched.
 - **Works with cheap clones:** strictly sequential command queue, tolerant parsing, unsupported optional commands
   are skipped, three speed profiles. Capable adapters (e.g. OBDLink MX+) are recognised and read faster; a dropped
   connection is restored automatically.
@@ -64,7 +66,9 @@ Screenshots show the built-in demo vehicle (simulated data).
   when and how; charts from 60 s to 1 h, your own chart with up to 4 sensors, live engine torque and power (over time or by
   rpm, like a dynamometer), an optional "read everything the car sends" mode, compass with the path driven, CSV recording
   and HUD (mirrored) mode.
-- **Diagnosis:** the most likely root cause of several faults – cause, effects, evidence and what to check (estimate), overview by vehicle system, warnings and predictions, trouble codes with explanations, causes and fixes,
+- **All car data:** one search asks the control units for every publicly known value of your make (over 22,000 records for 25 groups of
+  makes) and shows what the car answers; unconfirmed records are marked. Read only.
+- **Diagnosis:** the most likely root cause of several faults – cause, effects, evidence and what to check (estimate), overview by vehicle system, warnings and predictions, over 14,000 trouble codes (generic and per make) with explanations, causes, fixes and safety warnings,
   conditions at the fault (freeze frame), self-tests (misfires per cylinder), readiness for the roadworthiness test, a report
   for a mechanic. Codes from all known control units (ABS/ESP, airbags, steering, cluster, body, climate, radar, camera …) for 25 groups
   of makes, with a wider search for unlisted ones – read only, experimental. On Ford/Mazda also from the MS-CAN bus with an adapter
@@ -120,4 +124,4 @@ How to report a vulnerability and how the app is protected: [SECURITY.md](SECURI
 
 ## License
 
-[Apache License 2.0](LICENSE) – see also [NOTICE](NOTICE).
+[Apache License 2.0](LICENSE) – except the data files in `shared/src/commonMain/kotlin/si/whitesmoke/obd/obd/raw/` adapted from [OBDb](https://github.com/OBDb), which are CC BY-SA 4.0. See [NOTICE](NOTICE).

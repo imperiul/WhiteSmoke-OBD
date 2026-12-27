@@ -123,6 +123,14 @@ data class HybridData(
     val tempMin: Double? = null,
     val tempAvg: Double? = null,
     val motorT: Double? = null,
+    /** generator (MG1) – pošljejo ga starejši hibridi Toyota / Lexus */
+    val genRpm: Double? = null,
+    val genTorque: Double? = null,
+    val genT: Double? = null,
+    /** pretvornik, ki zviša napetost baterije za elektromotor */
+    val converterT: Double? = null,
+    /** notranja upornost posameznih blokov (mΩ), kot jo izračuna krmilnik v vozilu */
+    val blockResistance: List<Double> = emptyList(),
     /** celice, ki pridejo z več ukazi: blok → napetosti */
     val cellBlocks: Map<Int, List<Double>> = emptyMap(),
     /** oznaka zapisa, ki je odgovoril ([si.whitesmoke.obd.obd.ev.HvVariant.id]); null = Toyota */

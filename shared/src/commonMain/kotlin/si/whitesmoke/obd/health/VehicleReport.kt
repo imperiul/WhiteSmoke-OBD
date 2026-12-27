@@ -7,6 +7,7 @@ import si.whitesmoke.obd.obd.DtcKind
 import si.whitesmoke.obd.obd.DtcResult
 import si.whitesmoke.obd.obd.FreezeFrame
 import si.whitesmoke.obd.obd.LiveValue
+import si.whitesmoke.obd.obd.dtc.DtcLibrary
 import si.whitesmoke.obd.obd.monitor.Readiness
 import si.whitesmoke.obd.obd.pid.PidCatalog
 import si.whitesmoke.obd.obd.pid.PidKeys
@@ -32,6 +33,7 @@ object VehicleReport {
     fun sections(
         dtc: DtcResult?, freeze: FreezeFrame?, readiness: Readiness?,
         insights: List<Insight>, values: Map<Int, LiveValue>, otherEcus: Map<String, List<String>>,
+        make: String? = null, extra: List<ReportSection> = emptyList(),
     ): List<ReportSection> = buildList {
         val notRead = L("ni prebrano", "not read").get()
         val none = L("brez", "none").get()
@@ -47,6 +49,11 @@ object VehicleReport {
         })
         if (otherEcus.isNotEmpty()) section("Napake drugih krmilnikov", "Codes of other control units",
             otherEcus.map { (n, c) -> ReportRow(n, c.joinToString().ifEmpty { none }) })
+        // pomen in nujnost vsake kode, varnostna opozorila najprej (FS-DTC-11)
+        val all = ((dtc as? DtcResult.Codes)?.codes.orEmpty() + otherEcus.values.flatten()).distinct().map { it to DtcLibrary.explain(it, make) }
+        if (all.isNotEmpty()) section("Pomen kod", "Meaning of the codes", all.sortedByDescending { it.second.severity }.map { (c, e) ->
+            ReportRow(c, e.title.get() + (e.failure?.let { " (" + it.get() + ")" } ?: "") + " – " + e.severity.label.get())
+        } + all.filter { it.second.danger != null }.groupBy { it.second.danger!!.get() }.map { (t, c) -> ReportRow(L("Opozorilo", "Warning").get() + " " + c.joinToString(", ") { it.first }, t) })
         if (freeze != null && !freeze.isEmpty) section("Razmere ob napaki ${freeze.code.orEmpty()}", "Conditions at fault ${freeze.code.orEmpty()}",
             freeze.values.map { (d, v) -> ReportRow(d.name.get(), "${v.fixed(d.decimals)} ${d.unit}") })
         section("Samopreverjanja", "Self-tests", readiness?.monitors?.map {
@@ -65,6 +72,7 @@ object VehicleReport {
         val warn = insights.filter { it.severity >= Severity.WARN && !it.primary }
         if (warn.isNotEmpty()) section("Opozorila aplikacije (ocena iz meritev)", "App warnings (estimated from readings)",
             warn.map { ReportRow(it.title.get(), it.text.get()) })
+        addAll(extra)
         val shown = PidCatalog.all.filter { !PidKeys.isGps(it.key) && it.key in values }
         if (shown.isNotEmpty()) section("Trenutne vrednosti", "Current values",
             shown.map { d -> ReportRow(d.name.get(), "${values.getValue(d.key).value.fixed(d.decimals)} ${d.unit}") })
@@ -74,10 +82,11 @@ object VehicleReport {
     fun build(
         vehicle: Vehicle?, dtc: DtcResult?, freeze: FreezeFrame?, readiness: Readiness?,
         insights: List<Insight>, values: Map<Int, LiveValue>, otherEcus: Map<String, List<String>>, whenText: String,
+        make: String? = null, extra: List<ReportSection> = emptyList(),
     ): String = buildString {
         appendLine("WhiteSmoke OBD · $whenText")
         summary(vehicle).takeIf { it.isNotEmpty() }?.let { appendLine(it) }
-        sections(dtc, freeze, readiness, insights, values, otherEcus).forEach { s ->
+        sections(dtc, freeze, readiness, insights, values, otherEcus, make ?: vehicle?.make, extra).forEach { s ->
             appendLine(); appendLine(s.title.uppercase())
             s.rows.forEach { r -> appendLine("- ${r.label}" + (r.value?.let { ": $it" } ?: "")) }
         }

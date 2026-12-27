@@ -12,7 +12,9 @@ import si.whitesmoke.obd.i18n.L
  *
  * [CommandPolicy][si.whitesmoke.obd.obd.elm.CommandPolicy] dovoli le [HvCatalog.allowed] na natanko teh naslovih.
  */
-enum class HvKey { SOC, SOC_DISPLAY, VOLT, AMP, RPM, MOTOR_T, INVERTER_T, TEMP_MAX, TEMP_MIN, TEMP_AVG, TEMP, SOH, KWH, AH, CELL_MAX, CELL_MIN }
+enum class HvKey { SOC, SOC_DISPLAY, VOLT, AMP, RPM, MOTOR_T, INVERTER_T, TEMP_MAX, TEMP_MIN, TEMP_AVG, TEMP, SOH, KWH, AH, CELL_MAX, CELL_MIN,
+    /** Toyotini starejši hibridi: navor, generator (MG1), inverter, dvig napetosti, območje polnjenja, ventilator, upornost blokov (mΩ) */
+    TORQUE, GEN_RPM, GEN_TORQUE, GEN_T, GEN_INVERTER_T, COOLANT_T, CONVERTER_T, V_BOOST, SOC_MAX, SOC_MIN, FAN, BLOCK_R }
 
 /**
  * Krmilnik: [header] gre v ATSH (3 znaki = 11-bitni naslov, 6 = 29-bitni brez prednosti), [priority] v ATCP (prvih
@@ -46,7 +48,9 @@ data class HvField(
 )
 
 /** Zaporedne napetosti celic: [block] določa vrstni red, kadar pridejo z več ukazi. */
-data class HvCells(val block: Int, val bit: Int, val len: Int, val count: Int, val mul: Double)
+data class HvCells(val block: Int, val bit: Int, val len: Int, val count: Int, val mul: Double,
+    /** bloki baterije NiMH (več celic skupaj), ne posamezne celice */
+    val blocks: Boolean = false)
 
 /** [fast] = bere se vsak krog, sicer redko. [ecu] null = privzeti naslov OBD (standardni PID-i). */
 class HvCommand(val ecu: HvEcu?, val cmd: String, val fast: Boolean, val fields: List<HvField> = emptyList(), val cells: HvCells? = null)
@@ -271,6 +275,31 @@ object HvCatalog {
         slow(outlanderBms, "2101", f(HvKey.CELL_MAX, 16, 16, 0.001), f(HvKey.CELL_MIN, 40, 16, 0.001)),
     ))
 
+    // --------------------------------------------------------------------------------- Toyota / Lexus do leta 2018
+    private val tyHybrid = HvEcu("7E2", "7EA")
+
+    /**
+     * Hibridi Toyota / Lexus pred platformo TNGA (tretja generacija, približno 2010–2018): krmilnik hibrida je na naslovu
+     * 7E2 in odgovarja na Mode 21, novejši pa na 7D2 z Mode 22 (ugotovljeno 27. 12. 2026 na Lexusu CT 200h 2011).
+     * Baterija NiMH pošlje napetost in notranjo upornost vsakega bloka.
+     */
+    val toyotaOlder = HvVariant("TY-21", "Lexus CT 200h, ES 300h; Toyota Prius (2010–2015), Prius v / Prius+, Avalon Hybrid, RAV4 Hybrid", listOf(
+        fast(tyHybrid, "2174", f(HvKey.VOLT, 40, 16, 0.5), f(HvKey.V_BOOST, 56, 16, 0.5), f(HvKey.CONVERTER_T, 0, 8, 1.0, -40.0)),
+        fast(tyHybrid, "2198", f(HvKey.AMP, 0, 16, 0.01, -327.68), f(HvKey.SOC_MAX, 48, 8, 0.5), f(HvKey.SOC_MIN, 56, 8, 0.5)),
+        fast(tyHybrid, "2162", f(HvKey.MOTOR_T, 0, 8, 1.0, -40.0), f(HvKey.RPM, 24, 16, 1.0, -32768.0)),
+        fast(tyHybrid, "2168", f(HvKey.TORQUE, 0, 16, 0.125, -4096.0)),
+        fast(null, "015B", f(HvKey.SOC, 0, 8, 100.0 / 255)),
+        slow(tyHybrid, "2161", f(HvKey.GEN_T, 0, 8, 1.0, -40.0), f(HvKey.GEN_RPM, 24, 16, 1.0, -32768.0)),
+        slow(tyHybrid, "2167", f(HvKey.GEN_TORQUE, 0, 16, 0.125, -4096.0)),
+        slow(tyHybrid, "2170", f(HvKey.GEN_INVERTER_T, 0, 8, 1.0, -40.0)),
+        slow(tyHybrid, "2171", f(HvKey.INVERTER_T, 0, 8, 1.0, -40.0)),
+        slow(tyHybrid, "2175", f(HvKey.COOLANT_T, 24, 8, 1.0, -40.0)),
+        HvCommand(tyHybrid, "2181", false, cells = HvCells(0, 0, 16, 20, 80.0 / 65535, blocks = true)),
+        slow(tyHybrid, "2187", f(HvKey.TEMP, 16, 16, 255.9 / 65535, -50.0), f(HvKey.TEMP, 32, 16, 255.9 / 65535, -50.0), f(HvKey.TEMP, 48, 16, 255.9 / 65535, -50.0)),
+        slow(tyHybrid, "218E", f(HvKey.FAN, 0, 8, 0.5)),
+        slow(tyHybrid, "2195", *Array(20) { f(HvKey.BLOCK_R, it * 8, 8) }),
+    ))
+
     /** Osnovni podatki za vsako znamko: standardni PID-i napolnjenosti, napetosti / toka in zdravja baterije. */
     val generic = HvVariant("STD", "OBD2", listOf(
         fast(null, "015B", f(HvKey.SOC, 0, 8, 100.0 / 255)),
@@ -279,7 +308,7 @@ object HvCatalog {
     ))
 
     val all = listOf(hyundaiKia, hyundaiKiaOld, vwMeb, vwMqb, leaf, renaultNew, zoeOld, nissanEPower, mgNew, mgOld, stellantis, fiat500e,
-        fordEv, fordHybrid, bolt, byd, volvo, mercedes, honda, outlander, generic)
+        fordEv, fordHybrid, bolt, byd, volvo, mercedes, honda, outlander, toyotaOlder, generic)
 
     private val addressed = all.flatMap { it.commands }.filter { it.ecu != null }
 
@@ -292,7 +321,7 @@ object HvCatalog {
 
 /** Znamka oziroma skupina: samodejno po VIN ali profilu vozila, sicer jo izbere uporabnik. */
 enum class HvFamily(val label: L, val makes: List<String>, val electric: List<HvVariant>, val hybrid: List<HvVariant>) {
-    TOYOTA(L("Toyota / Lexus (hibrid)", "Toyota / Lexus (hybrid)"), listOf("toyota", "lexus"), emptyList(), emptyList()),
+    TOYOTA(L("Toyota / Lexus (hibrid)", "Toyota / Lexus (hybrid)"), listOf("toyota", "lexus"), emptyList(), listOf(HvCatalog.toyotaOlder)),
     HYUNDAI_KIA(same("Hyundai / Kia / Genesis"), listOf("hyundai", "kia", "genesis"),
         listOf(HvCatalog.hyundaiKia, HvCatalog.hyundaiKiaOld), listOf(HvCatalog.hyundaiKia, HvCatalog.hyundaiKiaOld)),
     VW(same("Volkswagen / Audi / Škoda / SEAT / Cupra"), listOf("volkswagen", "vw", "audi", "skoda", "seat", "cupra"),
@@ -314,7 +343,7 @@ enum class HvFamily(val label: L, val makes: List<String>, val electric: List<Hv
 
     /** različice za preizkus ob povezavi; na koncu vedno standardni PID-i */
     fun variants(electricCar: Boolean): List<HvVariant> =
-        if (this == TOYOTA) emptyList() else (if (electricCar) electric else hybrid) + HvCatalog.generic
+        if (this == TOYOTA) hybrid else (if (electricCar) electric else hybrid) + HvCatalog.generic
 
     /** ali za ta pogon obstaja razbran zapis znamke (sicer le osnovni podatki) */
     fun knows(electricCar: Boolean): Boolean = if (electricCar) electric.isNotEmpty() else this == TOYOTA || hybrid.isNotEmpty()

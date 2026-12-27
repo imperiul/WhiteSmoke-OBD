@@ -20,7 +20,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import si.whitesmoke.obd.i18n.L
 import si.whitesmoke.obd.i18n.tr
+import si.whitesmoke.obd.obd.control.CarAction
+import si.whitesmoke.obd.obd.control.CarSetting
+import si.whitesmoke.obd.obd.control.ControlFamily
+import si.whitesmoke.obd.obd.control.ControlResult
+import si.whitesmoke.obd.obd.control.ControlRunner
 import si.whitesmoke.obd.obd.elm.ClearPermit
+import si.whitesmoke.obd.obd.elm.ControlPermit
 import si.whitesmoke.obd.obd.elm.CommandPolicy
 import si.whitesmoke.obd.obd.elm.Elm327Initializer
 import si.whitesmoke.obd.obd.elm.Elm327Session
@@ -35,6 +41,9 @@ import si.whitesmoke.obd.obd.monitor.Readiness
 import si.whitesmoke.obd.obd.pid.DtcDecoder
 import si.whitesmoke.obd.obd.pid.PidBatch
 import si.whitesmoke.obd.obd.pid.PidCatalog
+import si.whitesmoke.obd.obd.raw.RawData
+import si.whitesmoke.obd.obd.raw.RawFamily
+import si.whitesmoke.obd.obd.raw.RawReader
 import si.whitesmoke.obd.obd.pid.PidKeys
 import si.whitesmoke.obd.obd.pid.PidScale
 import si.whitesmoke.obd.obd.pid.SupportedPids
@@ -378,6 +387,7 @@ class ObdManager {
         hybridReader.reset()
         carReader.reset()
         bodyReader.reset()
+        rawReader.reset(); rawAuto = false
         lastRead.clear()
         // isti adapter (ponovna povezava): zgodovina grafov ostane, sicer gre za drugo vozilo
         if (demo || t.label != lastLabel) histories.clear()
@@ -703,6 +713,27 @@ class ObdManager {
     suspend fun captureCar(onProgress: (Int, Int) -> Unit = { _, _ -> }): String =
         safely({ e -> e.message ?: "" }) { bus?.let { carReader.capture(it, _vehicle.value, onProgress) } ?: "" }
 
+    // ------------------------------------------------------------ vsi javno znani podatki (FS-VSE) – RawReader
+
+    private val rawReader = RawReader()
+    val raw: StateFlow<RawData?> = rawReader.data
+    /** ukazi, na katere je vozilo odgovorilo – shranijo se pri vozilu, da naslednjič ni treba iskati znova */
+    val rawKnown: Set<String> get() = rawReader.knownKeys
+    private var rawAuto = false
+    fun setRawFamily(f: RawFamily?, saved: Set<String>) = rawReader.setFamily(f, saved)
+    fun startRaw(onlyKnown: Boolean = false) = rawReader.start(onlyKnown)
+    fun stopRaw() = rawReader.stop()
+    fun setRawVisible(keys: Set<String>) = rawReader.setVisible(keys)
+
+    private suspend fun pollRaw(s: EcuBus): Boolean {
+        if (speedPriority) return false
+        // »Beri vse«: iskanje se enkrat na povezavo začne samo, če pri tem vozilu še ni bilo opravljeno
+        if (readAll && !rawAuto && !carWanted(s)) { rawAuto = true; if (rawReader.data.value?.searched == false) rawReader.start() }
+        if (!rawReader.wanted(s)) return false
+        rawReader.poll(s)
+        return true
+    }
+
     private val _ecuCodes = MutableStateFlow<Map<ToyotaEcu, EcuDtc>>(emptyMap())
     /** napake drugih krmilnikov (ABS/VSC, zračne blazine, hibrid …) – zadnje branje */
     val ecuCodes: StateFlow<Map<ToyotaEcu, EcuDtc>> = _ecuCodes.asStateFlow()
@@ -847,6 +878,42 @@ class ObdManager {
         result
     }
 
+    // ------------------------------------------------------------------------ upravljanje funkcij vozila (FS-UPR)
+
+    /** Skupna varovala: povezava, znamka iz VIN se mora ujemati, vozilo mora dokazano mirovati (hitrost, prebrana prav zdaj). */
+    private suspend fun guarded(family: ControlFamily, what: String, block: suspend (EcuBus) -> ControlResult): ControlResult {
+        val result = safely({ e -> ControlResult.Failed(e.message ?: "") }) {
+            val s = bus ?: return ControlResult.NotConnected
+            val make = _vehicle.value?.make
+            when {
+                !s.info.isCan -> ControlResult.Silent
+                make != null && ControlFamily.of(make) != family -> ControlResult.WrongMake
+                else -> when (ControlRunner.speed(s)) {
+                    null -> ControlResult.SpeedUnknown
+                    0 -> block(s)
+                    else -> ControlResult.Moving
+                }
+            }
+        }
+        appendLog(tr("Upravljanje – $what: $result", "Control – $what: $result"))
+        return result
+    }
+
+    /** Izvede dejanje iz [ControlFamily.actions]. Pokliče se šele po potrditvi uporabnika v vmesniku, nikoli iz ozadja. */
+    suspend fun runAction(family: ControlFamily, action: CarAction): ControlResult {
+        if (action !in family.actions) return ControlResult.WrongMake
+        return guarded(family, action.id) { ControlRunner.run(it, action, ControlPermit()) }
+    }
+
+    /** Trenutna vrednost nastavitve (samo branje); null = ni znana, zato je ni mogoče spremeniti. */
+    suspend fun readSetting(setting: CarSetting): Int? = safely({ null }) { bus?.takeIf { it.info.isCan }?.let { ControlRunner.read(it, setting) } }
+
+    /** Zapiše nastavitev iz [ControlFamily.settings]; [before] dobi prvotno vrednost pred zapisom. */
+    suspend fun writeSetting(family: ControlFamily, setting: CarSetting, value: Int, before: (Int) -> Unit): ControlResult {
+        if (setting !in family.settings) return ControlResult.WrongMake
+        return guarded(family, "${setting.id} = $value") { ControlRunner.write(it, setting, value, ControlPermit(), before) }
+    }
+
     // ------------------------------------------------------------------------------------------------ branje
 
     private suspend fun CoroutineScope.pollLoop(s: EcuBus) {
@@ -904,7 +971,8 @@ class ObdManager {
                 val ecus = pollHybrid(s) || bodyWanted(s) || carWanted(s)
                 if (bodyWanted(s)) bodyReader.poll(s)
                 if (carWanted(s)) carReader.poll(s)
-                delay(if (ecus) 50 else 300)
+                val raw = pollRaw(s)
+                delay(if (ecus || raw) 50 else 300)
                 publishStats(); continue
             }
 
@@ -927,6 +995,7 @@ class ObdManager {
             if (isActive) pollHybrid(s)
             if (isActive && bodyWanted(s)) bodyReader.poll(s)
             if (isActive && carWanted(s)) carReader.poll(s)
+            if (isActive) pollRaw(s)
             if (failures >= 12) {
                 _diagnostics.update { it.copy(lastProblem = tr("Vozilo ne odgovarja na poizvedbe – je kontakt vključen?", "The vehicle does not answer – is the ignition on?")) }
                 delay(1_000)

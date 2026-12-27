@@ -153,7 +153,7 @@ private fun FreezeFrameCard(app: AppServices) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DtcCard(info: DtcInfo, kinds: List<DtcKind>, make: String?) {
+internal fun DtcCard(info: DtcInfo, kinds: List<DtcKind>, make: String?) {
     val ctx = LocalPlatform.current
     var open by rememberSaveable(info.code) { mutableStateOf(true) }
     Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
@@ -172,14 +172,47 @@ private fun DtcCard(info: DtcInfo, kinds: List<DtcKind>, make: String?) {
                 SeverityChip(info.severity)
                 kinds.forEach { KindChip(it) }
             }
-            if (open) {
-                if (!info.detailed) Text(stringResource(R.string.dtc_generic), style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(stringResource(R.string.dtc_causes), fontWeight = FontWeight.Bold)
-                Text(info.causes.get(), style = MaterialTheme.typography.bodyMedium)
-                Text(stringResource(R.string.dtc_fixes), fontWeight = FontWeight.Bold)
-                Text(info.fixes.get(), style = MaterialTheme.typography.bodyMedium)
+            info.danger?.let { Notice(it.get(), if (info.severity == DtcSeverity.HIGH) NoticeKind.DANGER else NoticeKind.WARN) }
+            if (open) DtcDetails(info)
+            OutlinedButton(onClick = { ctx.webSearch(DtcLibrary.searchQuery(info.code, make, Lang.current == AppLanguage.SL)) }) {
+                Icon(Icons.Filled.Search, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.dtc_search))
             }
+        }
+    }
+}
+
+/** Vzroki, nasvet in izvor razlage – enako za motor in vse druge krmilnike (FS-DTC-11). */
+@Composable
+internal fun DtcDetails(info: DtcInfo) {
+    info.failure?.let { Text(stringResource(R.string.dtc_failure, it.get()), style = MaterialTheme.typography.bodyMedium) }
+    Text(stringResource(R.string.dtc_causes), fontWeight = FontWeight.Bold)
+    Text(info.causes.get(), style = MaterialTheme.typography.bodyMedium)
+    Text(stringResource(R.string.dtc_fixes), fontWeight = FontWeight.Bold)
+    Text(info.fixes.get(), style = MaterialTheme.typography.bodyMedium)
+    info.source.label?.let { Text(it.get(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+}
+
+/** Koda drugega krmilnika: pomen, nujnost in opozorilo vedno vidni, vzroki in nasvet na dotik. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun DtcLine(code: String, make: String?) {
+    val ctx = LocalPlatform.current
+    val info = remember(code, make, Lang.current) { DtcLibrary.explain(code, make) }
+    var open by rememberSaveable(code) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(code, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text(info.title.get(), style = MaterialTheme.typography.bodyMedium)
+            }
+            Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, stringResource(R.string.dtc_causes))
+        }
+        SeverityChip(info.severity)
+        info.danger?.let { Notice(it.get(), if (info.severity == DtcSeverity.HIGH) NoticeKind.DANGER else NoticeKind.WARN) }
+        if (open) {
+            DtcDetails(info)
             OutlinedButton(onClick = { ctx.webSearch(DtcLibrary.searchQuery(info.code, make, Lang.current == AppLanguage.SL)) }) {
                 Icon(Icons.Filled.Search, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))

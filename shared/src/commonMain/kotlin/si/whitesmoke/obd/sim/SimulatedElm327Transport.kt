@@ -1,6 +1,7 @@
 package si.whitesmoke.obd.sim
 
 import si.whitesmoke.obd.obd.car.CarFamily
+import si.whitesmoke.obd.obd.control.ControlFamily
 import si.whitesmoke.obd.obd.vin.VinDecoder
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -35,6 +36,8 @@ class SimulatedElm327Transport(
     private val stn: Boolean = false,
     /** znamka, po kateri odgovarjajo krmilniki (FS-KRM); privzeto po VIN, mešani demo kot Ford */
     carFamily: CarFamily? = if (car == DemoCar.MIXED) CarFamily.FORD else CarFamily.of(car.vin?.let { VinDecoder.decode(it).make }),
+    /** VIN, ki ga avto pošlje (preizkusi znamk brez lastnega izmišljenega vozila) */
+    private val vin: String? = car.vin,
 ) : ChannelTransport() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -67,6 +70,11 @@ class SimulatedElm327Transport(
     /** razširjeni naslov (ATCEA) */
     private var ext: String? = null
     val carData = SimCar(carFamily, car.electric)
+    val raw = SimRaw(si.whitesmoke.obd.obd.raw.RawFamily.of(carFamily?.makes?.first() ?: if (car.toyota) "toyota" else null))
+    /** ukazi za funkcije vozila (FS-UPR) */
+    val control = SimControl(ControlFamily.of(vin?.let { VinDecoder.decode(it).make }))
+    /** hitrost, ki jo avto pošlje na 010D: null = po simulaciji, −1 = je ne pošlje */
+    var speedOverride: Int? = null
     /** false = poceni klon, ki razširjenega naslova (ATCEA) ne pozna */
     var extendedSupported = true
     /** dodatni izmišljeni krmilniki za preizkuse: »naslov« ali »naslov/razširjeni« → kode; delujejo tudi na 29-bitnem CAN */
@@ -123,6 +131,7 @@ class SimulatedElm327Transport(
             cmd.startsWith("ATCRA") || cmd == "ATAR" || cmd.startsWith("ATFCS") || cmd.startsWith("ATCP") -> return listOf("OK")
         }
         header?.let { h -> return answerEcu(h, cmd) }
+        if (cmd == "010D") speedOverride?.let { return if (it < 0) listOf("NO DATA") else listOf(fmt(listOf(0x41, 0x0D, it))) }
         if (car.protocol != "A6" && cmd == "ATDPN") return listOf(car.protocol)
         // Mode 09 (podatki o krmilniku) in Mode 06 (samopreverjanja) – SimDiagnostics
         if (cmd.startsWith("06") || (cmd.startsWith("09") && cmd != "0902")) {
@@ -150,10 +159,10 @@ class SimulatedElm327Transport(
                 }
                 return (listOf(resp, codes.size) + codes.flatMap { listOf(it.first, it.second) }).let { if (car.protocol == "A6") multi(it) else listOf(fmt(it)) }
             }
-            cmd == "0902" && car.vin == null -> return listOf("NO DATA")
+            cmd == "0902" && vin == null -> return listOf("NO DATA")
             cmd == "0902" -> {
                 // izmišljen VIN, večokvirni odgovor CAN kot pri pravem vozilu
-                val b = listOf(0x49, 0x02, 0x01) + car.vin!!.map { it.code }
+                val b = listOf(0x49, 0x02, 0x01) + vin!!.map { it.code }
                 return listOf(b.size.hex(3)) + (listOf(b.take(6)) + b.drop(6).chunked(7)).mapIndexed { i, c -> (i % 16).hex(1) + ":" + (if (spaces) " " else "") + fmtRaw(c) }
             }
             cmd.length == 6 && cmd.startsWith("02") && cmd.endsWith("00") -> return freeze(cmd.substring(2, 4).toInt(16))
@@ -193,6 +202,7 @@ class SimulatedElm327Transport(
     /** Odgovori izbranega krmilnika (Toyota): Mode 22, napake, brisanje. */
     private fun answerEcu(h: String, cmd: String): List<String> {
         if (!cmd.startsWith("AT")) sentTo += "$h $cmd"
+        if (!ms) control.answer(h, ext, cmd)?.let { return multi(it) }
         if (cmd == "19020D") moduleCodes[h + (ext?.let { "/$it" } ?: "")]?.takeIf { !ms }?.let { codes ->
             return multi(listOf(0x59, 0x02, 0xFF) + codes.flatMap { listOf(it.first, it.second, 0x00, 0x09) })
         }
@@ -200,10 +210,22 @@ class SimulatedElm327Transport(
         // ostali izmišljeni krmilniki imajo prednost; podatki po znamki (FS-KRM) dopolnijo, česar ti ne poznajo
         val known = if (ext == null) answerKnown(h, cmd) else listOf("NO DATA")
         if (!car.protocol.startsWith("A6") || ms || (known != listOf("NO DATA") && !known.first().replace(" ", "").startsWith("7F"))) return known
-        return carData.answer(h, ext, cmd)?.let(::multi) ?: known
+        if (car.olderHybrid && h in setOf("7D2", "747", "700", "701")) return known // novejših naslovov v tem avtu ni
+        return (carData.answer(h, ext, cmd) ?: raw.answer(h, ext, cmd))?.let(::multi) ?: known
     }
 
     private fun answerKnown(h: String, cmd: String): List<String> {
+        if (car.olderHybrid) return when {
+            h == "7E2" && cmd.length == 4 && cmd.startsWith("21") -> {
+                val lid = cmd.substring(2).toInt(16)
+                multi(toyota.answer21(lid)?.let { listOf(0x61, lid) + it } ?: listOf(0x7F, 0x21, 0x12))
+            }
+            // starejši zapis kod (KWP) na zavornem krmilniku; naslovov 7D2 in 747 v tem avtu ni
+            h == "7B0" && cmd == "13" -> multi(listOf(0x53, 2, 0x52, 0x14, 0x52, 0x53))
+            h in setOf("7B0", "7C0", "7C4", "780", "7E0", "7E2") && cmd.startsWith("19") -> multi(listOf(0x7F, 0x19, 0x11))
+            h in setOf("7C0", "7C4", "780") && cmd == "13" -> multi(listOf(0x53, 0))
+            else -> listOf("NO DATA")
+        }
         if (!car.toyota || h !in TOYOTA_HEADERS) {
             if (!car.protocol.startsWith("A6")) return listOf("NO DATA")
             if (!car.toyota) modules.answer(h, cmd, ms)?.let { return multi(it) }

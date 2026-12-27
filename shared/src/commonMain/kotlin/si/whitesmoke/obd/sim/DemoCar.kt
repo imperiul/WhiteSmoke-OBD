@@ -19,6 +19,8 @@ enum class DemoCar(
     val pids: Set<Int>,
     /** motor na kompresijski vžig (PID 01, bajt B, bit 3) – tudi pri vozilih, ki PID 51 ne pošljejo */
     val diesel: Boolean = fuelCode == 4,
+    /** hibrid Toyota / Lexus pred TNGA: krmilnik 7E2 z Mode 21 namesto 7D2 z Mode 22 */
+    val olderHybrid: Boolean = false,
 ) {
 
     MIXED(VehicleSimulator.DEMO_VIN, "A6", toyota = true, ev = true, body = true, pids = TURBO_PETROL),
@@ -30,6 +32,8 @@ enum class DemoCar(
     HYBRID("SB1DEMXE0RE000001", "A6", toyota = true, fuelCode = 17, pids = NA_PETROL + setOf(0x51, 0x5B)),
     /** električno vozilo (Kia e-Niro) – brez motorja z notranjim izgorevanjem */
     EV("KNADEMXE0RE000001", "A6", ev = true, body = true, fuelCode = 8, pids = setOf(0x01, 0x0D, 0x31, 0x33, 0x42, 0x46, 0x51, 0x5B, 0xA6)),
+    /** Lexus CT 200h (2011): hibrid starejše generacije s kodama zavor C1214 in C1253 (primer lastnika, 27. 12. 2026) */
+    CT200H("JTHDEMXE0B0000001", "A6", toyota = true, fuelCode = 17, pids = NA_PETROL + setOf(0x51, 0x5B), olderHybrid = true),
     /** Toyota Avensis 2.2 D-4D (2009): dizel brez AdBlue, Toyotini krmilniki (ABS/VSC) berljivi */
     AVENSIS("SB1BR56L09E000001", "A6", toyota = true, fuelCode = 4, pids = DIESEL_PIDS - setOf(0x85, 0x8B, 0x65)),
     /** star bencinar brez CAN in brez VIN (Opel Astra 2003) s poceni adapterjem */

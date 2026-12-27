@@ -41,7 +41,7 @@ class Elm327Session(
     @Volatile var resyncCount = 0L
         private set
 
-    suspend fun execute(command: String, timeoutMs: Long, permit: ClearPermit? = null): ElmReply = mutex.withLock {
+    suspend fun execute(command: String, timeoutMs: Long, permit: WritePermit? = null): ElmReply = mutex.withLock {
         CommandPolicy.requireAllowed(command, permit, header)
         if (awaitingPrompt) absorbLatePrompt()
         // zavrzi zaostale bajte prejšnjega odgovora

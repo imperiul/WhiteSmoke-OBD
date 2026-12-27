@@ -1,6 +1,6 @@
 # WhiteSmoke OBD – user guide
 
-> This guide covers version 2.2.0. New in this version: the most likely root cause of several faults (6.1), fault codes from all control units for every known make, data from the second bus (MS-CAN) on Ford and Mazda with a capable adapter. New in 2.1.9: data from several control units – mileage check, tyres, 12 V battery, oil,
+> This guide covers version 2.2.2. New in this version: car functions and settings (7.7), explanations and safety warnings for over 14,000 fault codes (6.2), older Toyota and Lexus hybrids (7.2), all publicly known data of your make (7.6). New in 2.2.0: the most likely root cause of several faults (6.1), fault codes from all control units for every known make, data from the second bus (MS-CAN) on Ford and Mazda with a capable adapter. New in 2.1.9: data from several control units – mileage check, tyres, 12 V battery, oil,
 > engine, gearbox and more (7.5).
 
 ## 1. What is WhiteSmoke OBD
@@ -10,8 +10,8 @@ data from your car and show it in the language of your choice (English, German, 
 Polish or Slovenian): engine speed, vehicle speed, engine temperature, battery voltage, fuel consumption and much more.
 Every value has a short explanation of what it means and which values are normal.
 
-> **What the app does:** it **reads** data from the vehicle – it does not code anything and does not change vehicle
-> settings. The only exception is **clearing trouble codes** (Diagnosis → Clear codes), which you start yourself after a
+> **What the app does:** it **reads** data from the vehicle – on its own it changes nothing in the
+> vehicle. Only you send commands, after confirming: experimental car functions (7.7) and **clearing trouble codes** (Diagnosis → Clear codes), which you start yourself after a
 > double confirmation and **at your own risk**. Clearing turns the warning light off but does not fix the cause of the
 > fault (see 6.4).
 
@@ -22,7 +22,7 @@ Every value has a short explanation of what it means and which values are normal
 This section describes Android. For the **iPhone**, see chapter 11. Step-by-step instructions for both, with
 screens to expect and troubleshooting, are also in `INSTALL.md` on the project's GitHub page.
 
-1. Download `WhiteSmokeOBD-2.2.0-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
+1. Download `WhiteSmokeOBD-2.2.2-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
    cloud …).
 2. Open it. The phone asks you to allow "Install unknown apps" for the app you opened the file with (e.g. Files) –
    allow it.
@@ -399,6 +399,9 @@ Diagnosis → **Faults** → **Read codes**. For every code (e.g. P0420) you see
 - a **Search the web** button that opens the phone's browser with a search for the code and the vehicle make. There you
   can also use an online AI assistant. The app itself sends nothing when looking up faults.
 
+The app knows more than 14,000 codes, including those of individual makes. Codes that concern the brakes, steering, airbags, high voltage or
+another important system also carry a **safety warning**. If the meaning of a code is not publicly known, the app says so instead of guessing.
+
 > **Warning:** the explanations are general and may not be correct for your vehicle. They are not a diagnosis and do
 > not replace a workshop. If the engine light is flashing, the engine is overheating or the brakes are affected, stop
 > in a safe place.
@@ -434,8 +437,7 @@ misfires as bars per cylinder. This often shows a problem before the engine ligh
 
 ### 6.4 Clear codes
 
-Diagnosis → **Clear codes**. This is the **only action that changes anything in the vehicle** (the generic OBD2 command
-"Mode 04"; everything else only reads).
+Diagnosis → **Clear codes**. This **sends a command to the vehicle** (the generic OBD2 command "Mode 04").
 
 > **Warning – at your own risk.** Clearing **does not fix the cause**. If the fault is still there, the code and the
 > light come back. Do not clear codes before a workshop visit – the mechanic loses the data needed to find the cause.
@@ -527,7 +529,7 @@ What the car does not send is not shown.
 | Mercedes-Benz | EQA, EQB, EQC |
 | Honda | CR-V, Accord, Civic, HR-V, Jazz e:HEV |
 | Mitsubishi | Outlander PHEV, Eclipse Cross PHEV |
-| Toyota / Lexus | hybrids from about 2019 (worked out on the Corolla Hybrid) |
+| Toyota / Lexus | hybrids from about 2019 (worked out on the Corolla Hybrid); older hybrids from about 2009 to 2017, e.g. CT 200h (not yet confirmed on a real car) |
 
 What is shown depends on the model and year. Other makes show only the basic data required by the OBD2 standard. **Tesla and BMW
 i3 are not supported.**
@@ -544,7 +546,7 @@ i3 are not supported.**
 ### 7.4 Vehicle functions
 
 Tap **Vehicle functions** on My view (it appears shortly after connecting, and only if your car sends this data) to see lights, indicators, doors, locking, seat belts, heating and climate – as far as your
-car sends them. The app only reads; it switches nothing on or off. The data is **experimental**.
+car sends them. This screen only reads; to switch things, see 7.7. The data is **experimental**.
 
 | Make | What may be shown |
 |---|---|
@@ -588,6 +590,35 @@ the full list; the first check can take a minute or more.
 
 Every make and model sends a different set. BMW, MINI and the tyre pressures of Toyota and Subaru need an adapter with special addressing, which some
 cheap adapters lack. The data is **experimental**; the app only reads it and cannot change the mileage. If something is missing, make a report at the bottom of the screen.
+
+### 7.6 All car data
+
+**Sensors → All car data → Find all data.** The app asks the control units for all publicly known data of your make and shows everything the car
+answers. The search takes a few minutes, longer with a slow adapter; do it while parked with the ignition on. Next time the app reads only
+what it has already found on this car.
+
+You can search by name or show **Confirmed only**. **Unconfirmed** means that the meaning or the number may be wrong on your car. The app does
+not use these values for warnings. It only reads.
+
+### 7.7 Car functions and settings (experimental)
+
+**Vehicle → Car functions and settings.** This screen **sends commands to the car**. It appears only for makes with publicly known commands.
+
+| Make | What is possible | Documented for |
+|---|---|---|
+| Toyota, Lexus | lock, unlock (all or driver only), boot | Prius Alpha 2011, Prius Plug-in 2014 |
+| Hyundai, Kia, Genesis | lock, unlock, boot, indicators, mirrors | Soul EV, e-Niro, Kona EV, Ioniq 5 |
+| Nissan, Infiniti | lock, unlock, horn, low beam, buzzer | Leaf up to 2017; Almera N18 unlock only |
+| Renault | lock, unlock | Kangoo Z.E. |
+| smart | lock, unlock, boot, indicators and 9 permanent settings (lock beep and boot by remote, automatic lights …) | EQ fortwo / forfour (453) |
+| Chevrolet, Opel, Vauxhall, Cadillac, Buick, GMC | lock, unlock, parking lights, cabin light | Volt / Ampera, Bolt / Ampera-e |
+
+1. The car must stand still with the ignition on. **Keep the key with you, outside the car.**
+2. Tick **I understand**, choose an action and confirm with **Send**.
+3. Check on the car that the right thing happened. On other models a command may not work, or lock and unlock may be swapped.
+
+Read permanent settings first; the app remembers the original value. It sends no commands while driving. It does not touch the brakes,
+airbags, ignition or seat belt warnings, and does not register new keys.
 
 ## 8. Settings
 

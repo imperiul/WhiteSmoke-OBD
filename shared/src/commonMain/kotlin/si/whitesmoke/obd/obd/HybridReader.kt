@@ -9,6 +9,7 @@ import si.whitesmoke.obd.obd.elm.Elm327Session
 import si.whitesmoke.obd.obd.elm.ElmResponseParser
 import si.whitesmoke.obd.obd.elm.ElmStatus
 import si.whitesmoke.obd.obd.ev.CurrentSign
+import si.whitesmoke.obd.obd.ev.HvCatalog
 import si.whitesmoke.obd.obd.ev.HvChoice
 import si.whitesmoke.obd.obd.ev.HvCommand
 import si.whitesmoke.obd.obd.ev.HvDecoder
@@ -103,7 +104,7 @@ internal class HybridReader(
     fun powerReadable(bus: EcuBus): Boolean {
         val c = hvChoice ?: return false
         if (!canRead(bus)) return false
-        if (!c.toyota) return hvActive != null
+        if (!c.toyota || hvActive != null) return hvActive != null
         val d = _data.value
         if (d != null && ToyotaHybridCatalog.powerHybrid.all { it in d.unsupported }) return false
         return d?.responding == true || 0x5B in supported()
@@ -119,6 +120,8 @@ internal class HybridReader(
     private val hvMisses = concurrentMap<String, Int>()
     private val hvSign = CurrentSign()
     private var hvNextProbeMs = 0.0
+    /** Toyota / Lexus: ali je po povezavi že preverjeno, kateri zapis vozilo uporablja (novejši 7D2 ali starejši 7E2) */
+    private var toyotaTried = false
 
     /** Katera znamka in pogon se berejo (izbere vmesnik po profilu vozila, HvChooser). */
     fun setChoice(c: HvChoice?) {
@@ -130,7 +133,7 @@ internal class HybridReader(
     fun reset() {
         _data.value = null
         misses.clear(); resistance.clear(); balance = null; hvMisses.clear(); hvSign.clear(); test = null; _test.value = null
-        hvActive = null; hvNextProbeMs = 0.0; lastSlowMs = 0.0
+        hvActive = null; hvNextProbeMs = 0.0; lastSlowMs = 0.0; toyotaTried = false
     }
 
     /** čas in moč baterije iz zadnjega kroga [readHv]; null = napetost ali tok v tem krogu nista prišla */
@@ -192,6 +195,33 @@ internal class HybridReader(
         _data.value = HybridData(noResponse = true)
     }
 
+    /**
+     * Hibridi Toyota / Lexus pred platformo TNGA (npr. CT 200h, Prius do 2015) na naslovu 7D2 molčijo: podatke pošilja
+     * krmilnik 7E2 v starejšem zapisu. Preveri se enkrat na povezavo (FS-TOY-11).
+     */
+    private suspend fun pickToyota(bus: EcuBus, choice: HvChoice) {
+        toyotaTried = true
+        val newer = bus.withEcu(ToyotaEcu.HYBRID) { s ->
+            // vsak odgovor, tudi zavrnitev, pove, da krmilnik na tem naslovu je
+            listOf(ToyotaHybridCatalog.SOC, ToyotaHybridCatalog.HV_POWER).any { did ->
+                val b = ElmResponseParser.frameBytes(s.execute(ToyotaHybridCatalog.command(did), 1_000).lines)
+                ToyotaHybridDecoder.payload(b, did) != null || ToyotaHybridDecoder.negative(b, 0x22) != null
+            }
+        } ?: false
+        if (newer) return
+        for (v in choice.variants) {
+            val d = readHv(bus, v, v.fast.filter { it.ecu != null }.take(2), HybridData())
+            if (hvChoice != choice) return
+            hvMisses.clear()
+            if (HvDecoder.confirms(d)) {
+                hvActive = v
+                _data.value = d.copy(variant = v.id, responding = true)
+                bus.log(tr("Hibrid: vozilo uporablja starejši zapis (${v.id})", "Hybrid: the vehicle uses the older format (${v.id})"))
+                return
+            }
+        }
+    }
+
     private suspend fun pollHv(bus: EcuBus, choice: HvChoice, powerOnly: Boolean) {
         val now = nanoTime() / 1e6
         if (now - lastMs < INTERVAL_MS) return
@@ -210,10 +240,12 @@ internal class HybridReader(
             if (hvSign.inverted) d = d.copy(hvCurrent = -a)
             resistance.add(u, d.hvCurrent ?: a)
         }
+        val rpm = d.motorRpm; val nm = d.motorTorque
+        if (rpm != null && nm != null && v.fast.any { c -> c.fields.any { it.key == HvKey.TORQUE } }) power?.addMotor(now, rpm, nm)
         freshPower?.let { (t, kw) -> power?.addBattery(t, if (hvSign.inverted) -kw else kw) }
         // vsi osnovni ukazi so utihnili (kontakt izključen, drugo vozilo) – ponovno prepoznavanje
         if (v.fast.all { (hvMisses[v.id + it.cmd + it.ecu?.header] ?: 0) >= ObdManager.NO_DATA_LIMIT }) {
-            hvActive = null; hvMisses.clear(); hvNextProbeMs = now + PROBE_RETRY_MS
+            hvActive = null; hvMisses.clear(); hvNextProbeMs = now + PROBE_RETRY_MS; toyotaTried = false
             _data.value = HybridData(noResponse = true)
             return
         }
@@ -248,7 +280,10 @@ internal class HybridReader(
 
     /** En krog branja; [powerOnly] = le moč baterije in elektromotor (graf in rekord navora in moči), brez počasnih podatkov. */
     suspend fun poll(bus: EcuBus, powerOnly: Boolean = false) {
-        hvChoice?.let { if (!it.toyota) { pollHv(bus, it, powerOnly); return } }
+        hvChoice?.let {
+            if (it.toyota && !toyotaTried) pickToyota(bus, it)
+            if (!it.toyota || hvActive != null) { pollHv(bus, it, powerOnly); return }
+        }
         val now = nanoTime() / 1e6
         if (now - lastMs < INTERVAL_MS) return
         lastMs = now
@@ -323,6 +358,13 @@ internal class HybridReader(
         sb.appendLine("WhiteSmoke OBD – Toyota capture")
         sb.appendLine("adapter: ${bus.info.version} · protocol: ${bus.info.protocolCode} ${bus.info.protocolName}")
         vehicle?.let { sb.appendLine("vehicle: ${it.make ?: "?"} ${it.modelYear ?: ""}") }
+        // starejši zapis (7E2, Mode 21) – brez njega poročilo z vozil pred TNGA ne bi povedalo ničesar
+        HvCatalog.toyotaOlder.commands.filter { it.ecu != null }.groupBy { it.ecu }.forEach { (ecu, list) ->
+            sb.appendLine("== ${ecu!!.header} → ${ecu.rx}")
+            bus.withHvEcu(ecu) { s ->
+                for (c in list) { val r = s.execute(c.cmd, 1_500); sb.appendLine("${c.cmd}: " + if (r.status == ElmStatus.OK) r.lines.joinToString(" | ") else r.status.name) }
+            }
+        }
         val total = ToyotaHybridCatalog.allowed.values.sumOf { it.size }
         var done = 0
         for ((ecu, dids) in ToyotaHybridCatalog.allowed) {

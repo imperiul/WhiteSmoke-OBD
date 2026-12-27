@@ -178,6 +178,8 @@ fun SettingsScreen(app: AppServices, openTerminal: () -> Unit) {
             Text(stringResource(R.string.whats_new_text), style = MaterialTheme.typography.bodySmall)
             Text(stringResource(R.string.licenses_title), fontWeight = FontWeight.Bold)
             Text(stringResource(R.string.licenses_text), style = MaterialTheme.typography.bodySmall)
+            si.whitesmoke.obd.ui.components.ObdbCredit(app)
+            Text(si.whitesmoke.obd.ui.components.DataSources.MIT, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

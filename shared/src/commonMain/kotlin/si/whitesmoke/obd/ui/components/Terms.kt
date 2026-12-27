@@ -41,7 +41,8 @@ import si.whitesmoke.obd.ui.components.Button
 object Terms {
     /** 3 = 2.0.0: brisanje napak (točka 7) – spremenjene pogoje je treba ponovno sprejeti */
     /** 4 = 2.1.0: brisanje napak drugih krmilnikov in napredni podatki Toyota (točka 7, odločitev 8. 12. 2026) */
-    const val VERSION = 5
+    /** 6 = 2.2.2: preizkusni ukazi vozilu (točka 7, zahteva lastnika 27. 12. 2026) */
+    const val VERSION = 6
 
     /** Jeziki, v katerih so pogoji vedno prikazani – slovensko besedilo prevlada. */
     val LANGUAGES = listOf("en", "sl")

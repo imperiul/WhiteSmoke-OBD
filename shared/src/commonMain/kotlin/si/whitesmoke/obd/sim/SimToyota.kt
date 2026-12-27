@@ -113,6 +113,36 @@ class SimToyota(private val vehicle: VehicleSimulator, private val clock: () -> 
         }
     }
 
+    /** Starejši hibrid (7E2, Mode 21): podatki brez »61 LID« ali null. */
+    fun answer21(lid: Int): List<Int>? = lock.withLock {
+        lastQuery = clock()
+        update()
+        val i = powerKw * 1000 / 210
+        val v = 212.0 - i * 0.35
+        val kmh = vehicle.kmh()
+        val rpm = kmh * 78
+        val torque = if (rpm > 50) (powerKw * 9549 / rpm).coerceIn(-150.0, 200.0) else 0.0
+        fun w(x: Double) = x.roundToInt().let { listOf((it shr 8) and 0xFF, it and 0xFF) }
+        fun t(x: Double) = (x + 40).roundToInt()
+        when (lid) {
+            0x61 -> listOf(t(inverterT + 6), t(20.0), t(inverterT + 15)) + w(32_768 + if (engineOn) 3200.0 else -kmh * 60)
+            0x62 -> listOf(t(inverterT + 4), t(20.0), t(inverterT + 12)) + w(rpm + 32_768)
+            0x67 -> w(((if (engineOn) -18.0 else 0.0) + 4_096) * 8) + w(4_096.0 * 8) + listOf(0)
+            0x68 -> w((torque + 4_096) * 8) + w((torque + 4_096) * 8) + listOf(0)
+            0x70 -> listOf(t(inverterT - 3), t(20.0), t(inverterT + 5), 0)
+            0x71 -> listOf(t(inverterT), t(20.0), t(inverterT + 5), 0)
+            0x74 -> listOf(t(inverterT + 1), t(inverterT), t(20.0), t(inverterT + 6), 0) + w(v * 2) + w((if (kmh > 2) 600.0 else v) * 2)
+            0x75 -> listOf(0x10) + w(3200.0) + listOf(t(inverterT - 6))
+            // 14 blokov po 12 celic; blok 5 je rahlo šibkejši
+            0x81 -> (0 until 14).flatMap { n -> w((v / 14 - if (n == 4) 0.12 + max(0.0, i) * 0.003 else 0.0) * 65_535 / 80) }
+            0x87 -> listOf(batteryT - 3, batteryT, batteryT + 2.4, batteryT - 0.6).flatMap { w((it + 50) * 65_535 / 255.9) }
+            0x8E -> listOf(if (batteryT > 30) 40 else 0, 0)
+            0x95 -> (0 until 14).map { if (it == 4) 34 else 20 + it % 3 }
+            0x98 -> w((i + 327.68) * 100) + listOf(0, 178, 60, 120, 160, 80)
+            else -> null
+        }
+    }
+
     /** Odgovor na branje napak (19020D / 13 / 03) za krmilnik [header]; null = ne pozna ukaza. */
     fun answerCodes(header: String, cmd: String): List<Int>? = lock.withLock {
         when {

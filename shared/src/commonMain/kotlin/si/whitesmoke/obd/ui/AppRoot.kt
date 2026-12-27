@@ -92,8 +92,12 @@ enum class Tab(val label: Int, val icon: ImageVector, val inBar: Boolean = true)
     BODY(R.string.body_title, AppIcons.Car, inBar = false),
     // podatki več krmilnikov: kilometri, pnevmatike, olje … (FS-KRM-03)
     CARDATA(R.string.car_title, AppIcons.Car, inBar = false),
+    // vsi javno znani podatki znamke (FS-VSE-04); odpre se s kartice na zavihku Senzorji
+    ALLDATA(R.string.raw_title, AppIcons.Chart, inBar = false),
     // servisna knjižica in dnevnik DPF (FS-SRV-01); odpre se iz zavihka Vozilo
     SERVICE(R.string.srv_title, AppIcons.Tune, inBar = false),
+    // upravljanje funkcij vozila (FS-UPR-01); odpre se iz zavihka Vozilo
+    CONTROL(R.string.ctl_title, AppIcons.Tune, inBar = false),
     // terminal za ukaze (FS-TRM-01); odpre se iz Nastavitev
     TERMINAL(R.string.term_title, AppIcons.Pulse, inBar = false),
 }
@@ -189,16 +193,18 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
                         if (settings.homeStyle == HomeStyle.CARDS) DashboardScreen(app, { tab = Tab.CONNECTION }, { tab = Tab.DIAGNOSIS }, goHybrid, goBody, goCar)
                         else HomeScreen(app, settings.homeStyle == HomeStyle.COCKPIT, { tab = Tab.CONNECTION }, { tab = Tab.DIAGNOSIS }, goHybrid, goBody, goCar)
                     }
-                    Tab.SENSORS -> SensorsScreen(app)
+                    Tab.SENSORS -> SensorsScreen(app) { beforeSettings = Tab.SENSORS; tab = Tab.ALLDATA }
                     Tab.PERFORMANCE -> PerformanceScreen(app)
                     Tab.DIAGNOSIS -> DiagnosisScreen(app)
-                    Tab.CONNECTION -> ConnectionScreen(app) { beforeSettings = Tab.CONNECTION; tab = Tab.SERVICE }
+                    Tab.CONNECTION -> ConnectionScreen(app, { beforeSettings = Tab.CONNECTION; tab = Tab.CONTROL }) { beforeSettings = Tab.CONNECTION; tab = Tab.SERVICE }
                     Tab.SETTINGS -> SettingsScreen(app) { tab = Tab.TERMINAL }
                     Tab.SERVICE -> ServiceScreen(app)
+                    Tab.CONTROL -> si.whitesmoke.obd.ui.screens.ControlScreen(app)
                     Tab.TERMINAL -> TerminalScreen(app)
                     Tab.HYBRID -> HybridScreen(app)
                     Tab.BODY -> BodyScreen(app)
-                    Tab.CARDATA -> CarScreen(app)
+                    Tab.CARDATA -> CarScreen(app) { tab = Tab.ALLDATA }
+                    Tab.ALLDATA -> si.whitesmoke.obd.ui.screens.AllDataScreen(app)
                 }
             }
         }

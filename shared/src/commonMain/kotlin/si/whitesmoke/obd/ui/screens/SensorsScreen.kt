@@ -72,7 +72,7 @@ import si.whitesmoke.obd.ui.theme.LocalStatus
 
 /** Vsi senzorji – seznam podprtih parametrov z iskalnikom in "+ Na prvo stran" (FS-SEN-01 … -03). */
 @Composable
-fun SensorsScreen(app: AppServices) {
+fun SensorsScreen(app: AppServices, onAll: () -> Unit) {
     val supported by app.obd.supported.collectAsStateWithLifecycle()
     val values by app.obd.values.collectAsStateWithLifecycle()
     val state by app.obd.state.collectAsStateWithLifecycle()
@@ -127,6 +127,7 @@ fun SensorsScreen(app: AppServices) {
                 )
             }
         }
+        if (connected && category == null && query.isBlank()) item(key = "all") { AllDataCard(app, onAll) }
         if (connected && category == null && query.isBlank()) item(key = "battery") { SectionCard { si.whitesmoke.obd.ui.components.BatteryCard(app) } }
         if (connected && category == null && query.isBlank()) item(key = "trip") { SectionCard { TripCard(app) } }
         // navor in moč v živo (FS-NAV-01, FS-NAV-04) – le, če vozilo pošlje navor motorja ali podatke elektromotorja

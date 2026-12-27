@@ -28,6 +28,8 @@ interface AppStore {
     fun addBrake(e: BrakeEvent)
     /** servisna knjižica aktivnega vozila (opomniki med opozorili) */
     val carLog: StateFlow<si.whitesmoke.obd.service.CarLog> get() = kotlinx.coroutines.flow.MutableStateFlow(si.whitesmoke.obd.service.CarLog())
+    /** ukazi, na katere je aktivno vozilo odgovorilo (FS-VSE-03) */
+    fun saveRawKnown(keys: Set<String>) {}
     /** največji navor in moč vožnje (FS-NAV-02); isti [PowerRecord.startMs] = posodobitev */
     fun savePower(r: PowerRecord) {}
 }

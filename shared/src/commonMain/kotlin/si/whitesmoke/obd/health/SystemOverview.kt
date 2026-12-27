@@ -2,6 +2,8 @@ package si.whitesmoke.obd.health
 
 import si.whitesmoke.obd.obd.DtcResult
 import si.whitesmoke.obd.obd.EcuDtc
+import si.whitesmoke.obd.obd.dtc.DtcLibrary
+import si.whitesmoke.obd.obd.dtc.DtcSeverity
 import si.whitesmoke.obd.obd.toyota.ToyotaEcu
 
 /** Sistemi vozila, kot jih pozna voznik (FS-HLT-07) – namesto tehničnih oznak. */
@@ -32,6 +34,7 @@ object SystemOverview {
         }
     }
 
+    private val SAFETY = setOf(CarSystem.BRAKES, CarSystem.AIRBAGS)
     private val COOLING = setOf("P0115", "P0116", "P0117", "P0118", "P0119", "P0125", "P0126", "P0128", "P0217", "P0480", "P0481", "P0482")
 
     private fun systemOf(i: Insight): CarSystem? = when (i.id) {
@@ -42,7 +45,7 @@ object SystemOverview {
         "catalyst", "link-catalyst", "link-dpf", "dpf-regen" -> CarSystem.EXHAUST
         "link-thermostat", "link-thermostat-ok" -> CarSystem.COOLING
         "link-voltage", "link-old-voltage" -> CarSystem.CHARGING
-        "link-chassis", "link-wheel" -> CarSystem.BRAKES
+        "link-chassis", "link-wheel", "link-brakes" -> CarSystem.BRAKES
         "link-gearbox", "link-gearbox-read" -> CarSystem.GEARBOX
         "link-hybrid" -> CarSystem.HYBRID
         "link-fan" -> CarSystem.COOLING
@@ -69,7 +72,8 @@ object SystemOverview {
             val worst = insights.filter { systemOf(it) == s && it.severity > Severity.OK }.maxByOrNull { it.severity }
             val known = if (own != null) ecuResults.none { it == null || (it is EcuDtc.Codes && it.partial) } && ecuResults.any { it is EcuDtc.Codes } else read != null
             val level = when {
-                worst?.severity == Severity.DANGER -> SystemStatus.Level.DANGER
+                // varnostna napaka (zavore, zračne blazine) je nevarnost tudi brez sklepa iz meritev
+                worst?.severity == Severity.DANGER || (s in SAFETY && found.any { DtcLibrary.explain(it, if (toyota) "Toyota" else null).let { e -> e.danger != null && e.severity == DtcSeverity.HIGH } }) -> SystemStatus.Level.DANGER
                 found.isNotEmpty() || worst?.severity == Severity.WARN -> SystemStatus.Level.WARN
                 worst != null -> SystemStatus.Level.INFO
                 !known -> SystemStatus.Level.UNREAD

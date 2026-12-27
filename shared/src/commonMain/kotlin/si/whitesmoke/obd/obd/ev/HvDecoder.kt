@@ -43,10 +43,19 @@ object HvDecoder {
         HvKey.KWH -> 0.1..250.0
         HvKey.AH -> 5.0..500.0
         HvKey.CELL_MAX, HvKey.CELL_MIN -> CELL_V
+        HvKey.TORQUE, HvKey.GEN_TORQUE -> -1000.0..1000.0
+        HvKey.GEN_RPM -> -30_000.0..30_000.0
+        HvKey.GEN_T, HvKey.GEN_INVERTER_T, HvKey.COOLANT_T, HvKey.CONVERTER_T -> -39.0..200.0
+        HvKey.V_BOOST -> 40.0..1000.0
+        HvKey.SOC_MAX, HvKey.SOC_MIN -> 1.0..100.0
+        HvKey.FAN -> 0.0..100.0
+        HvKey.BLOCK_R -> 1.0..254.0
     }
 
     /** smiselna napetost litijeve celice (LFP ali NMC) */
     private val CELL_V = 2.0..4.6
+    /** blok baterije NiMH: 6–18 celic zaporedno */
+    private val BLOCK_V = 5.0..40.0
     private val TEMPS = setOf(HvKey.TEMP, HvKey.TEMP_MAX, HvKey.TEMP_MIN)
 
     fun value(f: HvField, b: IntArray): Double? {
@@ -84,20 +93,33 @@ object HvDecoder {
             capacityAh = one(HvKey.AH) ?: d.capacityAh,
             cellMax = one(HvKey.CELL_MAX) ?: d.cellMax,
             cellMin = one(HvKey.CELL_MIN) ?: d.cellMin,
+            motorTorque = one(HvKey.TORQUE) ?: d.motorTorque,
+            genRpm = one(HvKey.GEN_RPM) ?: d.genRpm,
+            genTorque = one(HvKey.GEN_TORQUE) ?: d.genTorque,
+            genT = one(HvKey.GEN_T) ?: d.genT,
+            genInverterT = one(HvKey.GEN_INVERTER_T) ?: d.genInverterT,
+            inverterCoolantT = one(HvKey.COOLANT_T) ?: d.inverterCoolantT,
+            converterT = one(HvKey.CONVERTER_T) ?: d.converterT,
+            voltageBeforeBoost = if (c.fields.any { it.key == HvKey.V_BOOST }) one(HvKey.VOLT) else d.voltageBeforeBoost,
+            voltageAfterBoost = one(HvKey.V_BOOST) ?: d.voltageAfterBoost,
+            socMax = one(HvKey.SOC_MAX) ?: d.socMax,
+            socMin = one(HvKey.SOC_MIN) ?: d.socMin,
+            fanPercent = one(HvKey.FAN) ?: d.fanPercent,
         )
         if (c.fields.any { it.key == HvKey.TEMP }) got.filter { it.first == HvKey.TEMP }.map { it.second }.let { if (it.isNotEmpty()) out = out.copy(batteryTemps = it) }
-        c.cells?.let { out = out.withCells(it.block, cells(it, b)) }
+        if (c.fields.any { it.key == HvKey.BLOCK_R }) out = out.copy(blockResistance = got.filter { it.first == HvKey.BLOCK_R }.map { it.second })
+        c.cells?.let { out = if (it.blocks) out.copy(blocks = cells(it, b)) else out.withCells(it.block, cells(it, b)) }
         return out
     }
 
     /** Napetosti celic; prazna mesta na koncu se izpustijo, nesmisel vmes pa pomeni, da zapis ni pravi – brez celic. */
     fun cells(c: HvCells, b: IntArray): List<Double> {
-        val v = (0 until c.count).map { i -> raw(b, c.bit + i * c.len, c.len, false)?.let { it * c.mul }?.takeIf { it in CELL_V } }.dropLastWhile { it == null }
+        val v = (0 until c.count).map { i -> raw(b, c.bit + i * c.len, c.len, false)?.let { it * c.mul }?.takeIf { it in if (c.blocks) BLOCK_V else CELL_V } }.dropLastWhile { it == null }
         return if (v.any { it == null }) emptyList() else v.filterNotNull()
     }
 
     /** Ali odgovor potrdi različico: smiselna napetost ali napolnjenost nad 0 %. */
-    fun confirms(d: HybridData): Boolean = d.hvVoltage != null || (d.soc ?: 0.0) > 0 || (d.socDisplay ?: 0.0) > 0
+    fun confirms(d: HybridData): Boolean = d.hvVoltage != null || (d.soc ?: 0.0) > 0 || (d.socDisplay ?: 0.0) > 0 || d.socMax != null
 }
 
 /**

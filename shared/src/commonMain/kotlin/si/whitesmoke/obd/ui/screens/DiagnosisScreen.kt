@@ -167,7 +167,7 @@ private fun ReportCard(app: AppServices, insights: List<Insight>) {
                         pdf = app.platform.renderPdf { c -> si.whitesmoke.obd.health.ReportPdf.draw(c, reportDoc(app, insights, ecus, whenText, withVin)) }
                         if (pdf == null) app.platform.toast(si.whitesmoke.obd.i18n.string(R.string.pdf_failed))
                     } else text = VehicleReport.build(app.settings.activeVehicle, app.obd.dtc.value, app.obd.freezeFrame.value,
-                        app.obd.readiness.value, insights, app.obd.values.value, ecus, whenText)
+                        app.obd.readiness.value, insights, app.obd.values.value, ecus, whenText, app.obd.vehicle.value?.make, carSections(app))
                 } finally { busy = false }
             }
         }

@@ -435,6 +435,18 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
         (0 until arr.length()).map { DriveSummary.fromJson(arr.getJSONObject(it)) }
     }.getOrElse { emptyList() }
 
+    /** Vsi podatki (FS-VSE-03): ukazi, na katere je to vozilo že odgovorilo; brez vrednosti in brez osebnih podatkov. */
+    override fun saveRawKnown(keys: Set<String>) { prefs.edit().putString(vk("raw"), keys.joinToString("\n")).apply() }
+    fun rawKnown(): Set<String> = prefs.getString(vk("raw"), null)?.lines()?.filter { it.isNotBlank() }?.toSet().orEmpty()
+
+    /** Prvotne vrednosti spremenjenih nastavitev vozila (FS-UPR-05): »id=vrednost«; prva prebrana ostane, da jo je mogoče vrniti. */
+    fun controlOriginals(): Map<String, Int> = prefs.getString(vk("ctl"), null)?.lines().orEmpty()
+        .mapNotNull { l -> l.split("=").takeIf { it.size == 2 }?.let { (k, v) -> v.toIntOrNull()?.let { k to it } } }.toMap()
+    fun saveControlOriginal(id: String, value: Int) {
+        val m = controlOriginals()
+        if (id !in m) prefs.edit().putString(vk("ctl"), (m + (id to value)).entries.joinToString("\n") { "${it.key}=${it.value}" }).apply()
+    }
+
     // -------------------------------------------------------------------------------- meritve
     override fun addAccel(r: AccelResult) { saveAccel((listOf(r) + _accel.value).take(50)) }
     fun deleteAccel(r: AccelResult) = saveAccel(_accel.value - r)

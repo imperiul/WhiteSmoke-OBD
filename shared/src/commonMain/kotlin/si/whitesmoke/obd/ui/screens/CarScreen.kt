@@ -70,6 +70,7 @@ fun rememberCarFamily(app: AppServices): CarFamily? {
     val vehicle = LocalVehicle.current
     val family = if ((state as? ConnectionState.Connected)?.demo == true && app.obd.demoCar == DemoCar.MIXED) CarFamily.FORD else CarFamily.of(vin?.make) ?: CarFamily.of(vehicle?.make)
     DisposableEffect(family) { app.obd.setCarFamily(family); onDispose { } }
+    rememberRawFamily(app)
     return family
 }
 
@@ -243,7 +244,7 @@ fun CarServiceCard(app: AppServices) {
 
 /** Podatki več krmilnikov (FS-KRM-03). Celoten nabor se bere le, dokler je zaslon odprt; česar avto ne pošlje, ni na zaslonu. */
 @Composable
-fun CarScreen(app: AppServices) {
+fun CarScreen(app: AppServices, onAll: () -> Unit) {
     val state by app.obd.state.collectAsStateWithLifecycle()
     val data by app.obd.car.collectAsStateWithLifecycle()
     val vin by app.obd.vehicle.collectAsStateWithLifecycle()
@@ -271,6 +272,7 @@ fun CarScreen(app: AppServices) {
                 Text(stringResource(R.string.car_missing_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        AllDataCard(app, onAll)
         Notice(stringResource(R.string.car_experimental), NoticeKind.INFO, stringResource(R.string.hyb_experimental_title))
         if (family != null) SectionCard(title = stringResource(R.string.hyb_capture)) {
             Text(stringResource(R.string.car_report_text), style = MaterialTheme.typography.bodySmall)

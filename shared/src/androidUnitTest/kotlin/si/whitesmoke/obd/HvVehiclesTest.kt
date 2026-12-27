@@ -41,7 +41,7 @@ class HvVehiclesTest {
         assertFalse(CommandPolicy.isAllowed("220101"))                  // ne na privzetem naslovu
         assertFalse(CommandPolicy.isAllowed("22F190", null, "7E4"))     // ni v katalogu
         assertFalse(CommandPolicy.isAllowed("22B042", null, "7E4"))     // ukaz drugega krmilnika
-        listOf("ATSH7F0", "ATSH18DA10F1", "ATCP00", "ATCP1F", "ATFCSH7E0", "ATFCSD300001", "ATFCSM2", "ATSP1", "ATSPA6", "ATCRA7F8").forEach {
+        listOf("ATSH7F0", "ATSH18DA10F1", "ATCP00", "ATCP1F", "ATFCSH7F0", "ATFCSD300001", "ATFCSM2", "ATSP1", "ATSPA6", "ATCRA7F8").forEach {
             assertFalse(it, CommandPolicy.isAllowed(it))
         }
     }

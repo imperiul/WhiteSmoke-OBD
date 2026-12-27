@@ -50,6 +50,14 @@ class HealthMonitor(private val obd: ObdManager, private val settings: AppStore)
             combine(obd.state, settings.readAll) { st, all -> st is ConnectionState.Connected && all }
                 .collect { on -> obd.setReadAll(on); obd.setHybridDemand("read-all", on) }
         }
+        // končano iskanje vseh podatkov: odgovori se zapomnijo pri vozilu (v demu ne)
+        scope.launch {
+            var ran = false
+            obd.raw.collect { d ->
+                if (ran && d != null && !d.running && d.searched && d.done == d.total && obd.demoVehicle == null) settings.saveRawKnown(obd.rawKnown)
+                ran = d?.running == true
+            }
+        }
         scope.launch {
             var wasConnected = false
             while (true) {
