@@ -1,5 +1,10 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.LocalDetails
+import si.whitesmoke.obd.ui.components.Detail
+import si.whitesmoke.obd.obd.pid.PidCatalog
+import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.layout.FlowRow
 import si.whitesmoke.obd.ui.components.Basis
 import si.whitesmoke.obd.ui.components.BasisTag
 import si.whitesmoke.obd.ui.components.dataNames
@@ -247,6 +252,11 @@ internal fun InsightCard(i: Insight) {
             i.advice?.let {
                 Text(stringResource(R.string.health_advice), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Text(it.get(), style = MaterialTheme.typography.bodySmall)
+            }
+            val open = LocalDetails.current
+            val sensors = i.keys.mapNotNull { PidCatalog[it] }.distinct()
+            if (sensors.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                sensors.take(6).forEach { d -> AssistChip(onClick = { open(Detail.Sensor(d)) }, label = { Text(d.name.get()) }) }
             }
             i.missing?.let {
                 Text(stringResource(R.string.cause_missing), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)

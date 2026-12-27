@@ -10,6 +10,7 @@ import si.whitesmoke.obd.i18n.L
 import si.whitesmoke.obd.i18n.Lang
 import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.i18n.string
+import si.whitesmoke.obd.measure.PowerRecord
 import si.whitesmoke.obd.measure.Records
 import si.whitesmoke.obd.obd.toyota.HybridHealth
 import si.whitesmoke.obd.service.Days
@@ -75,11 +76,11 @@ internal fun reportDoc(app: AppServices, insights: List<Insight>, ecus: Map<Stri
     val (accel, brakes) = app.settings.resultsOf(v.id)
     val power = app.settings.powerOf(v.id)
     val records = Records.bestAccel(accel).map { ReportRow(runLabel(it.spec.id), Fmt.num(it.timeS, 2) + " s · " + formatDate(it.timestampMs)) } +
-        Records.bestBrake(brakes).map { ReportRow(brakeLabel(it.spec!!), Fmt.num(it.distanceM, 1) + " m · " + formatDate(it.timestampMs)) } +
+        Records.bestBrake(brakes).map { ReportRow(brakeLabel(it.spec), Fmt.num(it.distanceM, 1) + " m · " + formatDate(it.timestampMs)) } +
         listOfNotNull(
-            power.mapNotNull { r -> r.combined?.let { r to it } }.maxByOrNull { it.second.kw }?.let { (r, c) -> ReportRow(string(R.string.tp_total), "${Fmt.num(c.kw, 0)} kW · ${formatDate(r.startMs)}") },
-            power.filter { it.hasEngine }.maxByOrNull { it.kw }?.let { ReportRow(string(R.string.tp_view_engine) + " – " + string(R.string.tp_power), "${Fmt.num(it.kw, 0)} kW · ${formatDate(it.startMs)}") },
-            power.filter { it.hasEngine }.maxByOrNull { it.nm }?.let { ReportRow(string(R.string.tp_view_engine) + " – " + string(R.string.tp_torque), "${Fmt.num(it.nm, 0)} Nm · ${formatDate(it.startMs)}") },
+            PowerRecord.trusted(power.filter { it.combined != null }).mapNotNull { r -> r.combined?.let { r to it } }.maxByOrNull { it.second.kw }?.let { (r, c) -> ReportRow(string(R.string.tp_total), "${Fmt.num(c.kw, 0)} kW · ${formatDate(r.startMs)}") },
+            PowerRecord.trusted(power.filter { it.hasEngine }).maxByOrNull { it.kw }?.let { ReportRow(string(R.string.tp_view_engine) + " – " + string(R.string.tp_power), "${Fmt.num(it.kw, 0)} kW · ${formatDate(it.startMs)}") },
+            PowerRecord.trusted(power.filter { it.hasEngine }).maxByOrNull { it.nm }?.let { ReportRow(string(R.string.tp_view_engine) + " – " + string(R.string.tp_torque), "${Fmt.num(it.nm, 0)} Nm · ${formatDate(it.startMs)}") },
             power.mapNotNull { r -> r.electric?.let { r to it } }.maxByOrNull { it.second.kw }?.let { (r, e) ->
                 ReportRow(string(if (e.fromMotor) R.string.tp_view_motor else R.string.tp_from_battery) + " – " + string(R.string.tp_power), "${Fmt.num(e.kw, 0)} kW · ${formatDate(r.startMs)}") },
             power.mapNotNull { r -> r.electric?.nm?.let { r to it } }.maxByOrNull { it.second }?.let { (r, nm) ->

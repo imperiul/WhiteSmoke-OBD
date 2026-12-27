@@ -10,6 +10,7 @@ import si.whitesmoke.obd.measure.BrakeEvent
 import si.whitesmoke.obd.measure.BrakeSpec
 import si.whitesmoke.obd.measure.Records
 import si.whitesmoke.obd.measure.RunSpec
+import si.whitesmoke.obd.measure.TracePoint
 import si.whitesmoke.obd.measure.customDistance
 import si.whitesmoke.obd.measure.parse
 
@@ -30,6 +31,28 @@ class RecordsTest {
         val s50 = BrakeSpec(50.0, 0.0); val s100 = BrakeSpec(100.0, 0.0)
         val best = Records.bestBrake(listOf(brk(s50, 13.0), brk(s50, 12.2), brk(s100, 45.0), brk(null, 5.0), brk(s50, 3.0, demo = true)))
         assertEquals(listOf(45.0, 12.2), best.map { it.distanceM })
+    }
+
+    /** Poročilo lastnika 27. 12. 2026: samostojna 0–100 = 9,19 s, med meritvijo 0–120 pa 8,87 s – rekord je 8,87 s. */
+    @Test fun partOfLongerRunCountsAsRecord() {
+        val long = AccelResult(RunSpec.custom(0.0, 120.0), 12.0, 120.0, 220.0, 120.0, null, 5.0, 7L, false,
+            listOf(TracePoint(0.0, 0.0), TracePoint(4.0, 60.0), TracePoint(8.87, 100.0), TracePoint(12.0, 120.0)))
+        val best = Records.bestAccel(listOf(acc(RunSpec.ZERO_100, 9.19), long)).associateBy { it.spec.id }
+        assertEquals(8.87, best.getValue("0-100").timeS, 1e-9)
+        assertEquals("0-120", best.getValue("0-100").partOf)
+        assertEquals(12.0, best.getValue("0-120").timeS, 1e-9)
+        assertEquals(8.0, best.getValue("60-120").timeS, 1e-9)
+        assertEquals(null, Records.bestAccel(listOf(acc(RunSpec.ZERO_100, 8.5), long)).first { it.spec.id == "0-100" }.partOf)
+        // demo se ne šteje, tudi kot del daljše meritve ne
+        assertEquals(9.19, Records.bestAccel(listOf(acc(RunSpec.ZERO_100, 9.19), long.copy(demo = true))).single().timeS, 1e-9)
+    }
+
+    @Test fun partOfLongerBrakingCountsAsRecord() {
+        val e = BrakeEvent(100.0, 0.0, 4.0, 55.6, 6.9, 7.0, true, 55.6, 0L, false, listOf(TracePoint(0.0, 100.0), TracePoint(2.0, 50.0), TracePoint(4.0, 0.0)), BrakeSpec(100.0, 0.0))
+        val best = Records.bestBrake(listOf(brk(BrakeSpec(50.0, 0.0), 14.5), e)).associateBy { it.spec.id }
+        assertEquals(50 / 3.6, best.getValue("50-0").distanceM, 0.05)
+        assertEquals("100-0", best.getValue("50-0").partOf)
+        assertEquals(null, best.getValue("100-0").partOf)
     }
 
     @Test fun customDistanceAndParse() {

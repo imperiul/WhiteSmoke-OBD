@@ -1,5 +1,7 @@
 package si.whitesmoke.obd.ui.components
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -116,6 +118,7 @@ fun KeyBarsCard(app: AppServices) {
 @Composable
 private fun WarmUpBanner(s: WarmUp.State, rpm: Double?) {
     val st = LocalStatus.current
+    val open = LocalDetails.current
     // previsoki vrtljaji pri hladnem olju: najpomembnejše opozorilo za voznika
     val over = WarmUp.isOver(rpm, s.maxRpm)
     val (fg, bg) = if (over) st.danger to st.dangerSoft else when (s.phase) {
@@ -125,7 +128,7 @@ private fun WarmUpBanner(s: WarmUp.State, rpm: Double?) {
     }
     val source = stringResource(if (s.fromOil) R.string.warm_oil else R.string.warm_coolant, Fmt.num(s.tempC, 0))
     Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(bg).padding(10.dp),
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(bg).clickable(role = Role.Button) { Detail.pid(if (s.fromOil) 0x5C else PidKeys.COOLANT)?.let(open) }.padding(10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(if (over) Icons.Filled.Warning else if (s.phase == WarmUp.Phase.READY) Icons.Filled.CheckCircle else AppIcons.Snowflake, null, tint = fg, modifier = Modifier.size(24.dp))
@@ -208,7 +211,8 @@ private fun KeyBar(def: PidDef, value: Double?, vehicle: Vehicle?) {
     val tick = MaterialTheme.colorScheme.onSurfaceVariant
     val needle = MaterialTheme.colorScheme.onSurface
     val desc = "${def.name.get()} ${Fmt.value(def, value)} ${def.unit} $label"
-    Column(Modifier.fillMaxWidth().semantics { contentDescription = desc }) {
+    val open = LocalDetails.current
+    Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { open(Detail.Sensor(def)) }.semantics { contentDescription = desc }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(def.name.get(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

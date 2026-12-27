@@ -53,12 +53,12 @@ fun TripCard(app: AppServices, compact: Boolean = false) {
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(Dp(0f))) {
-        if (fuel) KeyValue(stringResource(R.string.trip_avg), s.avgL100?.let { Fmt.num(it, 1) + " L/100 km" } ?: "–", est)
-        KeyValue(stringResource(R.string.trip_distance), Fmt.num(s.distanceKm, 1) + " km", if (s.fuelEstimated || !fuel) Basis.TRIP else null)
+        if (fuel) KeyValue(stringResource(R.string.trip_avg), s.avgL100?.let { Fmt.num(it, 1) + " L/100 km" } ?: "–", est ?: Basis.TRIP)
+        KeyValue(stringResource(R.string.trip_distance), Fmt.num(s.distanceKm, 1) + " km", Basis.TRIP)
         if (!compact) {
             KeyValue(stringResource(R.string.trip_time), formatDuration(s.drivingS))
-            KeyValue(stringResource(R.string.trip_avg_speed), s.avgKmh?.let { Fmt.num(it, 0) + " km/h" } ?: "–")
-            if (fuel) KeyValue(stringResource(R.string.trip_fuel), s.fuelL?.let { Fmt.num(it, 2) + " L" } ?: "–", est)
+            KeyValue(stringResource(R.string.trip_avg_speed), s.avgKmh?.let { Fmt.num(it, 0) + " km/h" } ?: "–", Basis.TRIP)
+            if (fuel) KeyValue(stringResource(R.string.trip_fuel), s.fuelL?.let { Fmt.num(it, 2) + " L" } ?: "–", est ?: Basis.TRIP)
             // strošek vožnje (FS-STR-01): le z vpisano ceno goriva
             if (fuel) log.fuelPrice?.let { price ->
                 KeyValue(stringResource(R.string.cost_drive), s.fuelL?.let { Fmt.num(it * price, 2) + " " + log.currency } ?: "–", Basis.TRIP_COST)

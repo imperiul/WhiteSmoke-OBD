@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -56,7 +57,8 @@ fun BatteryCard(app: AppServices, compact: Boolean = false) {
     val v = s.volts
 
     Text(stringResource(R.string.bat_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-    Text(if (v != null) "${Fmt.num(v, 1)} V" else "– V", fontSize = if (compact) 32.sp else 44.sp, style = Numerals)
+    val open = LocalDetails.current
+    Text(if (v != null) "${Fmt.num(v, 1)} V" else "– V", fontSize = if (compact) 32.sp else 44.sp, style = Numerals, modifier = Modifier.fillMaxWidth().clickable { Detail.pid(PidKeys.ADAPTER_VOLTAGE)?.let(open) })
 
     // glavno stanje: polnjenje (motor teče) ali stanje akumulatorja (motor miruje)
     when {
@@ -80,8 +82,8 @@ fun BatteryCard(app: AppServices, compact: Boolean = false) {
     }
 
     // le, kar je bilo res izmerjeno (FS-UI-15)
-    s.chargingV?.let { KeyValue(stringResource(R.string.bat_charging_v), "${Fmt.num(it, 2)} V") }
-    s.restingV?.let { KeyValue(stringResource(R.string.bat_resting_v), "${Fmt.num(it, 2)} V") }
+    s.chargingV?.let { KeyValue(stringResource(R.string.bat_charging_v), "${Fmt.num(it, 2)} V", detail = Detail.pid(PidKeys.ADAPTER_VOLTAGE)) }
+    s.restingV?.let { KeyValue(stringResource(R.string.bat_resting_v), "${Fmt.num(it, 2)} V", Basis.BATTERY_CHARGE) }
     s.socPercent?.let { KeyValue(stringResource(R.string.bat_charge), "≈ $it %", Basis.BATTERY_CHARGE) }
     s.crankMinV?.let { KeyValue(stringResource(R.string.bat_crank_v),
         "${Fmt.num(it, 1)} V · " + stringResource(when (s.crank) { Crank.OK -> R.string.bat_crank_ok; Crank.WEAK -> R.string.bat_crank_weak; else -> R.string.bat_crank_bad }), Basis.BATTERY_STATE)
@@ -89,7 +91,7 @@ fun BatteryCard(app: AppServices, compact: Boolean = false) {
     if (!compact) {
         PidCatalog[PidKeys.ADAPTER_VOLTAGE]?.let { def ->
             val samples = remember(values[PidKeys.ADAPTER_VOLTAGE]) { app.obd.history(PidKeys.ADAPTER_VOLTAGE, 60_000.0) }
-            if (samples.size >= 2) LiveChart(def, samples, 60_000.0, height = 90.dp)
+            if (samples.size >= 2) LiveChart(def, samples, 60_000.0, height = 90.dp) { open(Detail.Sensor(def)) }
         }
         Text(stringResource(R.string.bat_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

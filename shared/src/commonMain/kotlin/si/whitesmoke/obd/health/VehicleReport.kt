@@ -11,6 +11,7 @@ import si.whitesmoke.obd.obd.dtc.DtcLibrary
 import si.whitesmoke.obd.obd.monitor.Readiness
 import si.whitesmoke.obd.obd.pid.PidCatalog
 import si.whitesmoke.obd.obd.pid.PidKeys
+import si.whitesmoke.obd.obd.pid.PidScale
 import si.whitesmoke.obd.platform.fixed
 
 /**
@@ -73,7 +74,7 @@ object VehicleReport {
         if (warn.isNotEmpty()) section("Opozorila aplikacije (ocena iz meritev)", "App warnings (estimated from readings)",
             warn.map { ReportRow(it.title.get(), it.text.get()) })
         addAll(extra)
-        val shown = PidCatalog.all.filter { !PidKeys.isGps(it.key) && it.key in values }
+        val shown = PidCatalog.all.filter { !PidKeys.isGps(it.key) && it.key in values && it.pid != PidScale.RANGES && it.pid != PidScale.MAF_RANGE }
         if (shown.isNotEmpty()) section("Trenutne vrednosti", "Current values",
             shown.map { d -> ReportRow(d.name.get(), "${values.getValue(d.key).value.fixed(d.decimals)} ${d.unit}") })
     }

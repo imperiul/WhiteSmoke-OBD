@@ -99,6 +99,8 @@ object PidKeys {
     const val ACTUAL_TORQUE = 0x62
     const val REFERENCE_TORQUE = 0x63
     const val FRICTION_TORQUE = 0x8E
+    const val PEDAL = 0x49
+    const val RELATIVE_PEDAL = 0x5A
     fun isDerived(key: Int) = key in 0x1100..0x11FF
 
     /**

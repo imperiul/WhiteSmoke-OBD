@@ -40,7 +40,12 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.i18n.stringResource
@@ -80,6 +85,20 @@ class CombustionParts(
 
 /** Vrednosti ob kolesih; vrstni red: spredaj levo, spredaj desno, zadaj levo, zadaj desno. null = tega kolesa avto ne pošlje. */
 class WheelLabels(val values: List<String?>, val unit: String, val low: List<Boolean> = List(4) { false }, val second: List<String?> = emptyList())
+
+/** Deli slike avta, ki se jih je mogoče dotakniti (FS-DSH-20). */
+enum class PicPart { ENGINE, TURBO, GEARBOX, EXHAUST, FUEL, BATTERY_12V, HV_BATTERY, HV_POWER, MOTOR, GENERATOR, INVERTER, STEERING, BRAKES }
+
+/** Dotakljivo mesto na risbi v njenih enotah, z imenom za bralnik zaslona. */
+class Spot(val x: Float, val y: Float, val name: String, val detail: Detail)
+
+/** Kaj se odpre ob dotiku: deli, kolesa (vrstni red kot [WheelLabels]) in [other] za prazen prostor. */
+class PicTap(val parts: Map<PicPart, Detail> = emptyMap(), val wheels: List<Detail?> = emptyList(), val other: (() -> Unit)? = null) {
+    internal fun spots(vararg at: Triple<PicPart, Pair<Float, Float>, String>) = at.mapNotNull { (p, xy, name) -> parts[p]?.let { Spot(xy.first, xy.second, name, it) } }
+}
+
+/** največja razdalja prsta od dela, da dotik še velja zanj */
+private const val REACH = 46f
 
 internal class Ink(val line: Color, val text: Color, val muted: Color, val hair: Color, val fill: Color, val tyre: Color, val track: Color, val glass: Color, val bad: Color)
 
@@ -226,7 +245,7 @@ private fun Pen.frame(w: WheelLabels?) = with(scope) {
 }
 
 @Composable
-internal fun Sheet(desc: String, speed: Float, modifier: Modifier, wheels: WheelLabels? = null, draw: Pen.() -> Unit) {
+internal fun Sheet(desc: String, speed: Float, modifier: Modifier, wheels: WheelLabels? = null, tap: PicTap = PicTap(), spots: List<Spot> = emptyList(), draw: Pen.() -> Unit) {
     val k = ink()
     val m = rememberTextMeasurer()
     val phase = rememberPhase(speed)
@@ -236,7 +255,22 @@ internal fun Sheet(desc: String, speed: Float, modifier: Modifier, wheels: Wheel
     val height = dy + if (labels == null) 229f else if (second) 266f else 252f
     val names = listOf(R.string.wheel_fl, R.string.wheel_fr, R.string.wheel_rl, R.string.wheel_rr).map { stringResource(it) }
     val spoken = desc + labels?.values.orEmpty().mapIndexedNotNull { i, v -> v?.let { ". " + names[i] + " " + it + " " + labels!!.unit } }.joinToString("")
-    Canvas(modifier.fillMaxWidth().widthIn(max = 560.dp).aspectRatio(W / height).semantics { contentDescription = spoken }) {
+    val open = LocalDetails.current
+    val wheelSpots = listOf(AX_F to 14f, AX_F to 217f, AX_R to 14f, AX_R to 217f).mapIndexedNotNull { i, (x, y) -> tap.wheels.getOrNull(i)?.let { Spot(x, y, names[i], it) } }
+    val all by rememberUpdatedState(spots + wheelSpots)
+    val other by rememberUpdatedState(tap.other)
+    val touch = if (all.isEmpty() && other == null) Modifier else Modifier.pointerInput(dy) {
+        detectTapGestures { p ->
+            val u = size.width / W
+            val hit = all.map { it to hypot(p.x / u - it.x, p.y / u - dy - it.y) }.filter { it.second <= REACH }.minByOrNull { it.second }?.first
+            if (hit != null) open(hit.detail) else other?.invoke()
+        }
+    }
+    Canvas(modifier.fillMaxWidth().widthIn(max = 560.dp).aspectRatio(W / height).then(touch).semantics {
+        contentDescription = spoken
+        // bralnik zaslona: vsak del kot dejanje, ker ga prst na risbi ne najde
+        customActions = all.map { s -> CustomAccessibilityAction(s.name) { open(s.detail); true } }
+    }) {
         Pen(this, size.width / W, m, k, phase, dy).apply { frame(labels); draw() }
     }
 }
@@ -248,7 +282,7 @@ internal fun flowSpeed(kw: Double?, on: Boolean) = if (!on) 0f else 14f + abs(kw
  * MG1 in MG2 sta oznaki iz servisnih priročnikov in se ne prevajata; ob njiju piše, kaj sta (generator, elektromotor).
  */
 @Composable
-fun HybridDiagram(d: HybridData, mode: HybridMode, engineRpm: Double?, kmh: Double?, fuelPct: Double? = null, wheels: WheelLabels? = null, modifier: Modifier = Modifier) {
+fun HybridDiagram(d: HybridData, mode: HybridMode, engineRpm: Double?, kmh: Double?, fuelPct: Double? = null, wheels: WheelLabels? = null, modifier: Modifier = Modifier, tap: PicTap = PicTap()) {
     val c = flowColors()
     val soc by animateFloatAsState(((d.socShown ?: 0.0) / 100).toFloat().coerceIn(0f, 1f), tween(600), label = "soc")
     val engineOn = (engineRpm ?: 0.0) > 400
@@ -262,7 +296,9 @@ fun HybridDiagram(d: HybridData, mode: HybridMode, engineRpm: Double?, kmh: Doub
     val st = LocalStatus.current
     val fuelName = stringResource(R.string.drv_fuel)
     val desc = modeText(mode) + ". " + names[2] + " " + (d.socShown?.let { Fmt.num(it, 0) + " %" } ?: "–")
-    Sheet(desc, flowSpeed(kw, mode != HybridMode.STOPPED), modifier, wheels) {
+    val spots = tap.spots(Triple(PicPart.ENGINE, 156f to 78f, names[0]), Triple(PicPart.GENERATOR, 214f to 78f, names[3]), Triple(PicPart.MOTOR, 277f to 70f, names[4]),
+        Triple(PicPart.INVERTER, 265f to 158f, names[1]), Triple(PicPart.HV_BATTERY, 74f to 152f, names[2]), Triple(PicPart.HV_POWER, 164f to 148f, stringResource(R.string.hyb_power)), Triple(PicPart.FUEL, 66f to 74f, fuelName))
+    Sheet(desc, flowSpeed(kw, mode != HybridMode.STOPPED), modifier, wheels, tap, spots) {
         val drive = mode == HybridMode.EV || mode == HybridMode.ENGINE_AND_MOTOR
         val engine = mode == HybridMode.ENGINE || mode == HybridMode.ENGINE_AND_MOTOR || mode == HybridMode.CHARGING
         val battery = mode == HybridMode.EV || mode == HybridMode.ENGINE_AND_MOTOR || charge
@@ -301,7 +337,7 @@ fun HybridDiagram(d: HybridData, mode: HybridMode, engineRpm: Double?, kmh: Doub
 
 /** Električno vozilo (FS-EV-05): HV baterija v podu – pretvornik – elektromotor na gnani osi; 12 V akumulator spredaj. */
 @Composable
-fun ElectricDiagram(d: HybridData, mode: HybridMode, rearMotor: Boolean, volts: Double?, wheels: WheelLabels? = null, modifier: Modifier = Modifier) {
+fun ElectricDiagram(d: HybridData, mode: HybridMode, rearMotor: Boolean, volts: Double?, wheels: WheelLabels? = null, modifier: Modifier = Modifier, tap: PicTap = PicTap()) {
     val c = flowColors()
     val soc by animateFloatAsState(((d.socShown ?: 0.0) / 100).toFloat().coerceIn(0f, 1f), tween(600), label = "soc")
     val charge = mode == HybridMode.REGEN || mode == HybridMode.CHARGING
@@ -309,7 +345,10 @@ fun ElectricDiagram(d: HybridData, mode: HybridMode, rearMotor: Boolean, volts: 
     val names = listOf(stringResource(R.string.drv_inverter), stringResource(R.string.drv_hv))
     val kw = d.powerKw
     val desc = modeText(mode, true) + ". " + names[1] + " " + (d.socShown?.let { Fmt.num(it, 0) + " %" } ?: "–")
-    Sheet(desc, flowSpeed(kw, mode != HybridMode.STOPPED), modifier, wheels) {
+    val spots = tap.spots(Triple(PicPart.MOTOR, (if (rearMotor) 118f else 282f) to 62f, stringResource(R.string.hyb_motor)), Triple(PicPart.INVERTER, (if (rearMotor) 118f else 282f) to 120f, names[0]),
+        Triple(PicPart.HV_BATTERY, (if (rearMotor) 233f else 161f) to 115f, names[1]), Triple(PicPart.HV_POWER, (if (rearMotor) 170f else 230f) to 62f, stringResource(R.string.hyb_power)),
+        Triple(PicPart.BATTERY_12V, 350f to 151f, "12 V"))
+    Sheet(desc, flowSpeed(kw, mode != HybridMode.STOPPED), modifier, wheels, tap, spots) {
         val active = mode != HybridMode.STOPPED
         val rolling = active && mode != HybridMode.CHARGING
         val back = mode == HybridMode.REGEN
@@ -334,7 +373,7 @@ fun ElectricDiagram(d: HybridData, mode: HybridMode, rearMotor: Boolean, volts: 
 
 /** Motor z notranjim izgorevanjem: rezervoar, turbo, motor, menjalnik, prednja os; izpuh s katalizatorjem (in DPF); 12 V. */
 @Composable
-fun CombustionDiagram(p: CombustionParts, wheels: WheelLabels? = null, modifier: Modifier = Modifier) {
+fun CombustionDiagram(p: CombustionParts, wheels: WheelLabels? = null, modifier: Modifier = Modifier, tap: PicTap = PicTap()) {
     val c = flowColors()
     val st = LocalStatus.current
     val names = listOf(stringResource(R.string.hyb_engine), stringResource(R.string.drv_gearbox), stringResource(R.string.drv_turbo),
@@ -342,7 +381,9 @@ fun CombustionDiagram(p: CombustionParts, wheels: WheelLabels? = null, modifier:
     val gearName = stringResource(R.string.pic_gear)
     val desc = names[0] + (p.rpm?.let { " " + Fmt.num(it, 0) + " /min" } ?: "")
     val speed = if (p.engineOn) 10f + ((p.rpm ?: 800.0) / 120.0).toFloat().coerceAtMost(40f) else 0f
-    Sheet(desc, speed, modifier, wheels) {
+    val spots = tap.spots(Triple(PicPart.ENGINE, 232f to 79f, names[0]), Triple(PicPart.TURBO, 180f to 90f, names[2]), Triple(PicPart.GEARBOX, 282f to 80f, names[1]),
+        Triple(PicPart.EXHAUST, 151f to 166f, if (p.dpf) names[4] else names[3]), Triple(PicPart.FUEL, 126f to 78f, names[5]), Triple(PicPart.BATTERY_12V, 350f to 155f, "12 V"))
+    Sheet(desc, speed, modifier, wheels, tap, spots) {
         val e = c.engine
         // izpuh (le nakazan) od motorja nazaj
         scope.drawPath(path(232f to 104f, 232f to 160f, 20f to 160f), k.muted, style = Stroke(1.5f * u,

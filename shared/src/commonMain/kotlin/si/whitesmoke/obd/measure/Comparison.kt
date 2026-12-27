@@ -47,20 +47,20 @@ data class VehicleResults(val id: String, val name: String, val accel: List<Acce
 object Comparison {
 
     // ------------------------------------------------------------------------------------ ponudba meritev
-    /** Meritve, za katere obstaja rezultat, s številom vozil; prednastavitve tudi, če jih da izrez vsaj dveh vozil. */
-    fun accelTargets(all: List<VehicleResults>): List<Pair<RunSpec, Int>> {
+    /** Meritve, za katere obstaja rezultat, s številom vozil; prednastavitve tudi, če jih da izrez vsaj [min] vozil. */
+    fun accelTargets(all: List<VehicleResults>, min: Int = 2): List<Pair<RunSpec, Int>> {
         val stored = all.flatMap { v -> v.accel.map { it.spec } }.distinctBy { it.id }
         val ids = stored.map { it.id }.toSet()
         return (RunSpec.PRESETS + stored.filter { s -> RunSpec.PRESETS.none { it.id == s.id } }.sortedBy { it.id })
             .map { t -> t to all.count { v -> v.accel.any { accelPart(v, it, t) != null } } }
-            .filter { (t, n) -> n >= 2 || t.id in ids }
+            .filter { (t, n) -> n >= min || t.id in ids }
     }
 
-    fun brakeTargets(all: List<VehicleResults>): List<Pair<BrakeSpec, Int>> {
+    fun brakeTargets(all: List<VehicleResults>, min: Int = 2): List<Pair<BrakeSpec, Int>> {
         val stored = all.flatMap { v -> v.brakes.mapNotNull { it.spec } }.distinct()
         return (BrakeSpec.PRESETS + (stored - BrakeSpec.PRESETS.toSet()).sortedBy { it.fromKmh })
             .map { t -> t to all.count { v -> v.brakes.any { brakePart(v, it, t) != null } } }
-            .filter { (t, n) -> n >= 2 || t in stored }
+            .filter { (t, n) -> n >= min || t in stored }
     }
 
     // ------------------------------------------------------------------------------------ poskusi

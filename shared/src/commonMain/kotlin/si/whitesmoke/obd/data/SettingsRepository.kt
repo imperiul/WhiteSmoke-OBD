@@ -439,6 +439,12 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
     override fun saveRawKnown(keys: Set<String>) { prefs.edit().putString(vk("raw"), keys.joinToString("\n")).apply() }
     fun rawKnown(): Set<String> = prefs.getString(vk("raw"), null)?.lines()?.filter { it.isNotBlank() }?.toSet().orEmpty()
 
+    /** Najdeni neobjavljeni podatki vozila (FS-ISK-06): naslovi, identifikatorji in uporabnikova imena; brez vrednosti, brez VIN. */
+    override fun saveDiscovery(vehicleId: String, text: String) {
+        if (_vehicles.value.any { it.id == vehicleId }) prefs.edit().putString(vk("disc", vehicleId), text).apply()
+    }
+    fun discoveryOf(vehicleId: String): String? = prefs.getString(vk("disc", vehicleId), null)
+
     /** Prvotne vrednosti spremenjenih nastavitev vozila (FS-UPR-05): »id=vrednost«; prva prebrana ostane, da jo je mogoče vrniti. */
     fun controlOriginals(): Map<String, Int> = prefs.getString(vk("ctl"), null)?.lines().orEmpty()
         .mapNotNull { l -> l.split("=").takeIf { it.size == 2 }?.let { (k, v) -> v.toIntOrNull()?.let { k to it } } }.toMap()
@@ -474,6 +480,8 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
             r.curve.forEach { c.put(JSONArray().put(it.rpm).put(it.nm).put(it.kw)) }
             arr.put(JSONObject().put("ts", r.startMs).put("kw", r.kw).put("kwRpm", r.kwRpm).put("nm", r.nm).put("nmRpm", r.nmRpm)
                 .put("net", r.net).put("curve", c).apply {
+                    if (r.checked) put("v", 2)
+                    if (r.fullThrottle) put("wot", true)
                     r.electric?.let { e ->
                         val ec = JSONArray()
                         e.curve.forEach { ec.put(JSONArray().put(it.rpm).put(it.nm).put(it.kw)) }
@@ -509,7 +517,7 @@ class SettingsRepository(private val prefs: Prefs) : AppStore {
                     val t = m.getJSONArray("trace")
                     CombinedRecord(m.getDouble("ice"), m.getDouble("bat"),
                         (0 until t.length()).map { k -> t.getJSONArray(k).let { CombinedPoint(it.getDouble(0), it.getDouble(1), it.getDouble(2)) } })
-                })
+                }, checked = o.optInt("v") >= 2, fullThrottle = o.optBoolean("wot"))
         }
     }.getOrElse { emptyList() }
 

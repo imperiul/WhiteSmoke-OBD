@@ -1,5 +1,7 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.LocalDetails
+import si.whitesmoke.obd.ui.components.Detail
 import si.whitesmoke.obd.ui.components.Basis
 import si.whitesmoke.obd.ui.components.BasisTag
 import androidx.compose.foundation.background
@@ -75,7 +77,9 @@ import si.whitesmoke.obd.i18n.Lang
 import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.measure.G
+import si.whitesmoke.obd.measure.Records
 import si.whitesmoke.obd.measure.RunSpec
+import si.whitesmoke.obd.measure.parse
 import si.whitesmoke.obd.obd.ConnectionState
 import si.whitesmoke.obd.obd.LiveValue
 import si.whitesmoke.obd.obd.pid.PidCatalog
@@ -245,7 +249,10 @@ private fun DashboardCard(
             WidgetKind.DRIVETRAIN -> Unit // ima svoj razdelek
             WidgetKind.SENSOR -> {
                 val def = item.pid?.let { PidCatalog[it] } ?: return@SectionCard
-                SensorWidget(app, def, values[def.key], item) { w -> onChange(item.copy(windowS = w)) }
+                val open = LocalDetails.current
+                Column(if (editing) Modifier else Modifier.clickable { open(Detail.Sensor(def)) }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SensorWidget(app, def, values[def.key], item) { w -> onChange(item.copy(windowS = w)) }
+                }
             }
             WidgetKind.BEST_ACCEL -> BestAccelWidget(app, item.specId ?: RunSpec.ZERO_100.id)
             WidgetKind.LAST_BRAKE -> LastBrakeWidget(app)
@@ -416,7 +423,8 @@ private fun SensorWidget(app: AppServices, def: PidDef, live: LiveValue?, item: 
         }
         DisplayMode.CHART -> {
             Row(verticalAlignment = Alignment.CenterVertically) { BigValue(def, live, if (compact) 24 else if (large) 48 else 28) }
-            SensorGraph(app, def, live, item.windowS, onWindow.takeIf { !compact })
+            val open = LocalDetails.current
+            SensorGraph(app, def, live, item.windowS, onWindow.takeIf { !compact }) { open(Detail.Sensor(def)) }
         }
         DisplayMode.GAUGE -> { Gauge(def, live, scale = if (compact) 0.75f else if (large) 1.4f else 1f); MinMaxRow(def, live) }
         DisplayMode.BAR -> { BarIndicator(def, live); MinMaxRow(def, live) }
@@ -430,7 +438,7 @@ private fun SensorWidget(app: AppServices, def: PidDef, live: LiveValue?, item: 
 @Composable
 private fun BestAccelWidget(app: AppServices, specId: String) {
     val results by app.settings.accelResults.collectAsStateWithLifecycle()
-    val best = results.filter { it.spec.id == specId }.minByOrNull { it.timeS }
+    val best = remember(results, specId) { RunSpec.parse(specId)?.let { Records.accelRuns(results, it).firstOrNull() } }
     Text(stringResource(R.string.widget_best, runLabel(specId)), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
     if (best == null) {
         Text(stringResource(R.string.no_results_yet), style = MaterialTheme.typography.bodySmall)
@@ -438,6 +446,7 @@ private fun BestAccelWidget(app: AppServices, specId: String) {
         Text("${Fmt.num(best.timeS, 2)} s", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
         BasisTag(Basis.ACCELERATION, stringResource(R.string.widget_best, runLabel(specId)))
         Text(stringResource(R.string.result_end_speed, Fmt.num(best.endKmh, 0)) + " · " + formatDate(best.timestampMs) +
+            (best.partOf?.let { " · " + stringResource(R.string.compare_part_of, runLabel(it)) } ?: "") +
             if (best.demo) " · " + stringResource(R.string.demo_tag) else "", style = MaterialTheme.typography.bodySmall)
     }
 }

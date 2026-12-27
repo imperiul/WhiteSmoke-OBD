@@ -85,7 +85,8 @@ import si.whitesmoke.obd.ui.components.moved
 import si.whitesmoke.obd.ui.components.stepped
 import si.whitesmoke.obd.ui.components.LocalVehicle
 import si.whitesmoke.obd.ui.components.SectionCard
-import si.whitesmoke.obd.ui.components.SensorDetailDialog
+import si.whitesmoke.obd.ui.components.Detail
+import si.whitesmoke.obd.ui.components.LocalDetails
 import si.whitesmoke.obd.ui.components.PanelShape
 import si.whitesmoke.obd.obd.pid.TypicalRanges
 import si.whitesmoke.obd.ui.theme.Overline
@@ -148,7 +149,7 @@ fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiag
     // potek na ploščicah teče naprej tudi, ko je odprt drug zaslon
     LaunchedEffect(shown) { app.obd.setCharted(shown.filterNot(PidKeys::isGps).toSet()) }
 
-    var detail by remember { mutableStateOf<PidDef?>(null) }
+    val openDetail = LocalDetails.current
     var editing by remember { mutableStateOf(false) }
     var hud by remember { mutableStateOf(false) }
     val rpm = values[PidKeys.RPM]?.value
@@ -173,7 +174,7 @@ fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiag
             val top = insights.filter { it.id != "car-tyres" }
             val repeated = top.size < insights.size && top.none { it.severity >= Severity.WARN }
             if (cockpit) {
-                MainGauge(main, values[main], warm, vehicle?.spec?.redlineRpm, fuel == FuelType.DIESEL) { detail = PidCatalog[main] }
+                MainGauge(main, values[main], warm, vehicle?.spec?.redlineRpm, fuel == FuelType.DIESEL) { Detail.pid(main)?.let(openDetail) }
                 // hladen motor je označen na števcu; pasica se pokaže le ob opozorilu
                 if (connected) top.filter { it.severity >= Severity.WARN }.maxByOrNull(::urgency)?.let { StatusCard(listOf(it), null, rpm, goDiagnosis) }
             } else if (connected && !repeated) StatusCard(top, warm, rpm, goDiagnosis)
@@ -187,7 +188,7 @@ fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiag
                                 val m = Modifier.weight(1f).fillMaxHeight().reorderItem(reorder, def.key) { saveOrder(keys.stepped(def.key, it)) }.hairline(hair, end = i < columns - 1)
                                 if (PidKeys.isGps(def.key) && def.key != PidKeys.GPS_SPEED && def.key != PidKeys.GPS_ALT && def.key != PidKeys.GPS_ACC)
                                     Box(m.padding(8.dp)) { CompassView(app, compact = true) }
-                                else ValueCell(m, def, values[def.key], engineOn) { detail = def }
+                                else ValueCell(m, def, values[def.key], engineOn) { openDetail(Detail.Sensor(def)) }
                             }
                             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                         }
@@ -201,13 +202,13 @@ fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiag
                         when {
                             def.key == PidKeys.GPS_LAT || def.key == PidKeys.GPS_LON || def.key == PidKeys.GPS_BEARING ->
                                 SectionCard(m) { CompassView(app, compact = true) }
-                            else -> GaugeTile(m, def, values[def.key], engineOn) { detail = def }
+                            else -> GaugeTile(m, def, values[def.key], engineOn) { openDetail(Detail.Sensor(def)) }
                         }
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            Text(stringResource(R.string.drag_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(stringResource(R.string.tap_anything) + " " + stringResource(R.string.drag_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = if (cockpit) 4.dp else 16.dp))
             if (connected && body.usable(bodyFamily)) BodyEntryCard(goBody)
             if (connected && car.usable(carFamily)) CarSections(app, goCar)
@@ -223,7 +224,6 @@ fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiag
             si.whitesmoke.obd.ui.components.CoffeeCard(app, Modifier.padding(horizontal = if (cockpit) 0.dp else 12.dp))
         }
     }
-    detail?.let { SensorDetailDialog(app, it) { detail = null } }
     if (hud) HudDialog(app) { hud = false }
     if (editing) TilePicker(app, keys, onAuto = { app.settings.setHomeTiles(null); editing = false }, onDismiss = { editing = false }) {
         app.settings.setHomeTiles(it)

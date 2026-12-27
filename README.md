@@ -68,6 +68,10 @@ Screenshots show the built-in demo vehicle (simulated data).
   and HUD (mirrored) mode.
 - **All car data:** one search asks the control units for every publicly known value of your make (over 22,000 records for 25 groups of
   makes) and shows what the car answers; unconfirmed records are marked. Read only.
+- **Tap anything:** a value, a chart or a part of the car in the picture opens its details; slide a finger across a chart to read values.
+- **Discover unknown data (experimental):** finds data in your car that nobody has published; you compare, name and optionally share it. Read only.
+- **Car functions and settings (experimental, sends commands to the car):** e.g. windows, locking, lights and display tests on makes with
+  publicly known commands, only after two confirmations and while the car stands still ([list](docs/NAVODILA_EN.md#77-car-functions-and-settings-experimental)).
 - **Diagnosis:** the most likely root cause of several faults – cause, effects, evidence and what to check (estimate), overview by vehicle system, warnings and predictions, over 14,000 trouble codes (generic and per make) with explanations, causes, fixes and safety warnings,
   conditions at the fault (freeze frame), self-tests (misfires per cylinder), readiness for the roadworthiness test, a report
   for a mechanic. Codes from all known control units (ABS/ESP, airbags, steering, cluster, body, climate, radar, camera …) for 25 groups

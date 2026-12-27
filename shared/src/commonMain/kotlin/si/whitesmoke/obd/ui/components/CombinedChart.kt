@@ -139,7 +139,8 @@ fun CombinedChartCard(app: AppServices) {
             defs.forEachIndexed { i, d ->
                 val v = values[d.key]?.value
                 val l = series[i]
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                val open = LocalDetails.current
+                Row(Modifier.clickable { open(Detail.Sensor(d)) }.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                     LineSample(colors[i], PATTERNS[i])
                     Text(d.name.get(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(start = 6.dp))
                     Text("${Fmt.value(d, v)} ${d.unit}".trim() + if (defs.size > 2 && l.size >= 2)
@@ -181,10 +182,12 @@ private fun NormalizedChart(defs: List<PidDef>, pts: List<List<Pair<Double, Doub
     val small = MaterialTheme.typography.labelSmall
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val grid = MaterialTheme.colorScheme.outlineVariant
+    val cursor = rememberChartCursor()
+    val nowText = stringResource(R.string.chart_now)
     val xTicks = niceTicks(xMin, 0.0, 5).filter { it >= xMin - 1e-9 && it <= 1e-9 }
     val desc = defs.mapIndexed { i, d -> d.name.get() + " " + (pts[i].lastOrNull()?.second?.let { Fmt.value(d, it) } ?: "–") }.joinToString(", ")
     Column(Modifier.semantics { contentDescription = desc }) {
-        Canvas(Modifier.fillMaxWidth().height(170.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(170.dp).chartTouch(cursor)) {
             fun xOf(x: Double) = ((x - xMin) / -xMin * size.width).toFloat()
             for (i in 0..4) { val y = size.height * i / 4; drawLine(grid, Offset(0f, y), Offset(size.width, y), 1f) }
             xTicks.forEach { drawLine(grid, Offset(xOf(it), 0f), Offset(xOf(it), size.height), 1f) }
@@ -201,6 +204,15 @@ private fun NormalizedChart(defs: List<PidDef>, pts: List<List<Pair<Double, Doub
                 }
                 drawPath(path, colors[i], style = Stroke(2.5.dp.toPx(), pathEffect = PATTERNS[i]?.let { PathEffect.dashPathEffect(it) }))
             } }
+            cursor.at?.let { f ->
+                val x = pts.firstNotNullOfOrNull { nearest(it, xMin * (1 - f), 6.0) }?.first ?: (xMin * (1 - f))
+                drawCursor(cursor, xOf(x), agoText(x, nowText), pts.mapIndexedNotNull { i, p ->
+                    val v = nearest(p, x, 6.0) ?: return@mapIndexedNotNull null
+                    val lo = p.minOf { it.second }; val hi = max(p.maxOf { it.second }, lo + 1e-6)
+                    CursorMark(defs[i].name.get() + ": " + Fmt.value(defs[i], v.second) + " " + defs[i].unit, colors[i],
+                        Offset(xOf(v.first), (size.height * 0.95 - (v.second - lo) / (hi - lo) * size.height * 0.9).toFloat()))
+                })
+            }
         }
         Box(Modifier.fillMaxWidth().height(16.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

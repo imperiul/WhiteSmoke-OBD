@@ -13,6 +13,7 @@ Included font:
 Facts about control unit addresses (no code or files copied):
 - opendbc, Copyright comma.ai – MIT License
 - OBDb community vehicle signal sets
+- VW group coding facts and write sequence: xodq/clusterleg (BSD-2-Clause), Kanaduchi/vwcoding, m9/vcds-kb (facts only)
 
 Included data under a different licence (NOT Apache 2.0):
 - Files shared/src/commonMain/kotlin/si/whitesmoke/obd/obd/raw/RawData*.kt and RawTables.kt are adapted from the
@@ -21,7 +22,8 @@ Included data under a different licence (NOT Apache 2.0):
   private identifiers and text fields removed, stored in a compact form.
 
 Included fault code descriptions (files obd/dtc/DtcData*.kt and DtcTables.kt), adapted from dtc-database
-(https://github.com/Wal33D/dtc-database), MIT License, Copyright (c) 2024 Waleed Judah:
+(https://github.com/Wal33D/dtc-database), MIT License, Copyright (c) 2024 Waleed Judah, and (file DtcData6.kt) from
+vibesODB2 (https://github.com/orviwan/vibesODB2), MIT License, Copyright (c) 2026 vibesODB2 Contributors:
   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
   documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
   rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
@@ -37,6 +39,12 @@ Facts about vehicle function commands (no code copied):
 - Open Vehicle Monitoring System 3 (https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3), MIT License
 - PriusChat forum, "Door lock code via CAN"
 - comdet/nissan-almera-doorlock-reverse-engineering (GitHub)
+- balrog-kun/nissan-qashqai-can-info (GitHub)
+- PCAutomotive, Nissan Leaf research, Black Hat Asia 2025
+- philipkocanda/canair (GitHub), MIT License
+- emdzej/ediabasx-docs-sgbd (GitHub)
+- maheralzoubi/my-car (GitHub)
+- dragonpilot and FrogPilot (GitHub), MIT License
 
 Facts about VIN manufacturer codes (no text copied):
 - Wikibooks, Vehicle Identification Numbers

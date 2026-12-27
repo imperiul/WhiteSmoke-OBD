@@ -10,6 +10,7 @@ internal object DtcTables {
         "FORD" to listOf(DtcData1.FORD_0),
         "GM" to listOf(DtcData2.GM_0),
         "VAG" to listOf(DtcData2.VAG_0),
+        "VAG_MORE" to listOf(DtcData6.VAG_MORE_0),
         "BMW" to listOf(DtcData2.BMW_0),
         "MAZDA" to listOf(DtcData2.MAZDA_0),
         "JAGUAR" to listOf(DtcData2.JAGUAR_0),

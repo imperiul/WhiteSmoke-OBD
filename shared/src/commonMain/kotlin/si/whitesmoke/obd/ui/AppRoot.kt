@@ -94,6 +94,8 @@ enum class Tab(val label: Int, val icon: ImageVector, val inBar: Boolean = true)
     CARDATA(R.string.car_title, AppIcons.Car, inBar = false),
     // vsi javno znani podatki znamke (FS-VSE-04); odpre se s kartice na zavihku Senzorji
     ALLDATA(R.string.raw_title, AppIcons.Chart, inBar = false),
+    // iskanje neobjavljenih podatkov (FS-ISK); odpre se z zaslona »Vsi podatki avta«
+    DISCOVERY(R.string.disc_title, AppIcons.Chart, inBar = false),
     // servisna knjižica in dnevnik DPF (FS-SRV-01); odpre se iz zavihka Vozilo
     SERVICE(R.string.srv_title, AppIcons.Tune, inBar = false),
     // upravljanje funkcij vozila (FS-UPR-01); odpre se iz zavihka Vozilo
@@ -117,7 +119,7 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
         val insights by app.health.insights.collectAsStateWithLifecycle()
         val warnings = insights.count { it.severity >= Severity.WARN }
         // terminal se odpre iz Nastavitev, zato »Nazaj« vodi tja
-        val back = { tab = if (tab == Tab.TERMINAL) Tab.SETTINGS else beforeSettings }
+        val back = { tab = when (tab) { Tab.TERMINAL -> Tab.SETTINGS; Tab.DISCOVERY -> Tab.ALLDATA; else -> beforeSettings } }
         PlatformBackHandler(!tab.inBar) { back() }
         // samodejna prekinitev v ozadju (FS-OZD-03) sme delovati le, ko aplikacija ni na zaslonu
         LifecycleStartEffect(Unit) {
@@ -129,7 +131,9 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
         val activeId by app.settings.activeId.collectAsStateWithLifecycle()
         val activeVehicle = vehicles.firstOrNull { it.id == activeId }
         val hv = si.whitesmoke.obd.ui.screens.rememberHvChoice(app, activeVehicle)
-        CompositionLocalProvider(LocalVehicle provides activeVehicle, LocalApp provides app) {
+        val details = si.whitesmoke.obd.ui.components.rememberDetailStack()
+        CompositionLocalProvider(LocalVehicle provides activeVehicle, LocalApp provides app, si.whitesmoke.obd.ui.components.LocalDetails provides { d -> details.add(d) }) {
+        si.whitesmoke.obd.ui.components.DetailHost(app, details)
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -204,7 +208,8 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
                     Tab.HYBRID -> HybridScreen(app)
                     Tab.BODY -> BodyScreen(app)
                     Tab.CARDATA -> CarScreen(app) { tab = Tab.ALLDATA }
-                    Tab.ALLDATA -> si.whitesmoke.obd.ui.screens.AllDataScreen(app)
+                    Tab.ALLDATA -> si.whitesmoke.obd.ui.screens.AllDataScreen(app) { tab = Tab.DISCOVERY }
+                    Tab.DISCOVERY -> si.whitesmoke.obd.ui.screens.DiscoveryScreen(app)
                 }
             }
         }

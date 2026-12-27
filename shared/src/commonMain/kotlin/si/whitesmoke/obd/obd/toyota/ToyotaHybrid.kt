@@ -3,6 +3,7 @@ package si.whitesmoke.obd.obd.toyota
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import si.whitesmoke.obd.i18n.L
+import si.whitesmoke.obd.obd.dtc.CodeStyle
 import si.whitesmoke.obd.obd.pid.DtcDecoder
 import si.whitesmoke.obd.platform.hex
 
@@ -278,7 +279,7 @@ object ToyotaHybridDecoder {
      * Kode napak iz UDS odgovora 59 02 <maska> (zapisi po 4 bajte: 3 bajti koda + stanje). Nekateri krmilniki masko prezrejo
      * in pošljejo vse znane kode; tiste, ki po stanju niso napaka (npr. »test še ni opravljen«), se izpustijo.
      */
-    fun udsCodes(bytes: IntArray): List<String>? {
+    fun udsCodes(bytes: IntArray, style: CodeStyle = CodeStyle.SAE): List<String>? {
         var i = -1
         for (k in 0 until bytes.size - 1) if (bytes[k] == 0x59 && bytes[k + 1] == 0x02) { i = k; break }
         if (i < 0) return null
@@ -286,7 +287,7 @@ object ToyotaHybridDecoder {
         var p = i + 3
         while (p + 3 < bytes.size) {
             val a = bytes[p]; val b = bytes[p + 1]; val ft = bytes[p + 2]
-            if ((a != 0 || b != 0) && bytes[p + 3] and FAULT_STATUS != 0) out += DtcDecoder.code(a, b) + if (ft != 0) "-" + ft.hex() else ""
+            if ((a != 0 || b != 0 || style != CodeStyle.SAE && ft != 0) && bytes[p + 3] and FAULT_STATUS != 0) out += style.code(a, b, ft)
             p += 4
         }
         return out.distinct()

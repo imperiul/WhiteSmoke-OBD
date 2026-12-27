@@ -1,5 +1,9 @@
 package si.whitesmoke.obd.ui.components
 
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -224,13 +228,17 @@ fun EmptyState(icon: ImageVector, title: String, text: String, actions: @Composa
 }
 
 @Composable
-fun KeyValue(label: String, value: String, basis: Basis? = null) {
+fun KeyValue(label: String, value: String, basis: Basis? = null, detail: Detail? = null) {
+    // dotik kjer koli v vrstici: podrobnosti podatka ali razlaga, kako je nastal (FS-UI-18)
+    val open = LocalDetails.current
+    val target = detail ?: basis?.let { Detail.How(it, label) }
     // FlowRow: dolga vrednost gre v novo vrstico, namesto da bi se stisnila v ozek stolpec
-    FlowRow(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+    FlowRow(Modifier.fillMaxWidth().then(if (target != null) Modifier.clickable(role = Role.Button) { open(target) }.heightIn(min = 40.dp) else Modifier).padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f, fill = false))
             if (basis != null) BasisTag(basis, label, Modifier.padding(start = 2.dp))
+            if (detail != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

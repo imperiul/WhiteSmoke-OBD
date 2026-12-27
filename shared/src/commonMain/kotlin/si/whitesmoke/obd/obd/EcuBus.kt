@@ -93,6 +93,9 @@ internal class EcuBus(private val session: Elm327Session, val info: ElmInfo, val
         }
     }
 
+    /** Po dolgem sporočilu (kodiranje) naj se adapter ponastavi, da v njem ne ostane tuj par naslovov. */
+    var resetAfter = false
+
     /**
      * Vrne nastavitve adapterja na prejšnje. Česar adapter tudi v drugo ne potrdi, bi pokvarilo vse naslednje poizvedbe
      * (napačen filter, vodilo ali naslov), zato sledi ponastavitev in osnovne nastavitve kot ob povezavi.
@@ -102,8 +105,9 @@ internal class EcuBus(private val session: Elm327Session, val info: ElmInfo, val
         suspend fun sure(c: String) = (1..2).any { runCatching { ok(s.execute(c, 1_500)) }.getOrDefault(false) }
         val clean = undo.map { sure(it) }.all { it }
         val home = "ATSH" + if (wideAddress) CommandPolicy.DEFAULT_HEADER_29 else CommandPolicy.DEFAULT_HEADER
-        if (sure(home) && clean && s.header == null) return
-        log(tr("Nastavitve niso potrjene – ponastavitev vmesnika", "Settings not confirmed – resetting the adapter"))
+        if (!resetAfter && sure(home) && clean && s.header == null) return
+        resetAfter = false
+        log(tr("Ponastavitev vmesnika na osnovne nastavitve", "Resetting the adapter to its basic settings"))
         runCatching { s.execute("ATZ", 3_000) }
         delay(300)
         for (c in listOf("ATE0", "ATL0", "ATS0", "ATH0")) runCatching { s.execute(c, 1_500) }

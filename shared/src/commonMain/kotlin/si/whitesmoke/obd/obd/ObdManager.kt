@@ -21,12 +21,14 @@ import kotlinx.coroutines.sync.withLock
 import si.whitesmoke.obd.i18n.L
 import si.whitesmoke.obd.i18n.tr
 import si.whitesmoke.obd.obd.control.CarAction
+import si.whitesmoke.obd.obd.control.CarCoding
 import si.whitesmoke.obd.obd.control.CarSetting
 import si.whitesmoke.obd.obd.control.ControlFamily
 import si.whitesmoke.obd.obd.control.ControlResult
 import si.whitesmoke.obd.obd.control.ControlRunner
 import si.whitesmoke.obd.obd.elm.ClearPermit
 import si.whitesmoke.obd.obd.elm.ControlPermit
+import si.whitesmoke.obd.obd.elm.DiscoveryPermit
 import si.whitesmoke.obd.obd.elm.CommandPolicy
 import si.whitesmoke.obd.obd.elm.Elm327Initializer
 import si.whitesmoke.obd.obd.elm.Elm327Session
@@ -38,9 +40,19 @@ import si.whitesmoke.obd.obd.ev.HvChoice
 import si.whitesmoke.obd.obd.monitor.MonitorResult
 import si.whitesmoke.obd.obd.monitor.MonitorTests
 import si.whitesmoke.obd.obd.monitor.Readiness
+import si.whitesmoke.obd.obd.dtc.CodeStyle
 import si.whitesmoke.obd.obd.pid.DtcDecoder
 import si.whitesmoke.obd.obd.pid.PidBatch
 import si.whitesmoke.obd.obd.pid.PidCatalog
+import si.whitesmoke.obd.obd.discover.CompareStage
+import si.whitesmoke.obd.obd.discover.Discovery
+import si.whitesmoke.obd.obd.discover.DiscoveryData
+import si.whitesmoke.obd.obd.discover.DiscoveryReader
+import si.whitesmoke.obd.obd.discover.DiscoveryReport
+import si.whitesmoke.obd.obd.discover.DiscoveryStop
+import si.whitesmoke.obd.obd.discover.DiscoveryStore
+import si.whitesmoke.obd.obd.discover.DiscoveryUnit
+import si.whitesmoke.obd.obd.discover.FoundChange
 import si.whitesmoke.obd.obd.raw.RawData
 import si.whitesmoke.obd.obd.raw.RawFamily
 import si.whitesmoke.obd.obd.raw.RawReader
@@ -61,6 +73,7 @@ import si.whitesmoke.obd.obd.modules.ModuleCatalog
 import si.whitesmoke.obd.obd.modules.ModuleFamily
 import si.whitesmoke.obd.obd.toyota.BatteryTest
 import si.whitesmoke.obd.obd.toyota.ToyotaEcu
+import si.whitesmoke.obd.obd.toyota.ToyotaHybridCatalog
 import si.whitesmoke.obd.obd.toyota.ToyotaHybridDecoder
 import si.whitesmoke.obd.obd.transport.ObdIoException
 import si.whitesmoke.obd.obd.transport.ObdTransport
@@ -73,11 +86,15 @@ import si.whitesmoke.obd.platform.hex
 import si.whitesmoke.obd.platform.nanoTime
 import si.whitesmoke.obd.platform.currentTimeMillis
 import si.whitesmoke.obd.measure.HybridPower
-import si.whitesmoke.obd.measure.PowerPoint
+import si.whitesmoke.obd.measure.DynoPoint
+import si.whitesmoke.obd.measure.DynoPull
+import si.whitesmoke.obd.measure.DynoRecorder
+import si.whitesmoke.obd.measure.EnginePeak
 import si.whitesmoke.obd.measure.PowerRecord
 import si.whitesmoke.obd.platform.withLock
 import si.whitesmoke.obd.sim.DemoCar
 import si.whitesmoke.obd.sim.Fault
+import si.whitesmoke.obd.sim.SimSecret
 import si.whitesmoke.obd.sim.SimulatedElm327Transport
 import si.whitesmoke.obd.sim.VehicleSimulator
 
@@ -91,12 +108,6 @@ sealed interface ConnectionState {
 data class LiveValue(val key: Int, val value: Double, val timeMs: Double, val min: Double, val max: Double)
 
 data class Sample(val timeMs: Double, val value: Double)
-
-/** ena točka navora in moči (FS-NAV-01): čas, vrtljaji, navor v Nm, moč v kW */
-data class DynoPoint(val timeMs: Double, val rpm: Double, val nm: Double, val kw: Double)
-
-/** največja moč in navor ter vrtljaji, pri katerih sta bila dosežena */
-data class EnginePeak(val kw: Double, val kwRpm: Double, val nm: Double, val nmRpm: Double)
 
 /** Vzorec hitrosti s časovnim žigom (sredina med pošiljanjem in odgovorom) za meritve. */
 data class SpeedSample(val timeMs: Double, val kmh: Double)
@@ -353,10 +364,11 @@ class ObdManager {
     fun setSpeedPriority(on: Boolean) { speedPriority = on }
 
     /** [nimh] = simulirani hibrid ima baterijo NiMH brez ločenega krmilnika (le za preizkuse prikaza) */
-    fun connectDemo(nimh: Boolean = false, car: DemoCar = DemoCar.MIXED, fault: Fault = Fault.NONE, stn: Boolean = false) {
+    fun connectDemo(nimh: Boolean = false, car: DemoCar = DemoCar.MIXED, fault: Fault = Fault.NONE, stn: Boolean = false, vin: String? = null, secret: Boolean = false) {
         demoCar = car
-        val t = SimulatedElm327Transport(VehicleSimulator(car = car, fault = fault), stn = stn)
+        val t = SimulatedElm327Transport(VehicleSimulator(car = car, fault = fault), stn = stn, vin = vin ?: car.vin)
         t.toyota.nimh = nimh
+        if (secret) { t.secret = SimSecret(auto = true); t.speedOverride = 0 }
         demoVehicle = t.vehicle
         connect(t, demo = true)
     }
@@ -383,11 +395,12 @@ class ObdManager {
         _ecuCodes.value = emptyMap()
         _modules.value = null
         _freeze.value = null
-        resetPeaks(); lastDerived = null
+        resetPeaks(); shownPowerMs = 0.0
         hybridReader.reset()
         carReader.reset()
         bodyReader.reset()
         rawReader.reset(); rawAuto = false
+        discoveryReader.disconnected()
         lastRead.clear()
         // isti adapter (ponovna povezava): zgodovina grafov ostane, sicer gre za drugo vozilo
         if (demo || t.label != lastLabel) histories.clear()
@@ -437,6 +450,7 @@ class ObdManager {
                     reopen?.invoke()
                 } else null
                 if (next == null) {
+                    discoveryReader.stop(DiscoveryStop.SILENT)
                     _state.value = ConnectionState.Failed(e.message ?: (e::class.simpleName ?: "Exception"))
                     return@launch
                 }
@@ -453,6 +467,7 @@ class ObdManager {
         runCatching { transport?.close() }
         transport = null
         bus = null
+        discoveryReader.stop()
         _state.value = ConnectionState.Disconnected
     }
 
@@ -734,6 +749,57 @@ class ObdManager {
         return true
     }
 
+    // ------------------------------------------------------------ iskanje neobjavljenih podatkov (FS-ISK) – DiscoveryReader
+
+    private val discoveryReader = DiscoveryReader { _vehicle.value?.vin }
+    val discovery: StateFlow<DiscoveryData> = discoveryReader.data
+    /** vozilo, ki mu pripada najdeno (null = demo: ne shrani se) */
+    var discoveryVehicle: String? = null
+        private set
+    private var discoveryMake: String? = null
+    private var discoveryFor: String? = null
+
+    /** Znamka in prej najdeno; [vehicleId] null = demo. Ob istem vozilu se nič ne spremeni. */
+    fun setDiscovery(vehicleId: String?, make: String?, saved: String?) {
+        val id = "$vehicleId/$make"
+        if (id == discoveryFor) return
+        discoveryReader.stop()
+        discoveryFor = id; discoveryVehicle = vehicleId; discoveryMake = make
+        val (units, named) = DiscoveryStore.read(saved, (Discovery.candidates(make, false) + Discovery.candidates(make, true)).distinctBy { it.address })
+        discoveryReader.reset(units, named)
+    }
+
+    /** kar je na tem krmilniku že javno znano */
+    fun knownCommands(u: DiscoveryUnit): Set<String> =
+        RawFamily.of(discoveryMake)?.commands.orEmpty().filter { it.ecu.header == u.module.tx && it.ecu.ext == u.module.ecu.ext }.map { it.cmd }.toSet() +
+            (if (ModuleFamily.of(discoveryMake) == ModuleFamily.TOYOTA) ToyotaEcu.byTx(u.module.tx)?.let { ToyotaHybridCatalog.allowed[it] }.orEmpty().map { "22" + it.toString(16).uppercase().padStart(4, '0') } else emptyList())
+
+    fun findUnits() { bus?.let { discoveryReader.startUnits(Discovery.candidates(discoveryMake, it.wideAddress)) } }
+    fun startDiscovery(units: Set<String>, all: Boolean) = discoveryReader.startSearch(units, all, ::knownCommands)
+    fun discoverySnapshot(stage: CompareStage, units: Set<String>) = discoveryReader.snapshot(stage, units)
+    fun stopDiscovery() = discoveryReader.stop()
+    fun clearDiscoveryCompare() = discoveryReader.clearCompare()
+    fun nameDiscovery(c: FoundChange, name: String) = discoveryReader.name(c, name)
+    fun setDiscoveryLive(on: Boolean) = discoveryReader.setLive(on)
+    fun discoveryReport(): String = DiscoveryReport.text(discovery.value, discoveryMake, _vehicle.value?.modelYear, ::knownCommands)
+
+    private suspend fun pollDiscovery(s: EcuBus): Boolean {
+        if (speedPriority || !s.info.isCan || !discoveryReader.wanted()) return false
+        if (discovery.value.running) {
+            // le v mirujočem vozilu; ob ugasnjenem motorju pazi na akumulator
+            val speed = _values.value[PidKeys.SPEED]
+            // stara hitrost ne pove, ali avto stoji: počaka na svežo (zanka jo med iskanjem bere vsaki 2 s)
+            if (PidKeys.SPEED in _supported.value && PidKeys.SPEED !in _unavailable.value && nanoTime() / 1e6 - (speed?.timeMs ?: 0.0) > DISCOVERY_FRESH_MS) return false
+            val moving = (speed?.value ?: 0.0) > 0.0
+            discoveryReader.setPaused(moving)
+            if (moving) return false
+            val engine = (_values.value[PidKeys.RPM_PID]?.value ?: 0.0) > 0.0
+            if (!engine && (_values.value[PidKeys.ADAPTER_VOLTAGE]?.value ?: 99.0) < MIN_DISCOVERY_V) { discoveryReader.stop(DiscoveryStop.LOW_VOLTAGE); return false }
+        }
+        discoveryReader.poll(s, DiscoveryPermit(Discovery.candidates(discoveryMake, s.wideAddress).map { it.address }.toSet()))
+        return true
+    }
+
     private val _ecuCodes = MutableStateFlow<Map<ToyotaEcu, EcuDtc>>(emptyMap())
     /** napake drugih krmilnikov (ABS/VSC, zračne blazine, hibrid …) – zadnje branje */
     val ecuCodes: StateFlow<Map<ToyotaEcu, EcuDtc>> = _ecuCodes.asStateFlow()
@@ -752,7 +818,7 @@ class ObdManager {
     }
 
     private suspend fun readOneEcu(s: Elm327Session): EcuDtc {
-        readUds(s)?.let { return it }
+        readUds(s, CodeStyle.SAE)?.let { return it }
         val kwp = s.execute("13", 2_000).lines
         ToyotaHybridDecoder.legacyCodes(ElmResponseParser.frameBytes(kwp), 0x53)?.let { return EcuDtc.Codes(it, EcuDtc.Method.KWP, ElmResponseParser.isCutShort(kwp)) }
         val obd = s.execute("03", 2_000).lines
@@ -790,7 +856,7 @@ class ObdManager {
         }
         /** null = ni odgovora; ob prekinjeni povezavi se branje ustavi */
         suspend fun ask(m: DiagModule, obd: Boolean): EcuDtc? =
-            safely({ e -> if (e is ObdIoException || bus !== s) lost = true; null }) { s.withModule(m) { e -> readOneModule(e, obd) } }
+            safely({ e -> if (e is ObdIoException || bus !== s) lost = true; null }) { s.withModule(m) { e -> readOneModule(e, obd, CodeStyle.of(family)) } }
         publish(false, false)
         val silent = mutableListOf<DiagModule>()
         for (m in list) {
@@ -823,13 +889,13 @@ class ObdManager {
      * Napake UDS; če krmilnik prosi za čas (7F 19 78) ali se del odgovora izgubi, vpraša največ trikrat. Nepopoln odgovor
      * je označen ([EcuDtc.Codes.partial]), da se manjkajoče kode ne zamolčijo.
      */
-    private suspend fun readUds(s: Elm327Session): EcuDtc.Codes? {
+    private suspend fun readUds(s: Elm327Session, style: CodeStyle): EcuDtc.Codes? {
         var best: EcuDtc.Codes? = null
         repeat(3) {
             val lines = s.execute(ModuleCatalog.READ_UDS, 2_000).lines
             val b = ElmResponseParser.frameBytes(lines)
             val cut = ElmResponseParser.isCutShort(lines)
-            val codes = ToyotaHybridDecoder.udsCodes(b)
+            val codes = ToyotaHybridDecoder.udsCodes(b, style)
             if (codes != null) {
                 if (!cut) return EcuDtc.Codes(codes, EcuDtc.Method.UDS)
                 if (best == null || codes.size > best!!.codes.size) best = EcuDtc.Codes(codes, EcuDtc.Method.UDS, partial = true)
@@ -838,13 +904,19 @@ class ObdManager {
         return best
     }
 
-    private suspend fun readOneModule(s: Elm327Session, obd: Boolean): EcuDtc {
-        readUds(s)?.let { return it }
+    private suspend fun readOneModule(s: Elm327Session, obd: Boolean, style: CodeStyle): EcuDtc {
+        val uds = readUds(s, style)
+        // notranje številke niso berljive: motor in menjalnik povesta še standardne kode (Mode 03)
+        if (uds != null && !(obd && uds.codes.any(CodeStyle::isInternal))) return uds
         if (obd) {
             val m = ElmResponseParser.messages(s.execute(ModuleCatalog.READ_OBD, 2_000).lines, 0x03, isCan = true)
-            if (m.list.isNotEmpty()) return EcuDtc.Codes(DtcDecoder.decode(m.list, isCan = true), EcuDtc.Method.OBD, partial = !m.complete)
+            if (m.list.isNotEmpty()) {
+                val std = DtcDecoder.decode(m.list, isCan = true)
+                return if (uds == null) EcuDtc.Codes(std, EcuDtc.Method.OBD, partial = !m.complete)
+                else EcuDtc.Codes(std + uds.codes, uds.method, partial = uds.partial || !m.complete)
+            }
         }
-        return EcuDtc.NoResponse
+        return uds ?: EcuDtc.NoResponse
     }
 
     /**
@@ -914,6 +986,22 @@ class ObdManager {
         return guarded(family, "${setting.id} = $value") { ControlRunner.write(it, setting, value, ControlPermit(), before) }
     }
 
+    /** Nastavitve v kodirnem zapisu, ki jih povezani avto pozna (samo branje): id → trenutna vrednost. */
+    suspend fun readCodings(family: ControlFamily): Map<String, Int> =
+        safely({ emptyMap() }) { bus?.takeIf { it.info.isCan }?.let { ControlRunner.readCodings(it, family.codings) } ?: emptyMap() }
+
+    /** Spremeni eno nastavitev v kodirnem zapisu; poleg mirovanja preveri ugasnjen motor in napetost (FS-UPR-07). */
+    suspend fun writeCoding(family: ControlFamily, coding: CarCoding, value: Int, before: (Int) -> Unit): ControlResult {
+        if (coding !in family.codings || _vehicle.value?.make == null) return ControlResult.WrongMake
+        return guarded(family, "${coding.id} = $value") { b ->
+            when {
+                ControlRunner.engineRuns(b) -> ControlResult.EngineRunning
+                (ControlRunner.volts(b) ?: 0.0) < MIN_CODING_V -> ControlResult.LowVoltage
+                else -> ControlRunner.writeCoding(b, coding, value, si.whitesmoke.obd.service.Days.of(currentTimeMillis()), before)
+            }
+        }
+    }
+
     // ------------------------------------------------------------------------------------------------ branje
 
     private suspend fun CoroutineScope.pollLoop(s: EcuBus) {
@@ -944,9 +1032,15 @@ class ObdManager {
                 lastRoundRobinMs = nowMs
                 if (rest.isEmpty()) emptyList() else listOf(rest[roundRobin++ % rest.size])
             }
+            // ali motor teče ali se avto pelje, mora biti znano tudi, ko tega nihče ne prikazuje (FS-OZD-03)
+            // pri iskanju neobjavljenih podatkov mora biti sveže znano, ali avto stoji in kakšna je napetost (FS-ISK-03)
+            val aliveMs = if (discovery.value.running) DISCOVERY_ALIVE_MS else ALIVE_MS
+            val alive = if (speedPriority) emptyList() else listOf(PidKeys.RPM_PID, PidKeys.SPEED, PidKeys.ADAPTER_VOLTAGE).filter {
+                it !in wanted && readable(it) && nowMs - (_values.value[it]?.timeMs ?: 0.0) >= aliveMs && nowMs - (lastRead[it] ?: 0.0) >= aliveMs
+            }
             // nespremenljive vrednosti (vrsta goriva, referenčni navor …) se preberejo le enkrat na povezavo
             val torque = if (torqueDue(nowMs)) { lastTorqueMs = nowMs; listOf(PidKeys.ENGINE_POWER) } else emptyList()
-            val keys = (wanted.filter { readable(it) } + due + chartDue + allDue + extra + torque).filter { !(PidKeys.isStatic(it) && _values.value[it] != null) }
+            val keys = (wanted.filter { readable(it) } + due + chartDue + allDue + extra + torque + alive).distinct().filter { !(PidKeys.isStatic(it) && _values.value[it] != null) }
             if (PidKeys.ADAPTER_VOLTAGE in keys && nowMs - lastVoltageMs >= effective.voltageEveryMs) {
                 readVoltage(s)
                 lastVoltageMs = nowMs
@@ -954,16 +1048,19 @@ class ObdManager {
             }
             // več prikazanih vrednosti istega PID (npr. turbo A in B) = ena poizvedba
             val pids = keys.filter { it != PidKeys.ADAPTER_VOLTAGE }.mapNotNull { PidCatalog[it]?.pid }.distinct().toMutableList()
-            (due + chartDue + allDue + extra).forEach { lastRead[it] = nowMs }
+            (due + chartDue + allDue + extra + alive).forEach { lastRead[it] = nowMs }
             // navor in moč (FS-NAV-01): poleg dejanskega navora še vrtljaji, enkrat referenčni navor, redko trenje
             if (keys.any { PidKeys.isDerived(it) }) {
                 // navor in vrtljaji drug za drugim na začetku kroga: čim bolj hkraten par (in ista združena poizvedba)
                 pids.remove(PidKeys.ACTUAL_TORQUE); pids.add(0, PidKeys.ACTUAL_TORQUE)
                 if (PidKeys.RPM_PID in sup) { pids.remove(PidKeys.RPM_PID); pids.add(1, PidKeys.RPM_PID) }
                 if (_values.value[PidKeys.REFERENCE_TORQUE] == null && PidKeys.REFERENCE_TORQUE !in pids) pids += PidKeys.REFERENCE_TORQUE
-                if (PidKeys.FRICTION_TORQUE in sup && PidKeys.FRICTION_TORQUE !in _unavailable.value && PidKeys.FRICTION_TORQUE !in pids &&
-                    nowMs - (lastRead[PidKeys.FRICTION_TORQUE] ?: 0.0) >= 5_000) {
-                    pids += PidKeys.FRICTION_TORQUE; lastRead[PidKeys.FRICTION_TORQUE] = nowMs
+                // trenje z vrtljaji narašča, pedal pove, ali je plin do konca: med močnim pospeševanjem oba pogosteje
+                // (zmogljiv adapter ju prebere v isti poizvedbi z navorom, zato vsakič)
+                val every = if (!pulling(nowMs)) 2_500.0 else if (batching) 0.0 else 900.0
+                val pedal = listOf(PidKeys.RELATIVE_PEDAL, PidKeys.PEDAL).firstOrNull { it in sup && it !in _unavailable.value }
+                for (k in listOfNotNull(PidKeys.FRICTION_TORQUE.takeIf { it in sup && it !in _unavailable.value }, pedal)) {
+                    if (k !in pids && nowMs - (lastRead[k] ?: 0.0) >= every) { pids += k; lastRead[k] = nowMs }
                 }
             }
             if (speedPriority && PidKeys.SPEED in sup && PidKeys.SPEED !in pids) pids += PidKeys.SPEED
@@ -972,7 +1069,8 @@ class ObdManager {
                 if (bodyWanted(s)) bodyReader.poll(s)
                 if (carWanted(s)) carReader.poll(s)
                 val raw = pollRaw(s)
-                delay(if (ecus || raw) 50 else 300)
+                val search = pollDiscovery(s)
+                delay(if (ecus || raw || search) 50 else 300)
                 publishStats(); continue
             }
 
@@ -996,6 +1094,7 @@ class ObdManager {
             if (isActive && bodyWanted(s)) bodyReader.poll(s)
             if (isActive && carWanted(s)) carReader.poll(s)
             if (isActive) pollRaw(s)
+            if (isActive) pollDiscovery(s)
             if (failures >= 12) {
                 _diagnostics.update { it.copy(lastProblem = tr("Vozilo ne odgovarja na poizvedbe – je kontakt vključen?", "The vehicle does not answer – is the ignition on?")) }
                 delay(1_000)
@@ -1090,13 +1189,16 @@ class ObdManager {
             val old = m[key]
             m + (key to LiveValue(key, v, t, minOf(old?.min ?: v, v), maxOf(old?.max ?: v, v)))
         }
-        if (key == PidKeys.ACTUAL_TORQUE || key == PidKeys.RPM_PID) derive()
+        if (key == PidKeys.RELATIVE_PEDAL || key == PidKeys.PEDAL && PidKeys.RELATIVE_PEDAL !in _values.value) historyLock.withLock {
+            dyno.pedal(t, if (key == PidKeys.PEDAL) DynoRecorder.fullPedal(null, v) else DynoRecorder.fullPedal(v, null))
+        }
+        if (key == PidKeys.ACTUAL_TORQUE || key == PidKeys.RPM_PID) derive(key)
     }
 
     // ------------------------------------------------------------- navor in moč motorja (FS-NAV-01, izračun)
 
-    private val dynoBuf = ArrayDeque<DynoPoint>()
-    private var lastDerived: Pair<Double, Double>? = null
+    private val dyno = DynoRecorder()
+    private var shownPowerMs = 0.0
     private val _peak = MutableStateFlow<EnginePeak?>(null)
     /** največja moč in navor v tej povezavi (ali od »Ponastavi«) */
     val peak: StateFlow<EnginePeak?> = _peak.asStateFlow()
@@ -1104,74 +1206,70 @@ class ObdManager {
     /** pari vrtljaji–navor–moč za graf (zadnja ura); pri vsakem je čas, da se lahko riše tudi skozi čas */
     fun dynoPoints(windowMs: Double): List<DynoPoint> {
         val from = nanoTime() / 1e6 - windowMs
-        return historyLock.withLock { dynoBuf.filter { it.timeMs >= from } }
+        return historyLock.withLock { dyno.points(from) }
     }
 
-    /** krivulja od začetka beleženja: pas vrtljajev → največji navor in moč (ne zastara po eni uri kot [dynoBuf]) */
-    private val powerBins = mutableMapOf<Int, PowerPoint>()
+    /** Toyotin hibrid nima prestav: vrtljaje motorja izbira elektronika, zato poteg po vrtljajih ne pokaže zmogljivosti. */
+    val gearless: Boolean get() = hybridReader.hvChoice?.toyota == true && hybridReader.data.value?.responding == true
+
+    /** krivulja najboljšega potega v eni prestavi (FS-NAV-05); null = takega potega še ni bilo */
+    fun dynoPull(): DynoPull? = if (gearless) null else historyLock.withLock { dyno.pull }
+
     /** začetek beleženja = ključ zapisa (0 = še ni podatkov); en sam za motor in električni del */
     private var powerStartMs = 0L
     private var powerNet = false
 
-    fun resetPeaks() { historyLock.withLock { _peak.value = null; dynoBuf.clear(); powerBins.clear(); powerStartMs = 0L }; hybridPower.reset() }
+    fun resetPeaks() { historyLock.withLock { _peak.value = null; dyno.reset(); powerStartMs = 0L }; hybridPower.reset() }
 
     /** Največji navor in moč s krivuljo od povezave ali zadnje ponastavitve (FS-NAV-02); null = še ni podatkov. */
     fun powerSession(): PowerRecord? {
         val electric = hybridPower.electric(); val combined = hybridPower.combined()
+        val pull = dynoPull()
         return historyLock.withLock {
             val p = _peak.value
             if (p == null && electric == null) return@withLock null
             if (powerStartMs == 0L) powerStartMs = currentTimeMillis()
-            // pri hibridu, ki le pelje na elektriko, motor še nima krivulje – njegove vrednosti (0 vrt/min) niso rekord
-            val curve = powerBins.entries.sortedBy { it.key }.map { it.value }
-            val engine = p?.takeIf { electric == null || curve.isNotEmpty() }
-            PowerRecord(powerStartMs, engine?.kw ?: 0.0, engine?.kwRpm ?: 0.0, engine?.nm ?: 0.0, engine?.nmRpm ?: 0.0,
-                p == null || powerNet, curve, electric, combined)
+            PowerRecord(powerStartMs, p?.kw ?: 0.0, p?.kwRpm ?: 0.0, p?.nm ?: 0.0, p?.nmRpm ?: 0.0,
+                p == null || powerNet, if (p == null) emptyList() else pull?.curve.orEmpty(), electric, combined, checked = true, fullThrottle = pull?.fullThrottle == true)
         }
     }
 
     /**
      * Navor = (dejanski % − trenje %) × referenčni navor / 100 (SAE J1979 PID 62, 8E, 63); moč = navor × vrtljaji / 9549,3.
-     * Le iz svežih vrednosti: dejanski navor največ 2,5 s star, vrtljaji največ 1,5 s narazen; trenje (če ga vozilo pošlje) do 30 s.
-     * Če vozilo trenje podpira, a sveže vrednosti (še) ni, se ne računa – sicer bi se mešale vrednosti s trenjem in brez.
-     * V graf in največje vrednosti gredo le pari, prebrani največ [PEAK_PAIR_MS] narazen: med pospeševanjem se vrtljaji
-     * hitro spreminjajo in star podatek bi dal napačno moč.
+     * Za graf po vrtljajih in rekord skrbi [DynoRecorder]: vrtljaji, preračunani na trenutek navora, in trenje, staro največ
+     * [FRICTION_FRESH_MS] (z vrtljaji hitro narašča). Trenutna številka na zaslonu sme biti iz nekoliko starejših vrednosti.
+     * Če vozilo trenje podpira, a vrednosti (še) ni, se ne računa – sicer bi se mešale vrednosti s trenjem in brez.
      */
-    private fun derive() {
+    private fun derive(key: Int) {
         val m = _values.value
-        val pct = m[PidKeys.ACTUAL_TORQUE] ?: return
-        val ref = m[PidKeys.REFERENCE_TORQUE]?.value?.takeIf { it > 0 } ?: return
-        val now = maxOf(pct.timeMs, m[PidKeys.RPM_PID]?.timeMs ?: 0.0)
-        if (now - pct.timeMs > 2_500) return
-        val friction = m[PidKeys.FRICTION_TORQUE]?.takeIf { now - it.timeMs < 30_000 }?.value
-        if (friction == null && PidKeys.FRICTION_TORQUE in _supported.value && PidKeys.FRICTION_TORQUE !in _unavailable.value) return
-        val nm = (pct.value - (friction ?: 0.0)) * ref / 100
-        val rpm = m[PidKeys.RPM_PID]?.takeIf { abs(it.timeMs - pct.timeMs) < 1_500 }
-        val pair = pct.timeMs to (rpm?.timeMs ?: -1.0)
-        if (pair == lastDerived) return
-        lastDerived = pair
-        publish(PidKeys.ENGINE_TORQUE, nm, now)
-        if (rpm == null) return
-        val kw = nm * rpm.value / 9549.3
-        publish(PidKeys.ENGINE_POWER, kw, now)
-        if (abs(rpm.timeMs - pct.timeMs) > PEAK_PAIR_MS) return
-        hybridPower.addEngine(now, kw)
-        val p = DynoPoint(now, rpm.value, nm, kw)
-        historyLock.withLock {
-            if (powerStartMs == 0L) powerStartMs = currentTimeMillis()
-            powerNet = friction != null
-            if (rpm.value > 500) {
-                val bin = (rpm.value / PowerRecord.BIN_RPM).toInt()
-                val b = powerBins[bin]
-                powerBins[bin] = PowerPoint((bin + 0.5) * PowerRecord.BIN_RPM, maxOf(nm, b?.nm ?: nm), maxOf(kw, b?.kw ?: kw))
+        val pct = m[PidKeys.ACTUAL_TORQUE]
+        val ref = m[PidKeys.REFERENCE_TORQUE]?.value?.takeIf { it > 0 }
+        val rpm = m[PidKeys.RPM_PID]
+        val hasFriction = PidKeys.FRICTION_TORQUE in _supported.value && PidKeys.FRICTION_TORQUE !in _unavailable.value
+        val friction = m[PidKeys.FRICTION_TORQUE]?.takeIf { pct != null && pct.timeMs - it.timeMs < 30_000 }
+        val nm = if (pct == null || ref == null || friction == null && hasFriction) null else (pct.value - (friction?.value ?: 0.0)) * ref / 100
+        val point = historyLock.withLock {
+            val p = when {
+                key == PidKeys.RPM_PID -> dyno.rpm(rpm!!.timeMs, rpm.value)
+                nm == null || friction != null && pct!!.timeMs - friction.timeMs > FRICTION_FRESH_MS -> null
+                else -> dyno.torque(pct!!.timeMs, nm)
             }
-            dynoBuf.addLast(p)
-            while (dynoBuf.size > 6_000 || dynoBuf.first().timeMs < now - 3_600_000) dynoBuf.removeFirst()
-            val old = _peak.value
-            if (old == null || kw > old.kw || nm > old.nm) _peak.value = EnginePeak(
-                kw = maxOf(kw, old?.kw ?: kw), kwRpm = if (old == null || kw > old.kw) rpm.value else old.kwRpm,
-                nm = maxOf(nm, old?.nm ?: nm), nmRpm = if (old == null || nm > old.nm) rpm.value else old.nmRpm,
-            )
+            if (p != null) {
+                if (powerStartMs == 0L) powerStartMs = currentTimeMillis()
+                powerNet = friction != null
+                if (dyno.peak != _peak.value) _peak.value = dyno.peak
+            }
+            p
+        }
+        if (nm == null || pct == null) return
+        if (key == PidKeys.ACTUAL_TORQUE) publish(PidKeys.ENGINE_TORQUE, nm, pct.timeMs)
+        if (point != null) {
+            shownPowerMs = point.timeMs
+            publish(PidKeys.ENGINE_POWER, point.kw, point.timeMs)
+            hybridPower.addEngine(point.timeMs, point.kw)
+        } else if (key == PidKeys.RPM_PID && pct.timeMs > shownPowerMs && abs(rpm!!.timeMs - pct.timeMs) < 1_500) {
+            shownPowerMs = pct.timeMs
+            publish(PidKeys.ENGINE_POWER, nm * rpm.value / 9549.3, pct.timeMs)
         }
     }
 
@@ -1196,14 +1294,20 @@ class ObdManager {
         const val READ_ALL_INTERVAL_MS = 3_000.0
         const val READ_ALL_PER_ROUND = 4
         const val ROUND_ROBIN_MS = 1_500.0
-        /** največja razlika v času branja navora in vrtljajev za graf in rekord */
-        const val PEAK_PAIR_MS = 800.0
+        const val FRICTION_FRESH_MS = 5_000.0
+        const val MIN_DISCOVERY_V = 11.9
         /** beleženje navora v ozadju: presledek ob mirni vožnji in meja, od katere se bere vsak krog */
         const val TORQUE_IDLE_MS = 1_500.0
         const val TORQUE_PULL_PCT = 45.0
         /** električni del v ozadju: zahteva preklop naslova krmilnika, zato redkeje */
         const val ELECTRIC_IDLE_MS = 3_000.0
         const val BATCH_FAILURES_MAX = 3
+        /** vrtljaji, hitrost in napetost za samodejno prekinitev se obnovijo vsaj tako pogosto */
+        const val ALIVE_MS = 15_000.0
+        const val DISCOVERY_ALIVE_MS = 2_000.0
+        const val DISCOVERY_FRESH_MS = 8_000.0
+        /** najnižja napetost za zapis kodiranja */
+        const val MIN_CODING_V = 12.0
         const val RECONNECT_MAX = 5
         const val RECONNECT_DELAY_MS = 1_500L
     }

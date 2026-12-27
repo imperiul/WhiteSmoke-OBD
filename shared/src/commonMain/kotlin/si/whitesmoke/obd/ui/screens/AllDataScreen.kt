@@ -1,5 +1,7 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.LocalDetails
+import si.whitesmoke.obd.ui.components.Detail
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -116,7 +118,7 @@ internal fun rawEcuName(f: RawFamily, c: RawCommand): String =
  * podatkih znamke in pokaže vse, kar avto pošlje – z iskalnikom, po krmilnikih. Osvežujejo se vrednosti, ki so na zaslonu.
  */
 @Composable
-fun AllDataScreen(app: AppServices) {
+fun AllDataScreen(app: AppServices, onDiscover: () -> Unit = {}) {
     val state by app.obd.state.collectAsStateWithLifecycle()
     val family = rememberRawFamily(app)
     val data = app.obd.raw.collectAsStateWithLifecycle().value?.takeIf { it.family == family }
@@ -179,24 +181,34 @@ fun AllDataScreen(app: AppServices) {
                     Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
                 }
             }
-            if (open) items(lines, key = { it.key }) { RawRow(it) }
+            if (open) items(lines, key = { it.key }) { RawRow(it, family) }
         }
+        // neobjavljeni podatki: le tam, kjer jih je mogoče brati
+        if (connected && app.obd.canReadBody) item(key = "discover") { Column(Modifier.padding(top = 18.dp)) { DiscoveryCard(onDiscover) } }
         item(key = "credit") { Column(Modifier.padding(top = 18.dp)) { ObdbCredit(app) } }
     }
 }
 
 @Composable
-private fun RawRow(l: Line) {
+private fun RawRow(l: Line, family: RawFamily) {
+    val open = LocalDetails.current
+    val warning = stringResource(R.string.raw_warning)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val notes = listOfNotNull(
+        if (!l.signal.confirmed) stringResource(R.string.raw_unconfirmed) else null,
+        if (l.signal.varies) stringResource(R.string.raw_varies) else null,
+        if (l.signal.unitUnknown) stringResource(R.string.raw_no_unit) else null,
+    )
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) {
+        open(Detail.Other(
+            l.signal.label, listOf(l.signal.label, rawEcuName(family, l.command), l.command.cmd).plus(notes).joinToString(" · "), warning, l.signal.unit, l.signal.places,
+            word = { a -> a.obd.raw.collectAsStateWithLifecycle().value?.answers?.get(l.command)?.let { l.signal.show(it) } },
+            read = { a -> a.obd.raw.collectAsStateWithLifecycle().value?.answers?.get(l.command)?.bytes?.let { (l.signal.read(it) as? RawSignal.Reading.Number)?.value } },
+        ))
+    }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
             Text(l.signal.label, style = MaterialTheme.typography.bodyMedium)
-            val notes = listOfNotNull(
-                if (!l.signal.confirmed) stringResource(R.string.raw_unconfirmed) else null,
-                if (l.signal.varies) stringResource(R.string.raw_varies) else null,
-                if (l.signal.unitUnknown) stringResource(R.string.raw_no_unit) else null,
-            )
             if (notes.isNotEmpty()) Text(notes.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = muted)
         }
         Text(l.signal.show(l.answer) ?: "–", Modifier.weight(0.6f), textAlign = TextAlign.End, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

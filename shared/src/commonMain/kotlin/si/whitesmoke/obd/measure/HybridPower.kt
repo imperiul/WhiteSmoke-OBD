@@ -59,8 +59,8 @@ class HybridPower {
         if (p.kw > (maxMotorKw?.kw ?: 0.0)) maxMotorKw = p
         if (nm > (maxMotorNm?.nm ?: 0.0)) maxMotorNm = p
         val bin = (rpm / BIN_RPM).toInt()
-        val b = bins[bin]
-        bins[bin] = PowerPoint((bin + 0.5) * BIN_RPM, maxOf(nm, b?.nm ?: nm), maxOf(p.kw, b?.kw ?: p.kw))
+        // navor, moč in vrtljaji pasu so iz istega odgovora
+        if (p.kw > (bins[bin]?.kw ?: -1.0)) bins[bin] = PowerPoint(rpm, nm, p.kw)
     }
 
     fun addBattery(timeMs: Double, kw: Double) = lock.withLock {

@@ -2,6 +2,8 @@
 
 package si.whitesmoke.obd.ui.components
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +52,7 @@ import si.whitesmoke.obd.measure.CombinedPoint
 import si.whitesmoke.obd.measure.CombinedRecord
 import si.whitesmoke.obd.measure.ElectricRecord
 import si.whitesmoke.obd.measure.HybridPower
+import si.whitesmoke.obd.measure.PowerPoint
 import si.whitesmoke.obd.measure.PowerRecord
 import si.whitesmoke.obd.obd.pid.PidCatalog
 import si.whitesmoke.obd.obd.pid.PidKeys
@@ -132,8 +135,9 @@ internal fun basisOf(view: PowerView, motorTorque: Boolean): Basis = when (view)
 
 /** Velika številka z napisom in neobvezno vrstico pod njo. */
 @Composable
-private fun BigValue(label: String, value: String, color: Color, sub: String? = null) {
-    Column {
+private fun BigValue(label: String, value: String, color: Color, sub: String? = null, detail: Detail? = null) {
+    val open = LocalDetails.current
+    Column(if (detail != null) Modifier.clickable(role = Role.Button) { open(detail) } else Modifier) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = Numerals, fontSize = 30.sp, color = color)
         if (sub != null) Text(sub, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -173,10 +177,10 @@ private fun TotalPower(app: AppServices, tick: Int) {
     val charging = last != null && last.batteryKw < -0.05
     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         BigValue(stringResource(if (last != null && last.kw <= -0.5) R.string.tp_recovering else R.string.tp_total),
-            (last?.let { Fmt.num(kotlin.math.abs(it.kw), 0) } ?: "–") + " kW", c.total, last?.let { hp(kotlin.math.abs(it.kw)) })
-        BigValue(stringResource(R.string.tp_from_engine), (last?.let { Fmt.num(it.engineKw, 0) } ?: "–") + " kW", c.engine)
+            (last?.let { Fmt.num(kotlin.math.abs(it.kw), 0) } ?: "–") + " kW", c.total, last?.let { hp(kotlin.math.abs(it.kw)) }, Detail.How(Basis.SYSTEM_POWER, stringResource(R.string.tp_total)))
+        BigValue(stringResource(R.string.tp_from_engine), (last?.let { Fmt.num(it.engineKw, 0) } ?: "–") + " kW", c.engine, detail = Detail.pid(PidKeys.ENGINE_POWER))
         BigValue(stringResource(if (charging) R.string.tp_to_battery else R.string.tp_from_battery),
-            (last?.let { Fmt.num(kotlin.math.abs(it.batteryKw), 0) } ?: "–") + " kW", c.electric)
+            (last?.let { Fmt.num(kotlin.math.abs(it.batteryKw), 0) } ?: "–") + " kW", c.electric, detail = Detail.Hybrid(HybridValue.POWER))
     }
     if (pts.size < 2) Collecting()
     else PowerLinesChart(pts.map { it.copy(timeMs = (it.timeMs - now) / 1000) }, -windowMs / 1000, 0.0, timeLabel(windowMs), timeAxis(windowMs))
@@ -200,7 +204,7 @@ private fun MotorPower(app: AppServices, tick: Int, hasTorque: Boolean) {
         val pts = remember(tick, windowMs) { app.obd.batteryPoints(windowMs) }
         val last = pts.lastOrNull()?.takeIf { now - it.timeMs < 5_000 }
         BigValue(stringResource(if (last != null && last.kw < -0.05) R.string.tp_to_battery else R.string.tp_from_battery),
-            (last?.let { Fmt.num(kotlin.math.abs(it.kw), 0) } ?: "–") + " kW", c.electric, last?.let { hp(kotlin.math.abs(it.kw)) })
+            (last?.let { Fmt.num(kotlin.math.abs(it.kw), 0) } ?: "–") + " kW", c.electric, last?.let { hp(kotlin.math.abs(it.kw)) }, Detail.Hybrid(HybridValue.POWER))
         if (pts.size < 2) Collecting()
         else LinesChart(listOf(PowerLine(powerLabel, c.electric, null, pts.map { (it.timeMs - now) / 1000 to it.kw })), -windowMs / 1000, 0.0, timeLabel(windowMs), timeAxis(windowMs))
         peak?.let { PeakRow(app, stringResource(R.string.tp_battery_peak, Fmt.num(it.kw, 0), hp(it.kw))) }
@@ -210,9 +214,9 @@ private fun MotorPower(app: AppServices, tick: Int, hasTorque: Boolean) {
     val live = remember(tick, windowMs) { app.obd.motorPoints(windowMs) }
     val last = live.lastOrNull()?.takeIf { now - it.timeMs < 5_000 }
     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        BigValue(stringResource(R.string.tp_torque), (last?.let { Fmt.num(it.nm, 0) } ?: "–") + " Nm", MaterialTheme.colorScheme.primary)
+        BigValue(stringResource(R.string.tp_torque), (last?.let { Fmt.num(it.nm, 0) } ?: "–") + " Nm", MaterialTheme.colorScheme.primary, detail = Detail.Hybrid(HybridValue.MOTOR_TORQUE))
         BigValue(stringResource(if (last != null && last.kw <= -0.5) R.string.tp_recovering else R.string.tp_power),
-            (last?.let { Fmt.num(kotlin.math.abs(it.kw), 0) } ?: "–") + " kW", c.electric, last?.let { hp(kotlin.math.abs(it.kw)) })
+            (last?.let { Fmt.num(kotlin.math.abs(it.kw), 0) } ?: "–") + " kW", c.electric, last?.let { hp(kotlin.math.abs(it.kw)) }, Detail.Hybrid(HybridValue.MOTOR_POWER))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         FilterChip(selected = !byRpm, onClick = { byRpm = false }, label = { Text(stringResource(R.string.tp_by_time)) })
@@ -263,16 +267,8 @@ private fun EnginePower(app: AppServices, tick: Int) {
     val powerColor = CompareColors[1]
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            Column {
-                Text(stringResource(R.string.tp_torque), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text((nm?.let { Fmt.num(it.value, 0) } ?: "–") + " Nm", style = Numerals, fontSize = 30.sp, color = torqueColor)
-            }
-            Column {
-                Text(stringResource(R.string.tp_power), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text((kw?.let { Fmt.num(it.value, 0) } ?: "–") + " kW", style = Numerals, fontSize = 30.sp, color = powerColor)
-                Text((kw?.let { Fmt.num(it.value * HP_PER_KW, 0) } ?: "–") + " " + stringResource(R.string.tp_hp),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            BigValue(stringResource(R.string.tp_torque), (nm?.let { Fmt.num(it.value, 0) } ?: "–") + " Nm", torqueColor, detail = Detail.pid(PidKeys.ENGINE_TORQUE))
+            BigValue(stringResource(R.string.tp_power), (kw?.let { Fmt.num(it.value, 0) } ?: "–") + " kW", powerColor, (kw?.let { Fmt.num(it.value * HP_PER_KW, 0) } ?: "–") + " " + stringResource(R.string.tp_hp), Detail.pid(PidKeys.ENGINE_POWER))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(selected = !byRpm, onClick = { byRpm = false }, label = { Text(stringResource(R.string.tp_by_time)) })
@@ -281,7 +277,8 @@ private fun EnginePower(app: AppServices, tick: Int) {
         val torqueLabel = stringResource(R.string.tp_torque) + " (Nm)"
         val powerLabel = stringResource(R.string.tp_power) + " (kW)"
         if (byRpm) {
-            // po vrtljajih: vse točke zadnje ure in ovojnica (največ v vsakem pasu 250 vrt/min) – »krivulja z dinamometra«
+            // po vrtljajih: pike so posamezna branja zadnje ure, črta je en poteg v eni prestavi (FS-NAV-05)
+            val pull = remember(kw?.timeMs, tick) { app.obd.dynoPull() }
             val pts = remember(kw?.timeMs, tick) { app.obd.dynoPoints(3_600_000.0).filter { it.rpm > 500 } }
             if (pts.size < 5) Text(stringResource(R.string.chart_collecting), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else {
@@ -290,8 +287,9 @@ private fun EnginePower(app: AppServices, tick: Int) {
                 DualAxisChart(
                     a = pts.map { it.rpm to it.nm }, b = pts.map { it.rpm to it.kw }, xMin = xMin, xMax = xMax,
                     labelA = torqueLabel, labelB = powerLabel, colorA = torqueColor, colorB = powerColor, scatter = true,
-                    xLabel = { Fmt.num(it, 0) }, xAxisLabel = stringResource(R.string.tp_rpm_axis),
+                    xLabel = { Fmt.num(it, 0) }, xAxisLabel = stringResource(R.string.tp_rpm_axis), curve = pull?.curve.orEmpty(),
                 )
+                Text(stringResource(if (app.obd.gearless) R.string.tp_gearless else pullText(pull?.fullThrottle)), style = MaterialTheme.typography.bodySmall)
             }
         } else {
             val a = remember(nm?.timeMs, tick, windowMs) { app.obd.chartHistory(PidKeys.ENGINE_TORQUE, windowMs) }
@@ -325,15 +323,20 @@ private fun EnginePower(app: AppServices, tick: Int) {
 /** Shranjena krivulja navora in moči po vrtljajih (rekordi, FS-NAV-02). */
 @Composable
 fun PowerCurve(r: PowerRecord) {
+    if (r.curve.size < 2) { Text(stringResource(R.string.tp_pull_none), style = MaterialTheme.typography.bodySmall); return }
     val xMin = (r.curve.minOf { it.rpm } / 500).toInt() * 500.0
     val xMax = max(xMin + 1000, kotlin.math.ceil(r.curve.maxOf { it.rpm } / 500) * 500.0)
     DualAxisChart(
         a = r.curve.map { it.rpm to it.nm }, b = r.curve.map { it.rpm to it.kw }, xMin = xMin, xMax = xMax,
         labelA = stringResource(R.string.tp_torque) + " (Nm)", labelB = stringResource(R.string.tp_power) + " (kW)",
         colorA = MaterialTheme.colorScheme.primary, colorB = CompareColors[1], scatter = true,
-        xLabel = { Fmt.num(it, 0) }, xAxisLabel = stringResource(R.string.tp_rpm_axis),
+        xLabel = { Fmt.num(it, 0) }, xAxisLabel = stringResource(R.string.tp_rpm_axis), curve = r.curve,
     )
+    if (r.checked) Text(stringResource(pullText(r.fullThrottle)), style = MaterialTheme.typography.bodySmall)
 }
+
+/** Kaj pomeni črta po vrtljajih: null = potega še ni. */
+private fun pullText(full: Boolean?): Int = when (full) { null -> R.string.tp_pull_none; true -> R.string.tp_pull_full; false -> R.string.tp_pull_unverified }
 
 /** Shranjena krivulja elektromotorja po vrtljajih (rekordi, FS-NAV-04). */
 @Composable
@@ -363,6 +366,8 @@ private fun PowerLinesChart(p: List<CombinedPoint>, xMin: Double, xMax: Double, 
 
 private class PowerLine(val label: String, val color: Color, val dash: FloatArray?, val points: List<Pair<Double, Double>>)
 
+private fun agoOrAfter(t: Double, now: String) = if (t > 0.5) "+" + Fmt.num(t, 0) + " s" else agoText(t, now)
+
 /** Več krivulj iste enote na skupni osi; ločijo se po barvi, debelini in vzorcu črte (GR-UX-02). Prva je glavna. */
 @Composable
 private fun LinesChart(lines: List<PowerLine>, xMin: Double, xMax: Double, xLabel: (Double) -> String, xAxisLabel: String) {
@@ -374,6 +379,8 @@ private fun LinesChart(lines: List<PowerLine>, xMin: Double, xMax: Double, xLabe
     val ticks = niceTicks(lo0, max(lo0 + 10, all.maxOrNull() ?: 0.0) * 1.05, 4)
     val lo = min(ticks.first(), lo0); val hi = ticks.last()
     val xTicks = niceTicks(xMin, xMax, 5).filter { it >= xMin - 1e-9 && it <= xMax + 1e-9 }
+    val cursor = rememberChartCursor()
+    val nowText = stringResource(R.string.chart_now)
     val desc = lines.joinToString { l -> l.label + " " + (l.points.lastOrNull()?.let { Fmt.num(it.second, 0) } ?: "–") }
     Column(Modifier.semantics { contentDescription = desc }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -391,7 +398,7 @@ private fun LinesChart(lines: List<PowerLine>, xMin: Double, xMax: Double, xLabe
             Column(Modifier.width(40.dp).fillMaxHeight().padding(end = 4.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 listOf(hi, (hi + lo) / 2, lo).forEach { Text(Fmt.num(it, 0), style = small, color = labelColor, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth()) }
             }
-            Canvas(Modifier.weight(1f).fillMaxHeight()) {
+            Canvas(Modifier.weight(1f).fillMaxHeight().chartTouch(cursor)) {
                 val span = (xMax - xMin).takeIf { it > 0 } ?: 1.0
                 fun xOf(x: Double) = ((x - xMin) / span * size.width).toFloat()
                 fun yOf(v: Double) = (size.height - (v - lo) / (hi - lo) * size.height).toFloat()
@@ -411,6 +418,11 @@ private fun LinesChart(lines: List<PowerLine>, xMin: Double, xMax: Double, xLabe
                         }
                         drawPath(path, l.color, style = Stroke((if (i == 0) 3.5.dp else 2.5.dp).toPx(), pathEffect = l.dash?.let { PathEffect.dashPathEffect(it) }))
                     }
+                }
+                cursor.at?.let { f ->
+                    val x = nearest(lines[0].points, xMin + f * span, 6.0)?.first ?: (xMin + f * span)
+                    val marks = lines.mapNotNull { l -> nearest(l.points, x, 6.0)?.let { v -> CursorMark(l.label + ": " + Fmt.num(v.second, 1), l.color, Offset(xOf(v.first), yOf(v.second))) } }
+                    drawCursor(cursor, xOf(x), agoOrAfter(x, nowText), marks)
                 }
             }
         }
@@ -443,6 +455,8 @@ fun DualAxisChart(
     solidA: Boolean = false,
     /** širina pasu ovojnice pri [scatter] */
     binRpm: Int = 250,
+    /** že izračunana krivulja namesto ovojnice pik; prazna = le pike */
+    curve: List<PowerPoint>? = null,
 ) {
     val small = MaterialTheme.typography.labelSmall
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -453,14 +467,16 @@ fun DualAxisChart(
         val t = niceTicks(lo, hi * 1.05, 4)
         return t.first() to t.last()
     }
-    val (loA0, hiA) = range(a)
-    val (loB0, hiB) = range(b)
+    val (loA0, hiA) = range(a + curve.orEmpty().map { it.rpm to it.nm })
+    val (loB0, hiB) = range(b + curve.orEmpty().map { it.rpm to it.kw })
     // ničla obeh osi je na isti višini, sicer bi bila moč videti pozitivna, ko je negativna
     val below = max(-loA0 / hiA, -loB0 / hiB)
     val loA = -below * hiA; val loB = -below * hiB
     val xTicks = niceTicks(xMin, xMax, 5).filter { it >= xMin - 1e-9 && it <= xMax + 1e-9 }
     val desc = "$labelA ${a.lastOrNull()?.second?.let { Fmt.num(it, 0) } ?: "–"}, $labelB ${b.lastOrNull()?.second?.let { Fmt.num(it, 0) } ?: "–"}"
     val dash = PathEffect.dashPathEffect(floatArrayOf(14f, 8f))
+    val cursor = rememberChartCursor()
+    val nowText = stringResource(R.string.chart_now)
 
     Column(Modifier.semantics { contentDescription = desc }) {
         // legenda: vzorec črte + napis
@@ -479,7 +495,7 @@ fun DualAxisChart(
             Column(Modifier.width(40.dp).fillMaxHeight().padding(end = 4.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 listOf(hiA, (hiA + loA) / 2, loA).forEach { Text(Fmt.num(it, 0), style = small, color = colorA, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth()) }
             }
-            Canvas(Modifier.weight(1f).fillMaxHeight()) {
+            Canvas(Modifier.weight(1f).fillMaxHeight().chartTouch(cursor)) {
                 val span = (xMax - xMin).takeIf { it > 0 } ?: 1.0
                 fun xOf(x: Double) = ((x - xMin) / span * size.width).toFloat()
                 fun yOf(v: Double, lo: Double, hi: Double) = (size.height - (v - lo) / (hi - lo) * size.height).toFloat()
@@ -489,11 +505,11 @@ fun DualAxisChart(
                 }
                 xTicks.forEach { drawLine(grid, Offset(xOf(it), 0f), Offset(xOf(it), size.height), 1f) }
                 if (loA < 0) { val y0 = yOf(0.0, loA, hiA); drawLine(labelColor, Offset(0f, y0), Offset(size.width, y0), 1.5f) }
-                fun series(p: List<Pair<Double, Double>>, lo: Double, hi: Double, c: Color, dashed: Boolean) {
+                fun series(p: List<Pair<Double, Double>>, line: List<Pair<Double, Double>>?, lo: Double, hi: Double, c: Color, dashed: Boolean) {
                     if (scatter) {
-                        p.forEach { drawCircle(c.copy(alpha = 0.25f), 2.5.dp.toPx(), Offset(xOf(it.first), yOf(it.second, lo, hi))) }
+                        p.forEach { drawCircle(c.copy(alpha = if (line == null) 0.25f else 0.12f), 2.5.dp.toPx(), Offset(xOf(it.first), yOf(it.second, lo, hi))) }
                         // ovojnica: največja vrednost v vsakem pasu vrtljajev
-                        val env = p.groupBy { (it.first / binRpm).toInt() }.entries.sortedBy { it.key }.map { e -> ((e.key + 0.5) * binRpm) to e.value.maxOf { it.second } }
+                        val env = line ?: p.groupBy { (it.first / binRpm).toInt() }.entries.sortedBy { it.key }.map { e -> ((e.key + 0.5) * binRpm) to e.value.maxOf { it.second } }
                         if (env.size >= 2) {
                             val path = Path()
                             env.forEachIndexed { i, (x, y) -> if (i == 0) path.moveTo(xOf(x), yOf(y, lo, hi)) else path.lineTo(xOf(x), yOf(y, lo, hi)) }
@@ -511,8 +527,19 @@ fun DualAxisChart(
                     }
                 }
                 clipRect {
-                    series(a, loA, hiA, colorA, !solidA)
-                    series(b, loB, hiB, colorB, solidA)
+                    series(a, curve?.map { it.rpm to it.nm }, loA, hiA, colorA, !solidA)
+                    series(b, curve?.map { it.rpm to it.kw }, loB, hiB, colorB, solidA)
+                }
+                cursor.at?.let { f ->
+                    // po vrtljajih se bere s črte (poteg), dokler je še ni, z najbližjih pik
+                    val la = curve?.takeIf { it.isNotEmpty() }?.map { it.rpm to it.nm } ?: a
+                    val lb = curve?.takeIf { it.isNotEmpty() }?.map { it.rpm to it.kw } ?: b
+                    val near = if (scatter) binRpm.toDouble() else 6.0
+                    val x = nearest(la, xMin + f * span, near)?.first ?: (xMin + f * span)
+                    fun mark(p: List<Pair<Double, Double>>, label: String, c: Color, lo: Double, hi: Double) = nearest(p, x, near)?.let { v ->
+                        CursorMark(label + ": " + Fmt.num(v.second, if (kotlin.math.abs(v.second) < 100) 1 else 0), c, Offset(xOf(v.first), yOf(v.second, lo, hi)))
+                    }
+                    drawCursor(cursor, xOf(x), if (scatter) Fmt.num(x, 0) + " /min" else agoText(x, nowText), listOfNotNull(mark(la, labelA, colorA, loA, hiA), mark(lb, labelB, colorB, loB, hiB)))
                 }
             }
             Column(Modifier.width(40.dp).fillMaxHeight().padding(start = 4.dp), verticalArrangement = Arrangement.SpaceBetween) {

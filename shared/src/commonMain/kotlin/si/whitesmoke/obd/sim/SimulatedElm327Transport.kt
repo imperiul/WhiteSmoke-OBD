@@ -75,6 +75,12 @@ class SimulatedElm327Transport(
     val control = SimControl(ControlFamily.of(vin?.let { VinDecoder.decode(it).make }))
     /** hitrost, ki jo avto pošlje na 010D: null = po simulaciji, −1 = je ne pošlje */
     var speedOverride: Int? = null
+    /** motor ugasnjen, kontakt vklopljen (za kodiranje); napetost, ki jo javi adapter */
+    var engineOff = false
+    var voltsOverride: Double? = null
+    var longMessages = true
+    /** izmišljeni neobjavljeni podatki (za iskanje); null = jih ni */
+    var secret: SimSecret? = null
     /** false = poceni klon, ki razširjenega naslova (ATCEA) ne pozna */
     var extendedSupported = true
     /** dodatni izmišljeni krmilniki za preizkuse: »naslov« ali »naslov/razširjeni« → kode; delujejo tudi na 29-bitnem CAN */
@@ -124,14 +130,18 @@ class SimulatedElm327Transport(
         when {
             cmd.startsWith("ATSH") -> { header = cmd.removePrefix("ATSH").takeIf { it != "7DF" && it != "DB33F1" }; return listOf("OK") }
             cmd in listOf("ATSP6", "ATSP7", "ATSP8") -> { ms = false; return listOf("OK") }
+            cmd.startsWith("STCFCPA") -> return listOf(if (stn && longMessages) "OK" else "?")
+            cmd.startsWith("STPXD:") -> return if (stn && header != null) answerEcu(header!!, cmd.removePrefix("STPXD:")) else listOf("?")
+            header != null && cmd.length > 16 && !cmd.startsWith("AT") -> return listOf("?") // ELM327: največ 8 bajtov
             cmd == "STP53" -> return if (stn) { ms = true; listOf("OK") } else listOf("?")
             cmd.startsWith("ATTA") -> return listOf("OK")
             cmd.startsWith("ATCEA") && !extendedSupported -> return listOf("?")
             cmd.startsWith("ATCEA") -> { ext = cmd.removePrefix("ATCEA").ifEmpty { null }; return listOf("OK") }
             cmd.startsWith("ATCRA") || cmd == "ATAR" || cmd.startsWith("ATFCS") || cmd.startsWith("ATCP") -> return listOf("OK")
         }
-        header?.let { h -> return answerEcu(h, cmd) }
+        header?.takeIf { cmd != "ATZ" }?.let { h -> return answerEcu(h, cmd) }
         if (cmd == "010D") speedOverride?.let { return if (it < 0) listOf("NO DATA") else listOf(fmt(listOf(0x41, 0x0D, it))) }
+        if (cmd == "010C" && engineOff) return listOf(fmt(listOf(0x41, 0x0C, 0, 0)))
         if (car.protocol != "A6" && cmd == "ATDPN") return listOf(car.protocol)
         // Mode 09 (podatki o krmilniku) in Mode 06 (samopreverjanja) – SimDiagnostics
         if (cmd.startsWith("06") || (cmd.startsWith("09") && cmd != "0902")) {
@@ -147,7 +157,7 @@ class SimulatedElm327Transport(
             cmd == "ATS0" -> { if (!stubbornFormatting) spaces = false; return listOf("OK") }
             cmd == "ATH0" -> { headers = false; return listOf("OK") }
             cmd == "ATL0" || cmd == "ATSP0" -> return listOf("OK")
-            cmd == "ATRV" -> return listOf(vehicle.batteryVoltage().fixed(1) + "V")
+            cmd == "ATRV" -> return listOf(voltsOverride?.let { it.fixed(1) + "V" } ?: vehicle.batteryVoltage().fixed(1) + "V")
             cmd == "ATDPN" -> return listOf("A6")
             cmd.startsWith("AT") -> return listOf("?") // poceni klon: AT@1, ATAT1, ATST… niso podprti
             cmd == "04" -> { vehicle.clearCodes(); return listOf("44") }
@@ -169,7 +179,7 @@ class SimulatedElm327Transport(
             cmd.length in 6..14 && cmd.length % 2 == 0 && cmd.startsWith("01") -> {
                 if (!stn) return listOf("?")
                 vehicle.advanceToNow()
-                val b = cmd.substring(2).chunked(2).map { it.toInt(16) }.flatMap { p -> encode(p)?.let { listOf(p) + it }.orEmpty() }
+                val b = cmd.substring(2).chunked(2).map { it.toInt(16) }.flatMap { p -> (speedOverride?.takeIf { p == 0x0D }?.let { if (it < 0) null else listOf(it) } ?: encode(p))?.let { listOf(p) + it }.orEmpty() }
                 return if (b.isEmpty()) listOf("NO DATA") else multi(listOf(0x41) + b)
             }
             cmd.length >= 4 && cmd.startsWith("01") -> {
@@ -202,6 +212,7 @@ class SimulatedElm327Transport(
     /** Odgovori izbranega krmilnika (Toyota): Mode 22, napake, brisanje. */
     private fun answerEcu(h: String, cmd: String): List<String> {
         if (!cmd.startsWith("AT")) sentTo += "$h $cmd"
+        if (!ms && ext == null) secret?.answer(h, cmd)?.let { return multi(it) }
         if (!ms) control.answer(h, ext, cmd)?.let { return multi(it) }
         if (cmd == "19020D") moduleCodes[h + (ext?.let { "/$it" } ?: "")]?.takeIf { !ms }?.let { codes ->
             return multi(listOf(0x59, 0x02, 0xFF) + codes.flatMap { listOf(it.first, it.second, 0x00, 0x09) })

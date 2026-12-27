@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,9 +32,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import si.whitesmoke.obd.AppServices
+import si.whitesmoke.obd.data.DashboardItem
+import si.whitesmoke.obd.data.HomeStyle
 import si.whitesmoke.obd.health.WarmUp
 import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.i18n.stringResource
+import si.whitesmoke.obd.obd.pid.PidCatalog
 import si.whitesmoke.obd.obd.pid.PidDef
 import si.whitesmoke.obd.obd.pid.PidKeys
 import si.whitesmoke.obd.obd.pid.PlainExplain
@@ -82,7 +86,10 @@ fun SensorDetailDialog(app: AppServices, def: PidDef, onDismiss: () -> Unit) {
                         else -> {
                             WindowPicker(s.chartWindowS) { w -> app.settings.update { it.copy(chartWindowS = w) } }
                             SensorGraph(app, def, live, s.chartWindowS, null, 190.dp, range)
-                            Text(stringResource(if (range != null) R.string.chart_band_hint else R.string.chart_gap_hint),
+                            val shown = remember(live, s.chartWindowS) { app.obd.chartHistory(def.key, s.chartWindowS * 1000.0) }
+                            if (shown.size >= 2 && !PidKeys.isStatic(def.key)) Text(stringResource(R.string.det_stats, Fmt.value(def, shown.minOf { it.value }), Fmt.value(def, shown.map { it.value }.average()), Fmt.value(def, shown.maxOf { it.value }), def.unit),
+                                style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(if (range != null) R.string.chart_band_hint else R.string.chart_gap_hint) + " " + stringResource(R.string.chart_touch),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -111,6 +118,17 @@ fun SensorDetailDialog(app: AppServices, def: PidDef, onDismiss: () -> Unit) {
                         Answer(stringResource(R.string.q_how), it.how.get())
                     }
                 }
+                // sorodni senzorji iste skupine, ki jih ta avto pošilja; povezava velja le ob povezavi z avtom
+                val open = LocalDetails.current
+                val supported by app.obd.supported.collectAsStateWithLifecycle()
+                val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
+                if (supported.isNotEmpty()) Related(PidCatalog.displayable(supported).filter { it.category == def.category && it.key != def.key && it.key !in unavailable }
+                    .map { d -> d.name.get() + (values[d.key]?.let { "  " + Fmt.value(d, it.value) + " " + d.unit } ?: "") to { open(Detail.Sensor(d)) } })
+                val dash by app.settings.dashboard.collectAsStateWithLifecycle()
+                val onDash = dash.any { it.pid == def.key }
+                if (s.homeStyle == HomeStyle.CARDS) OutlinedButton(enabled = !onDash, onClick = { app.settings.setDashboard(dash + DashboardItem(pid = def.key)) }) {
+                    Text(stringResource(if (onDash) R.string.on_dashboard else R.string.add_to_dashboard))
+                }
                 SectionCard {
                     if (plain != null) Text(def.description.get(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(stringResource(R.string.info_group, def.category.label.get(), def.command), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -121,7 +139,7 @@ fun SensorDetailDialog(app: AppServices, def: PidDef, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun Answer(question: String, text: String) {
+internal fun Answer(question: String, text: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Text(question, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(88.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))

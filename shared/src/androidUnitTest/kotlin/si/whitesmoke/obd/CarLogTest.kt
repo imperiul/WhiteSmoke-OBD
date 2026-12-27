@@ -96,12 +96,20 @@ class CarLogTest {
     @Test fun `v ozadju se povezava konca sele po daljsem mirovanju`() {
         val g = IdleGuard()
         val min = 60_000.0
-        assertFalse(g.shouldStop(0.0, false, null, null))
-        assertFalse(g.shouldStop(19 * min, false, 0.0, 0.0))
-        assertTrue(g.shouldStop(20 * min, false, 0.0, 0.0))
-        assertFalse("vožnja", g.shouldStop(21 * min, false, 0.0, 40.0)) // hibrid na elektriko
-        assertFalse(g.shouldStop(40 * min, false, 0.0, 0.0))
-        assertFalse("na zaslonu", g.shouldStop(70 * min, true, 0.0, 0.0))
+        assertFalse(g.shouldStop(0.0, false, 0.0, 0.0, 12.4))
+        assertFalse(g.shouldStop(4.9 * min, false, 0.0, 0.0, 12.4))
+        assertTrue(g.shouldStop(5 * min, false, 0.0, 0.0, 12.4))
+        assertFalse("vožnja", g.shouldStop(21 * min, false, 0.0, 40.0, 12.4)) // hibrid na elektriko
+        assertFalse("vklopljen hibrid pred semaforjem", g.shouldStop(40 * min, false, 0.0, 0.0, 14.1))
+        // kontakt izklopljen: avto ne odgovarja, zato se branje konča hitro in tudi, če je zaslon prižgan
+        assertFalse(g.shouldStop(41 * min, false, null, null, 12.6))
+        assertTrue(g.shouldStop(43 * min, false, null, null, 12.6))
+        assertFalse("električni avto brez vrtljajev in hitrosti", g.shouldStop(90 * min, true, null, null, 14.2))
+        val v = IdleGuard()
+        assertFalse(v.shouldStop(0.0, true, 0.0, 0.0, 12.4))
+        assertFalse("berem napake", v.shouldStop(19 * min, true, 0.0, 0.0, 12.4))
+        assertTrue(v.shouldStop(20 * min, true, 0.0, 0.0, 12.4))
+        assertTrue(v.shouldStop(20 * min, true, null, null))
     }
 
     @Test fun `nevarno opozorilo se oglasi enkrat na deset minut`() {

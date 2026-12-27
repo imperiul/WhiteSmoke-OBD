@@ -131,11 +131,11 @@ class WorldTest {
                 if (m.m.bus == ModuleBus.MS && c.kit != Kit.STN) { check(s.msUnreachable) { "${c.tag}: MS-CAN ni omenjen" }; continue }
                 val f = found[m.m.address + "/" + m.m.bus]
                 if (c.noisy || (basic && m.m.ecu.confirm)) {
-                    val exp = m.codes.map(::dtc).toSet()
+                    val exp = m.codes.map { own(c.make, it) }.toSet()
                     check(f == null || f.codes.toSet() == exp || (f.partial && exp.containsAll(f.codes))) { "${c.tag}: neoznačen izpad krmilnika ${m.m.address}: ${f?.codes} ${f?.partial} namesto $exp" }
                     continue
                 }
-                check(f?.codes?.toSet() == m.codes.map(::dtc).toSet() && f?.partial == false) { "${c.tag}: krmilnik ${m.m.address} ${m.m.bus}: ${f?.codes} namesto ${m.codes.map(::dtc)}" }
+                check(f?.codes?.toSet() == m.codes.map { own(c.make, it) }.toSet() && f?.partial == false) { "${c.tag}: krmilnik ${m.m.address} ${m.m.bus}: ${f?.codes} namesto ${m.codes.map { own(c.make, it) }}" }
             }
             val real = (c.modules.map { it.m.address + "/" + it.m.bus } + s.results.keys.filter { it.tx in c.units.map(Unit7::tx) }.map { it.address + "/" + it.bus }).toSet()
             check(found.keys.all { it in real }) { "${c.tag}: izmišljen krmilnik ${found.keys - real}" }

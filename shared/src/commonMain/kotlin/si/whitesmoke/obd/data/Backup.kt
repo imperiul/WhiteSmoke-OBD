@@ -18,7 +18,7 @@ object Backup {
     private val INTS = listOf("chartWindowS")
     private val FLOATS = listOf("reactionS", "decel")
     /** podatki posameznega vozila (glej SettingsRepository.vk) */
-    val PER_VEHICLE = listOf("dashboard", "homeTiles", "accel", "brakes", "drives", "power", "carlog", "raw", "ctl")
+    val PER_VEHICLE = listOf("dashboard", "homeTiles", "accel", "brakes", "drives", "power", "carlog", "raw", "ctl", "disc")
 
     private val ID = Regex("^[A-Za-z0-9-]{1,64}$")
     private fun key(name: String, id: String) = if (id == SettingsRepository.FIRST_ID) name else "v.$id.$name"

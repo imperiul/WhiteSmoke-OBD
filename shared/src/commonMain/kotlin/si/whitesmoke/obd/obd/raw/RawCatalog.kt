@@ -41,7 +41,7 @@ enum class RawFamily(val label: String, val makes: List<String>) {
     ;
 
     /** Razbere se šele ob prvi uporabi in le za to znamko. */
-    val commands: List<RawCommand> by lazy { RawCatalog.parse(RawTables.data[name].orEmpty()) }
+    val commands: List<RawCommand> by lazy { RawCatalog.parse(RawTables.data[name].orEmpty() + RawExtra.parts(name)).groupBy { it.ecuKey }.values.flatten() }
 
     companion object {
         fun of(make: String?): RawFamily? {
@@ -61,6 +61,8 @@ class RawSignal(
     val unitUnknown: Boolean get() = unitText == "?" && map == null
     val unit: String get() = if (unitText == "?" || unitText.startsWith("#")) "" else unitText
 
+    /** decimalke za prikaz */
+    val places: Int get() = decimals
     private val decimals = if (mul >= 1) 0 else ceil(-log10(abs(mul)) - 1e-6).toInt().coerceIn(1, 3)
 
     /** Prebrana vrednost; null = v odgovoru je ni, je označena kot »ni podatka« ali je zunaj območja, ki ga ta zapis pozna. */
@@ -96,7 +98,8 @@ class RawCommand(val ecu: HvEcu, val ecuKey: String, val cmd: String, val signal
 }
 
 object RawCatalog {
-    private val maps by lazy { RawTables.maps.map { m -> m.split('|').associate { it.substringBefore('=').toLong() to it.substringAfter('=') } } }
+    private fun meanings(s: String) = s.split('|').associate { it.substringBefore('=').toLong() to it.substringAfter('=') }
+    private val maps by lazy { RawTables.maps.map(::meanings) }
 
     private fun ecu(line: String): HvEcu {
         val a = line.removePrefix("=").removeSuffix("*").split('/')
@@ -110,17 +113,28 @@ object RawCatalog {
             for (line in p.lineSequence()) {
                 if (line.startsWith("=")) { ecu = ecu(line); key = line.drop(1); continue }
                 val f = line.split(';')
-                out += RawCommand(ecu ?: continue, key, f[0], f.drop(1).map(::signal))
+                val signals = f.drop(1).map { signal(it, f[0]) }.filter { standardOk(f[0], it) }
+                if (signals.isNotEmpty()) out += RawCommand(ecu ?: continue, key, f[0], signals)
             }
         }
         return out
     }
 
-    private fun signal(s: String): RawSignal {
+    /**
+     * 22F4xx vrne isto kot standardni PID xx. Pri teh PID prvi bajt pove le, katera tipala obstajajo; zapis v zbirki, ki ga šteje v
+     * meritev, je napačen (VW: izpuh 344,6 °C ob izmerjenih 116 °C). Prave vrednosti so že med senzorji.
+     */
+    private val supportByte = (0x65..0x83) - 0x7F - 0x80 + (0x85..0x8C) + 0x8F + 0x98 + 0x99 + 0x9A + 0x9B + 0x9F
+    private fun standardOk(cmd: String, s: RawSignal): Boolean =
+        !(cmd.length == 6 && cmd.startsWith("22F4") && cmd.drop(4).toInt(16) in supportByte && s.bit < 8)
+
+    private fun signal(s: String, cmd: String): RawSignal {
         val t = s.split(':', limit = 10)
+        // PID 05 je po standardu hladilna tekočina; zbirka ga imenuje »glava motorja«
+        val label = if (cmd == "22F405") "Engine coolant temperature" else t[9]
         val flags = t[5]
-        return RawSignal(t[0].toInt(), t[1].toInt(), t[2].ifEmpty { "1" }.toDouble(), t[3].ifEmpty { "0" }.toDouble(), if (t[4].isEmpty()) "" else RawTables.units[t[4].toInt()],
-            's' in flags, 'l' in flags, 'c' in flags, 'v' in flags, t[6].toDoubleOrNull(), t[7].toDoubleOrNull(), t[8].toIntOrNull()?.let { maps[it] }, t[9])
+        return RawSignal(t[0].toInt(), t[1].toInt(), t[2].ifEmpty { "1" }.toDouble(), t[3].ifEmpty { "0" }.toDouble(), if (t[4].isEmpty()) "" else t[4].toIntOrNull()?.let { RawTables.units[it] } ?: t[4],
+            's' in flags, 'l' in flags, 'c' in flags, 'v' in flags, t[6].toDoubleOrNull(), t[7].toDoubleOrNull(), t[8].toIntOrNull()?.let { maps[it] } ?: t[8].takeIf { it.isNotEmpty() }?.let(::meanings), label)
     }
 
     // --- zaprt seznam za CommandPolicy: prebere se le naslov in ukaz, brez razbiranja vrednosti ---
@@ -128,7 +142,7 @@ object RawCatalog {
 
     private val index by lazy {
         val allowed = HashMap<String, MutableSet<String>>(); val ecus = LinkedHashMap<String, HvEcu>()
-        for (p in RawTables.data.values.flatten()) {
+        for (p in RawTables.data.values.flatten() + RawExtra.data.values) {
             var set: MutableSet<String>? = null
             for (line in p.lineSequence()) {
                 if (line.startsWith("=")) { val e = ecus.getOrPut(line) { ecu(line) }; set = allowed.getOrPut(e.header) { HashSet() } }

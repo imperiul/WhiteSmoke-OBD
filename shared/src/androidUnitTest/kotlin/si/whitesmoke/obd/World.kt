@@ -34,6 +34,15 @@ internal class Unit7(val tx: String, val rx: String, val stored: List<Int>, val 
 /** krmilnik na fizičnem naslovu (UDS) */
 internal class Module7(val m: DiagModule, val codes: List<Int>, val noise: List<Int>, val slow: Boolean)
 
+private val vagMakes = setOf("volkswagen", "vw", "audi", "skoda", "škoda", "seat", "cupra", "porsche", "bentley", "lamborghini", "bugatti", "man")
+
+/** Kako mora aplikacija pokazati kodo krmilnika (19020D, tretji bajt 0): skupina VW pod 0x400000 in BMW imata lasten zapis. */
+internal fun own(make: String, v: Int): String = when {
+    make.lowercase() in vagMakes && v < 0x4000 -> "VAG ${v * 256}"
+    make.lowercase() in setOf("bmw", "mini", "rolls-royce") -> "BMW %04X00".format(v)
+    else -> dtc(v)
+}
+
 internal fun dtc(v: Int) = "PCBU"[v shr 14].toString() + ((v shr 12) and 3) + "%03X".format(v and 0xFFF)
 
 internal class Car7(val make: String, val drive: Drive, val era: Era, val kit: Kit, val seed: Int) {

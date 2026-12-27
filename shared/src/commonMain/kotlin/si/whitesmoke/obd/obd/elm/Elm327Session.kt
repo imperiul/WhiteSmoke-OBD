@@ -37,12 +37,15 @@ class Elm327Session(
     @Volatile var header: String? = null
         private set
 
+    /** Razširjeni naslov (ATCEA), ki loči krmilnike na istem naslovu; nepotrjen je neznan. */
+    @Volatile private var ext: String? = null
+
     /** število zavrženih zaostalih odgovorov (diagnostika) */
     @Volatile var resyncCount = 0L
         private set
 
     suspend fun execute(command: String, timeoutMs: Long, permit: WritePermit? = null): ElmReply = mutex.withLock {
-        CommandPolicy.requireAllowed(command, permit, header)
+        CommandPolicy.requireAllowed(command, permit, header, ext)
         if (awaitingPrompt) absorbLatePrompt()
         // zavrzi zaostale bajte prejšnjega odgovora
         // (omejeno, da adapter, ki neprestano pošilja, ne zaklene vrste)
@@ -97,12 +100,13 @@ class Elm327Session(
     private fun trackHeader(command: String, reply: ElmReply) {
         val c = CommandPolicy.normalize(command)
         when {
-            c == "ATZ" -> header = null // ponastavitev vrne privzeti naslov
+            c == "ATZ" -> { header = null; ext = null } // ponastavitev vrne privzeti naslov
             c.startsWith("ATSH") -> {
                 val h = c.removePrefix("ATSH")
                 val ok = reply.status == ElmStatus.OK && reply.lines.any { it.trim().equals("OK", true) }
                 header = if (!ok) UNKNOWN_HEADER else if (h == CommandPolicy.DEFAULT_HEADER || h == CommandPolicy.DEFAULT_HEADER_29) null else h
             }
+            c.startsWith("ATCEA") -> ext = if (reply.lines.any { it.trim().equals("OK", true) }) c.removePrefix("ATCEA").ifEmpty { null } else if (reply.status == ElmStatus.UNKNOWN_COMMAND) null else UNKNOWN_HEADER
             // nepotrjena prednost 29-bitnega naslova: naslov bi bil drug, kot mislimo
             c.startsWith("ATCP") -> if (reply.status != ElmStatus.OK || reply.lines.none { it.trim().equals("OK", true) }) header = UNKNOWN_HEADER
         }
@@ -136,7 +140,7 @@ class Elm327Session(
          * Pričakovana glava odgovora: 010C → "410C", 0902 → "4902", 03 → "43". Za AT ukaze null (brez preverjanja).
          */
         fun expectedHeader(command: String): String? {
-            val c = CommandPolicy.normalize(command)
+            val c = CommandPolicy.payload(CommandPolicy.normalize(command))
             if (c.startsWith("AT") || c.startsWith("ST") || c.length < 2) return null
             val mode = c.substring(0, 2).toIntOrNull(16) ?: return null
             val head = (mode + 0x40).hex()

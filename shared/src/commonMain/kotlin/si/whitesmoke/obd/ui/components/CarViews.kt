@@ -39,10 +39,11 @@ import si.whitesmoke.obd.ui.theme.LocalStatus
 class ChassisParts(val speeds: List<Double?>, val steerDeg: Double?, val brake: Pair<String, String>?)
 
 @Composable
-fun WheelsDiagram(p: ChassisParts, wheels: WheelLabels?, desc: String, modifier: Modifier = Modifier) {
+fun WheelsDiagram(p: ChassisParts, wheels: WheelLabels?, desc: String, modifier: Modifier = Modifier, tap: PicTap = PicTap()) {
     val steering = stringResource(R.string.pic_steering)
     val brakes = stringResource(R.string.pic_brakes)
-    Sheet(desc, 0f, modifier, wheels) {
+    val spots = tap.spots(Triple(PicPart.STEERING, 212f to 110f, steering), Triple(PicPart.BRAKES, (if (p.steerDeg != null) 148f else 200f) to 102f, brakes))
+    Sheet(desc, 0f, modifier, wheels, tap, spots) {
         // os je prekinjena, kjer stoji hitrost kolesa
         val speeds = p.speeds.any { it != null }
         for (x in listOf(AX_R, AX_F)) scope.drawLine(k.hair, o(x, if (speeds) 78f else 36f), o(x, if (speeds) 153f else 195f), 3f * u)
@@ -65,7 +66,7 @@ fun WheelsDiagram(p: ChassisParts, wheels: WheelLabels?, desc: String, modifier:
 }
 
 /** Ena temperatura; barva pove stanje, null = brez sodbe (meje ne poznamo). */
-class Heat(val label: String, val c: Double, val color: Color? = null, val decimals: Int = 0)
+class Heat(val label: String, val c: Double, val color: Color? = null, val decimals: Int = 0, val detail: Detail? = null)
 
 /** Temperature po mestih v avtu; null = avto je ne pošlje. */
 class HeatParts(
@@ -76,9 +77,16 @@ class HeatParts(
 }
 
 @Composable
-fun HeatDiagram(p: HeatParts, wheels: WheelLabels?, modifier: Modifier = Modifier) {
+fun HeatDiagram(p: HeatParts, wheels: WheelLabels?, modifier: Modifier = Modifier, tap: PicTap = PicTap()) {
+    // ista mesta kot spodaj v risbi
+    val engine = if (p.coolant != null && p.oil != null) listOf(p.coolant to (232f to 58f), p.oil to (232f to 94f)) else listOf((p.coolant ?: p.oil) to (232f to 76f))
+    val spots = (engine + listOf(
+        (p.gearbox ?: p.motor) to (311f to 74f), p.motor.takeIf { p.gearbox != null } to (303f to 120f), p.exhaust to (150f to 160f),
+        p.battery to (if (p.exhaust == null) 116f to 113f else 76f to 99f), p.inverter to (280f to 170f), p.air.takeIf { p.inverter == null } to (270f to 165f),
+        p.cabin to (146f to 63f), p.outside to (360f to 115f),
+    )).mapNotNull { (h, at) -> h?.detail?.let { Spot(at.first, at.second, h.label, it) } }
     val pipe = LocalStatus.current.fuel
-    Sheet(p.all.joinToString(", ") { it.label + " " + Fmt.num(it.c, it.decimals) + " °C" }, 0f, modifier, wheels) {
+    Sheet(p.all.joinToString(", ") { it.label + " " + Fmt.num(it.c, it.decimals) + " °C" }, 0f, modifier, wheels, tap, spots) {
         fun plate(h: Heat?, x: Float, y: Float, w: Float, ht: Float) {
             if (h == null) return
             val col = h.color ?: k.line

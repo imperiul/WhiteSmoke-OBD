@@ -1,5 +1,7 @@
 package si.whitesmoke.obd.ui.screens
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
 import si.whitesmoke.obd.ui.components.Basis
 import si.whitesmoke.obd.ui.components.BasisTag
 import androidx.compose.foundation.background
@@ -40,6 +42,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +69,7 @@ import si.whitesmoke.obd.measure.BrakeTestState
 import si.whitesmoke.obd.measure.G
 import si.whitesmoke.obd.measure.PerfChartType
 import si.whitesmoke.obd.measure.PerfMath
+import si.whitesmoke.obd.measure.Records
 import si.whitesmoke.obd.measure.RunSpec
 import si.whitesmoke.obd.measure.StoppingDistance
 import si.whitesmoke.obd.measure.TimerState
@@ -223,27 +227,34 @@ private fun AccelSection(app: AppServices, onCompare: (String) -> Unit) {
     if (!busy) Notice(stringResource(R.string.accel_precision), NoticeKind.INFO, stringResource(R.string.accel_precision_title))
 
     SectionCard(title = stringResource(R.string.history), basis = Basis.ACCELERATION) {
-        val mine = results.filter { it.spec.id == spec.id }
+        // tudi 0–100 km/h znotraj meritve 0–120 je poskus za 0–100 (FS-MER-09)
+        val mine = remember(results, spec) { Records.accelRuns(results, spec).sortedByDescending { it.timestampMs } }
         if (mine.isEmpty()) Text(stringResource(R.string.no_results_yet))
         val best = mine.minByOrNull { it.timeS }
-        best?.let { b ->
-            val sp = PerfMath.splits(b.trace, b.spec.fromKmh, b.spec.toKmh)
-            if (sp.isNotEmpty()) SplitTable(sp, b.spec.fromKmh)
+        // dotaknjena meritev: njeni vmesni časi in graf, sicer najboljša
+        var picked by remember(spec.id) { mutableStateOf<Long?>(null) }
+        val drawn = mine.firstOrNull { it.timestampMs == picked } ?: best
+        drawn?.let { b ->
+            val sp = PerfMath.splits(b.trace, spec.fromKmh, spec.toKmh)
+            if (sp.isNotEmpty()) SplitTable(sp, spec.fromKmh)
         }
         mine.take(10).forEach { r ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.clickable(role = Role.Button) { picked = r.timestampMs }.background(if (r == drawn) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent), verticalAlignment = Alignment.CenterVertically) {
                 if (r == best) Icon(Icons.Filled.Star, stringResource(R.string.best), tint = LocalStatus.current.accent)
                 Column(Modifier.weight(1f).padding(start = 6.dp)) {
                     Text("${Fmt.num(r.timeS, 2)} s · ${Fmt.num(r.endKmh, 0)} km/h", fontWeight = FontWeight.Bold)
-                    Text(formatDate(r.timestampMs) + if (r.demo) " · " + stringResource(R.string.demo_tag) else "", style = MaterialTheme.typography.bodySmall)
+                    Text(formatDate(r.timestampMs) + (r.partOf?.let { " · " + stringResource(R.string.compare_part_of, runLabel(it)) } ?: "") +
+                        if (r.demo) " · " + stringResource(R.string.demo_tag) else "", style = MaterialTheme.typography.bodySmall)
                 }
-                IconButton(onClick = { app.settings.deleteAccel(r) }) { Icon(Icons.Filled.Delete, stringResource(R.string.delete_result)) }
+                // del daljše meritve se briše pri njej
+                val own = if (r.partOf == null) results.firstOrNull { it.timestampMs == r.timestampMs && it.spec.id == spec.id } else null
+                if (own != null) IconButton(onClick = { app.settings.deleteAccel(own) }) { Icon(Icons.Filled.Delete, stringResource(R.string.delete_result)) }
             }
         }
-        if (best != null) {
-            Text(stringResource(R.string.best_trace), style = MaterialTheme.typography.labelMedium)
+        if (best != null && drawn != null) {
+            Text(if (drawn == best) stringResource(R.string.best_trace) else "${Fmt.num(drawn.timeS, 2)} s · " + formatDate(drawn.timestampMs), style = MaterialTheme.typography.labelMedium)
             ChartTypePicker(app)
-            PerfChart(best.trace, chartType(app), markKmh = best.spec.toKmh, splits = PerfMath.splits(best.trace, best.spec.fromKmh, best.spec.toKmh))
+            PerfChart(drawn.trace, chartType(app), markKmh = spec.toKmh, splits = PerfMath.splits(drawn.trace, spec.fromKmh, spec.toKmh))
         }
         val dash by app.settings.dashboard.collectAsStateWithLifecycle()
         val onDash = dash.any { it.kind == WidgetKind.BEST_ACCEL && it.specId == spec.id }
@@ -378,8 +389,9 @@ private fun BrakingSection(app: AppServices, onCompare: (String) -> Unit) {
             }
         }
         if (events.isEmpty()) Text(stringResource(R.string.no_results_yet))
+        var shownBrake by remember { mutableStateOf<Long?>(null) }
         events.take(8).forEachIndexed { i, e ->
-            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { shownBrake = e.timestampMs }.padding(vertical = 4.dp)) {
                 Text((e.spec?.let { sp -> stringResource(R.string.brake_test_label, brakeLabel(sp)) }
                     ?: stringResource(R.string.brake_event_title, Fmt.num(e.startKmh, 0), Fmt.num(e.endKmh, 0))) +
                     if (e.demo) " · " + stringResource(R.string.demo_tag) else "", fontWeight = FontWeight.Bold)
@@ -388,7 +400,7 @@ private fun BrakingSection(app: AppServices, onCompare: (String) -> Unit) {
                 KeyValue(stringResource(R.string.measured_distance), "${Fmt.num(e.distanceM, 1)} m · ${Fmt.num(e.durationS, 1)} s", Basis.BRAKING)
                 KeyValue(stringResource(R.string.projected_stop), "≈ ${Fmt.num(e.projectedStopM, 1)} m", Basis.PROJECTED_STOP)
                 Text(formatDate(e.timestampMs), style = MaterialTheme.typography.bodySmall)
-                if (i == 0 && e.trace.size > 1) TraceChart(e.trace.map { it.tS to it.kmh })
+                if ((if (shownBrake == null) i == 0 else shownBrake == e.timestampMs) && e.trace.size > 1) TraceChart(e.trace.map { it.tS to it.kmh })
             }
         }
         if (events.isNotEmpty()) OutlinedButton(onClick = { app.settings.clearBrakes() }) { Text(stringResource(R.string.clear_history)) }
@@ -464,7 +476,7 @@ private fun BrakeTestCard(app: AppServices, current: Double?, onCompare: (String
             }
             is BrakeTestState.Finished -> {
                 val e = s.event
-                val best = events.filter { it.spec == e.spec && !it.demo }.minByOrNull { it.distanceM }
+                val best = Records.bestBrake(events).firstOrNull { it.spec == e.spec }
                 StatusPanel(status.ok, status.okSoft, Icons.Filled.Check, stringResource(R.string.brake_test_done, brakeLabel(spec)),
                     "${Fmt.num(e.distanceM, 1)} m") {
                     BasisTag(Basis.BRAKING, stringResource(R.string.brake_test_done, brakeLabel(spec)))

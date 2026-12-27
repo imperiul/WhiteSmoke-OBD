@@ -42,7 +42,8 @@ class TorquePowerTest {
 
     @Test fun demoPetrolTorqueAndPowerFollowTheFormula() = runBlocking {
         val obd = ObdManager()
-        obd.connect(SimulatedElm327Transport(VehicleSimulator(car = DemoCar.PETROL), latencyMs = 0L..0L), demo = true)
+        val sim = VehicleSimulator(car = DemoCar.PETROL)
+        obd.connect(SimulatedElm327Transport(sim, latencyMs = 0L..0L), demo = true)
         withTimeout(20_000) { while (obd.state.value !is ConnectionState.Connected) delay(20) }
         obd.setDemand("t", setOf(PidKeys.ENGINE_POWER, PidKeys.ENGINE_TORQUE))
         withTimeout(30_000) { while (obd.dynoPoints(3_600_000.0).size < 10) delay(50) }
@@ -57,12 +58,15 @@ class TorquePowerTest {
         val t0 = v.getValue(0x63).timeMs
         delay(1_500)
         assertEquals(t0, obd.values.value.getValue(0x63).timeMs, 0.0)
-        // krivulja za rekorde: bencinski demo pošilja trenje, največja vrednost pasov = največja vrednost vožnje
+        // krivulja za rekorde: bencinski demo pošilja trenje, poteg s polnim plinom da krivuljo
+        sim.startLaunch()
+        withTimeout(40_000) { while (obd.dynoPull()?.fullThrottle != true) delay(50) }
         obd.setDemand("t", emptySet()); delay(500)
         val r = obd.powerSession()!!
         assertTrue(r.net)
-        assertEquals(r.nm, r.curve.maxOf { it.nm }, 1e-9)
-        assertEquals(r.kw, r.curve.maxOf { it.kw }, 1e-9)
+        assertTrue(r.checked && r.fullThrottle)
+        assertTrue("vrh vožnje ni nižji od krivulje: $r", r.nm >= r.curve.maxOf { it.nm } - 3 && r.kw >= r.curve.maxOf { it.kw } - 3)
+        r.curve.forEach { assertEquals(it.nm * it.rpm / 9549.3, it.kw, 1e-6) }
         obd.resetPeaks()
         assertNull(obd.peak.value)
         assertNull(obd.powerSession())
@@ -72,12 +76,14 @@ class TorquePowerTest {
     /** FS-NAV-03: rekord nastaja, ko je na zaslonu nekaj drugega; brez vklopa v ozadju se navor ne bere. */
     @Test fun recordRunsInBackgroundWhileAnotherSensorIsShown() = runBlocking {
         val obd = ObdManager()
-        obd.connect(SimulatedElm327Transport(VehicleSimulator(car = DemoCar.FORD_DIESEL), latencyMs = 0L..0L), demo = true)
+        val sim = VehicleSimulator(car = DemoCar.FORD_DIESEL)
+        obd.connect(SimulatedElm327Transport(sim, latencyMs = 0L..0L), demo = true)
         withTimeout(20_000) { while (obd.state.value !is ConnectionState.Connected) delay(20) }
         obd.setDemand("t", setOf(0x05))
         delay(1_500)
         assertNull(obd.powerSession())
         obd.setTorqueRecording(true)
+        sim.startLaunch()
         withTimeout(40_000) { while ((obd.powerSession()?.curve?.size ?: 0) < 3) delay(50) }
         val p = obd.dynoPoints(3_600_000.0).last()
         assertEquals(p.nm * p.rpm / 9549.3, p.kw, 1e-6)

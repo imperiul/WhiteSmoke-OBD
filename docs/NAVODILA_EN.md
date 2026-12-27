@@ -1,6 +1,6 @@
 # WhiteSmoke OBD – user guide
 
-> This guide covers version 2.2.2. New in this version: car functions and settings (7.7), explanations and safety warnings for over 14,000 fault codes (6.2), older Toyota and Lexus hybrids (7.2), all publicly known data of your make (7.6). New in 2.2.0: the most likely root cause of several faults (6.1), fault codes from all control units for every known make, data from the second bus (MS-CAN) on Ford and Mazda with a capable adapter. New in 2.1.9: data from several control units – mileage check, tyres, 12 V battery, oil,
+> This guide covers version 2.2.3. New in this version: tap anything for details (3.0), discover unknown data (7.6a), a more realistic torque and power curve (4), records from parts of longer runs (5.3); windows, sunroof, lights, comfort functions, instrument cluster and central display for BMW and MINI, data from the navigation, radio and clock (7.6), more functions for Hyundai, Kia and Nissan (7.7). settings for VW, Audi, Škoda and SEAT (7.7); fault numbers of VW, Audi, Škoda, Seat, BMW and Mini are no longer explained as other faults (6.2), reading stops sooner with the engine off. New in 2.2.2: car functions and settings (7.7), explanations and safety warnings for over 14,000 fault codes (6.2), older Toyota and Lexus hybrids (7.2), all publicly known data of your make (7.6). New in 2.2.0: the most likely root cause of several faults (6.1), fault codes from all control units for every known make, data from the second bus (MS-CAN) on Ford and Mazda with a capable adapter. New in 2.1.9: data from several control units – mileage check, tyres, 12 V battery, oil,
 > engine, gearbox and more (7.5).
 
 ## 1. What is WhiteSmoke OBD
@@ -22,7 +22,7 @@ Every value has a short explanation of what it means and which values are normal
 This section describes Android. For the **iPhone**, see chapter 11. Step-by-step instructions for both, with
 screens to expect and troubleshooting, are also in `INSTALL.md` on the project's GitHub page.
 
-1. Download `WhiteSmokeOBD-2.2.2-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
+1. Download `WhiteSmokeOBD-2.2.3-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
    cloud …).
 2. Open it. The phone asks you to allow "Install unknown apps" for the app you opened the file with (e.g. Files) –
    allow it.
@@ -112,6 +112,16 @@ several values at once. Nothing has to be set.
 
 ## 3. My view (dashboard)
 
+### 3.0 Tap anything for details
+
+- **Tap a value, a row, a chart or a part of the car** in the picture: a window shows the live value, its course, the lowest, average and highest
+  value, what it means, where it comes from and related data. Tap a related item to jump to it; “back” returns.
+- **Slide a finger across any chart** to read the exact values. Only measured points are shown; where nothing was measured you see “–”.
+- In the car picture you can tap the engine, turbo, gearbox, filter, tank, battery, electric motor, each wheel and each temperature, if your car
+  sends that data.
+- Charts of control unit and hybrid data start when you open the window, because the app does not store older values.
+- Tap a record or a past run to see its chart, or a sensor name under a warning to see that sensor.
+
 ### 3.1 Choose the look
 
 In **Settings → Home screen look** choose how the first tab looks. You can switch at any time; your own cards stay saved.
@@ -198,8 +208,9 @@ When the adapter is connected, some special cards are at the top of the list (yo
   **Reset** button starts again. On a hybrid there is an extra line, **Driving with engine off** – how much of the time
   (in %) and how many kilometres you drove on electricity alone.
 - **Engine torque and power** (if the car sends them): the current torque (Nm) and power (kW and hp) with a chart on
-  which both are drawn live. **Over time** shows the last minute (or the chosen period), **By engine speed** shows a
-  curve like a dynamometer. Below the chart are the highest power and torque of this drive. The app calculates the
+  which both are drawn live. **Over time** shows the last minute (or the chosen period), **By engine speed** shows the
+  curve of one full-throttle pull in the same gear (over at least 1000 rpm). Dots are single readings at any throttle. Toyota and Lexus hybrids
+  have no ordinary gears, so there is no curve for them. Below the chart are the highest power and torque of this drive. The app calculates the
   values from the engine control unit's data (marked "calculated") – this is engine power; at the wheels it is a bit lower.
   The highest values and the curve of every drive are saved in **Performance → Records** (recording runs for the
   whole drive, even when you look at something else in the app; it follows the setting "Monitor key sensors in the background"). If the car does not send engine friction, the numbers can be higher than the factory figures – the app says so.
@@ -305,7 +316,7 @@ affect the brakes, ABS or ESP.
 
 **Performance → Records** shows the best results of all vehicles you have measured: the **shortest time** for
 acceleration and the **shortest braking distance** for target braking – with the date. With several vehicles, "Best of
-all vehicles" is shown at the top.
+all vehicles" is shown at the top. Parts of longer runs count too: if 0–100 was faster within a 0–120 km/h run, that is the 0–100 record.
 
 ### 5.4 Compare cars
 
@@ -398,6 +409,10 @@ Diagnosis → **Faults** → **Read codes**. For every code (e.g. P0420) you see
 - **possible causes** and **what you can do**,
 - a **Search the web** button that opens the phone's browser with a search for the code and the vehicle make. There you
   can also use an online AI assistant. The app itself sends nothing when looking up faults.
+
+**Numbers instead of codes (VW, Audi, Škoda, Seat, BMW, Mini):** some control units of these makes do not store standard codes but the
+maker's own numbers, shown for example as **VAG 8208** or **BMW 480A12**. Their meaning is not published, so the app says so instead of
+guessing. Diagnostics for the make (e.g. VCDS, ODIS or ISTA) show the meaning.
 
 The app knows more than 14,000 codes, including those of individual makes. Codes that concern the brakes, steering, airbags, high voltage or
 another important system also carry a **safety warning**. If the meaning of a code is not publicly known, the app says so instead of guessing.
@@ -600,6 +615,19 @@ what it has already found on this car.
 You can search by name or show **Confirmed only**. **Unconfirmed** means that the meaning or the number may be wrong on your car. The app does
 not use these values for warnings. It only reads.
 
+### 7.6a Discover unknown data
+
+**Sensors → All car data → Discover unknown data.** Your car knows a lot of data that its maker never published. To find it:
+
+1. Park with the handbrake on and the ignition on. For a long search let the engine run – outdoors only.
+2. **Find control units**, then choose one and tap **Quick search** (a few minutes). **Full search** can take an hour or more; you can stop and continue.
+3. **Remember starting state.** Then change just one thing, e.g. open a window, and tap **I changed it**.
+4. Close the window and tap **I put it back**. Rows with a tick returned to their first value, so they very likely show the window.
+5. **Name** the data. From then on it is shown live on this screen.
+
+The app only reads: it does not search for or guess control commands. It does not read airbags, the VIN or serial numbers. With **Send** you can
+send the list to the developer. The search waits while the car moves and stops when the battery is below 11.9 V.
+
 ### 7.7 Car functions and settings (experimental)
 
 **Vehicle → Car functions and settings.** This screen **sends commands to the car**. It appears only for makes with publicly known commands.
@@ -607,15 +635,38 @@ not use these values for warnings. It only reads.
 | Make | What is possible | Documented for |
 |---|---|---|
 | Toyota, Lexus | lock, unlock (all or driver only), boot | Prius Alpha 2011, Prius Plug-in 2014 |
-| Hyundai, Kia, Genesis | lock, unlock, boot, indicators, mirrors | Soul EV, e-Niro, Kona EV, Ioniq 5 |
-| Nissan, Infiniti | lock, unlock, horn, low beam, buzzer | Leaf up to 2017; Almera N18 unlock only |
+| BMW, MINI, Rolls-Royce | windows, sunroof, locking, boot, lights, horn, mirrors, wipers, heating of the steering wheel, seats and rear window, parking heater, interior lights, instrument cluster, central display | F, G and I series (from about 2009), MINI from 2014 |
+| Hyundai, Kia, Genesis | locking, boot, all exterior lights, cabin light, horn, mirrors, wipers, rear window heating, power driver seat, warning lamp test | Ioniq (most actions), Soul EV, e-Niro, Kona EV, Ioniq 5 |
+| Nissan, Infiniti | locking, boot, lights, horn, mirrors, wipers, rear window heating, buzzer | Qashqai J10 (most actions), Leaf, 370Z; Almera N18 unlock only |
 | Renault | lock, unlock | Kangoo Z.E. |
 | smart | lock, unlock, boot, indicators and 9 permanent settings (lock beep and boot by remote, automatic lights …) | EQ fortwo / forfour (453) |
+| Volkswagen, Audi, Škoda, SEAT, Cupra | permanent settings only (see below) | MQB and PQ26 models (about 2012–2020), Audi A3 8V, Transporter T6 |
 | Chevrolet, Opel, Vauxhall, Cadillac, Buick, GMC | lock, unlock, parking lights, cabin light | Volt / Ampera, Bolt / Ampera-e |
 
 1. The car must stand still with the ignition on. **Keep the key with you, outside the car.**
 2. Tick **I understand**, choose an action and confirm with **Send**.
 3. Check on the car that the right thing happened. On other models a command may not work, or lock and unlock may be swapped.
+
+**BMW and MINI.** When closing windows or the sunroof, keep hands, heads and pets out of the opening: the anti-pinch protection may not work. Watch the
+glass until it is closed. Lights, and on older cars (F01–F13) also windows and wipers, need an adapter with an **STN chip**. The parking heater burns fuel:
+**never use it in a garage**. The app first checks that the right control unit is in the car; if it does not answer, nothing is sent. The E series is not supported.
+
+**Instrument cluster and central display (BMW, MINI).** Cluster self-test (needles and lamps), head-up display on, off and test, central display off, red, green
+and blue test picture (to find faulty pixels), chime, next audio source, factory volumes, the car's Bluetooth and Wi-Fi, head unit fan and disc eject. While the
+display is off it does not show the reversing camera either. You can also keep the interior lights off and return them to automatic.
+
+Data **from** the cluster, radio and navigation is under **Sensors → All car data** (7.6): the car's clock and date, fuel in each part of the tank, average
+consumption since new and over the last 10,000 km and 33 km, trip computer, climate timers, radio frequency and signal, number of satellites, GPS status,
+infotainment temperatures, display brightness and free storage. The app deliberately does not read your position, last destinations or phones.
+
+**There is no remote engine start:** no command that starts a car without its key is publicly known. Window commands for other makes are not publicly known either.
+
+**Volkswagen, Audi, Škoda, SEAT, Cupra.** Depending on the model: needle sweep, lap timer, fuel that still fits in the tank, 12-hour clock, fan speed in
+AUTO mode, remembered air recirculation, mirror heating with the rear window, and on the Transporter T6 automatic locking and Coming / Leaving Home
+lights; on radios up to about 2019 hiding the AM band, on Rapid and Fabia a sound when locking, on Rapid the infotainment start screen. The colour and
+brightness of ambient lighting and the clock cannot be set on these cars: the maker protects them with a login. Tap **Read current settings**: only settings your car is known to have are listed. To change one you need the engine **off**, the ignition **on**,
+a battery above 12 V and an adapter with an **STN chip**; cheap adapters can only read. Newer cars (Golf 8, Octavia 4, ID) lock these changes and the
+app does not unlock them. The number of comfort indicator flashes cannot be changed for the same reason.
 
 Read permanent settings first; the app remembers the original value. It sends no commands while driving. It does not touch the brakes,
 airbags, ignition or seat belt warnings, and does not register new keys.
@@ -646,8 +697,8 @@ labelled "SETTING", so you do not confuse it with a reading.
 - **About:** version, what the app does, limitation of liability, privacy, open-source libraries.
 
 - **Keep working when the app is not open** (on by default): the connection stays on with the screen off or navigation open; a
-  permanent notification with a **Disconnect** button shows it. If the car stands for 20 minutes with the engine off, the
-  connection ends by itself. If you swipe the app away from the list of open apps, it ends at once.
+  permanent notification with a **Disconnect** button shows it. If the engine is off for 5 minutes (20 with
+  the app open), the connection ends by itself to protect the car battery. Unplug the adapter when you park: it draws some current itself. If you swipe the app away from the list of open apps, it ends at once.
 - **Sound alert for dangerous values:** for example engine overheating. The phone asks for permission to send notifications
   at the first connection.
 - **Backup:** **Save backup** creates one file with vehicles, records, drives, the service book and settings. On a new phone

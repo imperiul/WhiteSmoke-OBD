@@ -48,6 +48,27 @@ class RawDataTest {
         assertEquals("7E2", c.ecu.header)
     }
 
+    /** Dodatni podatki plošče in zaslona (FS-VSE-07): vsi so označeni kot nepotrjeni, brez zasebnih podatkov; ura, gorivo in GPS se razberejo. */
+    @Test fun clusterAndInfotainmentDataAreDecoded() {
+        val all = RawFamily.BMW.commands.associateBy { it.ecu.ext + it.cmd.drop(2) }
+        fun read(key: String, vararg b: Int) = all.getValue(key).signals.map { it.read(b) }
+        fun n(v: Double, d: Int = 0) = RawSignal.Reading.Number(v, d)
+        val clock = read("60D113", 14, 5, 9, 27, 12, 0x07, 0xEA, 1)
+        assertEquals(listOf(n(14.0), n(5.0), n(9.0), n(27.0), n(12.0), n(2026.0)), clock.take(6))
+        assertEquals("12 h, day.month.year", (clock[6] as RawSignal.Reading.Word).text.en)
+        assertEquals(n(32.0, 3), read("60D11F", 0, 0, 0, 0, 0x10, 0, 0x10, 0, 1)[2])
+        assertEquals(n(6.45, 2), read("60D125", 0x02, 0x85, 0xFF, 0xFF, 0, 0)[0]); assertNull(read("60D125", 0x02, 0x85, 0xFF, 0xFF, 0, 0)[1])
+        assertEquals("3D fix", (read("63D038", 12)[0] as RawSignal.Reading.Word).text.en)
+        assertEquals(listOf(n(12.0), n(9.0)), read("63D034", 12, 9))
+        assertEquals(101.1, (read("63D00D", 0, 1, 0x8A, 0xEC)[0] as RawSignal.Reading.Number).value, 1e-6)
+        assertNull(read("63D026", 0x81, 0, 40, 0, 0, 0, 0)[0])
+        val extra = RawCatalog.parse(si.whitesmoke.obd.obd.raw.RawExtra.parts("BMW"))
+        assertTrue(extra.none { it.confirmed }); assertEquals(32, extra.size)
+        assertTrue(extra.flatMap { it.signals }.none { it.unitUnknown || Regex("position |destination|phone|address", RegexOption.IGNORE_CASE).containsMatchIn(it.label.replace("position accuracy", "")) })
+        // en krmilnik = ena skupina, čeprav podatki pridejo iz dveh seznamov
+        val keys = RawFamily.BMW.commands.map { it.ecuKey }; assertEquals(keys.toSet().size, keys.zipWithNext().count { it.first != it.second } + 1)
+    }
+
     private suspend fun connect(obd: ObdManager, car: DemoCar) {
         obd.connect(SimulatedElm327Transport(VehicleSimulator(car = car), latencyMs = 0L..0L), demo = true)
         withTimeout(20_000) { while (obd.state.value !is ConnectionState.Connected || obd.vehicle.value == null) delay(20) }

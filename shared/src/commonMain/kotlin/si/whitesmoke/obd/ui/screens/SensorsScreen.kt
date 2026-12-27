@@ -1,5 +1,7 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.LocalDetails
+import si.whitesmoke.obd.ui.components.Detail
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -81,7 +83,7 @@ fun SensorsScreen(app: AppServices, onAll: () -> Unit) {
     val s by app.settings.settings.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
-    var expanded by remember { mutableStateOf<Int?>(null) }
+    val open = LocalDetails.current
     val hasTorque = si.whitesmoke.obd.ui.components.rememberHasTorque(app)
     val connected = state is ConnectionState.Connected
     // podprte v vozilu (brez senzorjev, ki jih odgovor ne vsebuje), razvrščene po skupinah
@@ -152,7 +154,7 @@ fun SensorsScreen(app: AppServices, onAll: () -> Unit) {
         } else items(defs, key = { it.key.toString() }) { def ->
             val live = values[def.key]
             val onDash = dashboard.any { it.pid == def.key }
-            SectionCard(Modifier.clickable { expanded = if (expanded == def.key) null else def.key }) {
+            SectionCard(Modifier.clickable { open(Detail.Sensor(def)) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(def.name.get(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -170,12 +172,7 @@ fun SensorsScreen(app: AppServices, onAll: () -> Unit) {
                 // graf zadnje minute pri vsakem senzorju: os x čas, os y vrednost (FS-GRF-01, FS-SEN-05)
                 if (def.key == PidKeys.GPS_LAT) CompassView(app)
                 else if (!isPosition(def.key)) SensorChart(app, def, live, 90.dp)
-                if (expanded == def.key) {
-                    Text(def.description.get(), style = MaterialTheme.typography.bodyMedium)
-                    Text(stringResource(R.string.sensor_code, def.command), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    Text(def.description.get(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                Text(def.description.get(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 OutlinedButton(
                     onClick = { app.settings.setDashboard(dashboard + DashboardItem(pid = def.key)) },
                     enabled = !onDash,
@@ -192,7 +189,8 @@ fun SensorsScreen(app: AppServices, onAll: () -> Unit) {
 /** Kompaktna kartica senzorja (pol širine): ime, vrednost, stanje, »i« in dodajanje na prvo stran. */
 @Composable
 private fun SensorTile(modifier: Modifier, app: AppServices, def: PidDef, live: LiveValue?, onDash: Boolean, onAdd: () -> Unit) {
-    SectionCard(modifier) {
+    val open = LocalDetails.current
+    SectionCard(modifier.clickable { open(Detail.Sensor(def)) }) {
         Row(verticalAlignment = Alignment.Top) {
             Text(def.name.get(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 3,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(top = 12.dp))
@@ -214,7 +212,8 @@ private fun SensorTile(modifier: Modifier, app: AppServices, def: PidDef, live: 
 @Composable
 private fun SensorChart(app: AppServices, def: PidDef, live: LiveValue?, height: Dp) {
     val s by app.settings.settings.collectAsStateWithLifecycle()
-    SensorGraph(app, def, live, s.chartWindowS, null, height)
+    val open = LocalDetails.current
+    SensorGraph(app, def, live, s.chartWindowS, null, height) { open(Detail.Sensor(def)) }
 }
 
 /** Koordinate, smer in natančnost nimajo smiselnega grafa – prikaže jih kompas (FS-GPS-03). */

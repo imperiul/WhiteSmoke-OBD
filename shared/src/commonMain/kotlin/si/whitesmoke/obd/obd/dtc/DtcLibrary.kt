@@ -31,6 +31,8 @@ enum class DtcSource(val label: L?) {
     STANDARD(L("Pomen po standardu; vzroki in nasvet so splošni", "Meaning from the standard; causes and advice are general")),
     MAKE(L("Pomen za to znamko iz javnih virov; vzroki in nasvet so splošni", "Meaning for this make from public sources; causes and advice are general")),
     RELATED(L("Nepreverjeno: pomen je s seznama sorodne znamke in je lahko pri vašem avtu drugačen", "Unconfirmed: the meaning is from the list of a related make and may differ on your car")),
+    INTERNAL(L("Notranja številka, ne standardna koda – pomen ni javno objavljen", "Internal number, not a standard code – no published meaning")),
+    UNCONFIRMED(L("Nepreverjeno: pomen za to znamko je iz javne zbirke, ki je ne potrjuje drug vir", "Unconfirmed: the meaning for this make is from a public collection that no other source confirms")),
     NONE(L("Pomen ni javno objavljen", "No published meaning")),
 }
 
@@ -364,6 +366,7 @@ object DtcLibrary {
      * če pomen ni javno znan – razlaga iz zgradbe kode. Pomena druge znamke nikoli ne pokaže kot svojega (FS-DTC-11).
      */
     fun explain(code: String, make: String? = null, diesel: Boolean = false): DtcInfo {
+        if (CodeStyle.isInternal(code)) return MakerCodes.internal(code)
         val c = code.uppercase().substringBefore('-')
         val f = DtcAdvice.failureType(code.substringAfter('-', "").ifEmpty { null })
         return base(c, make, diesel).let { if (f == null) it else it.copy(failure = f) }
@@ -371,17 +374,19 @@ object DtcLibrary {
 
     private fun base(c: String, make: String?, diesel: Boolean): DtcInfo {
         val group = Group.of(make)
+        if (group?.first == "VAG") MakerCodes.vag[c]?.let { return it.copy(source = if (group.second) DtcSource.MAKE else DtcSource.RELATED) }
         entries[c]?.let { return DtcInfo(c, it.title, it.causes, it.fixes, it.sev, true, it.danger ?: DtcAdvice.dangerOf(c, it.title.en)) }
         if (group?.first == "TOYOTA") toyota[c]?.let { return DtcInfo(c, it.title, it.causes, it.fixes, it.sev, true, it.danger) }
         pattern(c, diesel)?.let { return it.copy(danger = DtcAdvice.dangerOf(c, it.title.en)) }
         if (group != null) meaning(group.first, c)?.let { return DtcAdvice.info(c, it, if (group.second) DtcSource.MAKE else DtcSource.RELATED) }
         meaning("GENERIC", c)?.let { return DtcAdvice.info(c, it, DtcSource.STANDARD) }
+        if (group?.first == "VAG") meaning("VAG_MORE", c)?.let { return DtcAdvice.info(c, it, DtcSource.UNCONFIRMED) }
         // zbirka brez navedene znamke uporablja Fordov zapis: drugod pomen ne velja
         if (group?.first == "FORD") meaning("MIXED", c)?.let { return DtcAdvice.info(c, it, DtcSource.RELATED) }
         val u = DtcAdvice.unknown(c)
         if (make != null) return u
         // znamka ni znana: pokaži, kaj koda pomeni pri posameznih
-        val by = DtcTables.groups.keys.filter { it != "GENERIC" && it != "MIXED" }.mapNotNull { g -> meaning(g, c)?.let { "${Group.label(g)}: $it" } }
+        val by = DtcTables.groups.keys.filter { it != "GENERIC" && it != "MIXED" && it != "VAG_MORE" }.mapNotNull { g -> meaning(g, c)?.let { "${Group.label(g)}: $it" } }
         return if (by.isEmpty()) u else u.copy(causes = L("Pomen je odvisen od znamke – vpišite jo v Nastavitve → Vozilo. " + by.joinToString("; "), "The meaning depends on the make – enter it in Settings → Vehicle. " + by.joinToString("; ")))
     }
 

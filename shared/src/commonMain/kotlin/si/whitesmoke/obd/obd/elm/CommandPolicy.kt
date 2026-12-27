@@ -3,12 +3,15 @@ package si.whitesmoke.obd.obd.elm
 import si.whitesmoke.obd.i18n.tr
 import si.whitesmoke.obd.obd.body.BodyCatalog
 import si.whitesmoke.obd.obd.car.CarCatalog
+import si.whitesmoke.obd.obd.control.CodingCatalog
 import si.whitesmoke.obd.obd.control.ControlCatalog
 import si.whitesmoke.obd.obd.ev.HvCatalog
+import si.whitesmoke.obd.obd.discover.Discovery
 import si.whitesmoke.obd.obd.modules.ModuleCatalog
 import si.whitesmoke.obd.obd.raw.RawCatalog
 import si.whitesmoke.obd.obd.toyota.ToyotaEcu
 import si.whitesmoke.obd.obd.toyota.ToyotaHybridCatalog
+import si.whitesmoke.obd.platform.hex
 
 /**
  * Varovalo SAMO ZA BRANJE (URS-VAR-01, FS-ELM-01).
@@ -55,7 +58,10 @@ import si.whitesmoke.obd.obd.toyota.ToyotaHybridCatalog
  *    plošča, klima – odločitev 8. 12. 2026). Krmilnika hibrida in baterije ter zračnih blazin se ne briše.
  *
  * Upravljanje funkcij vozila (zahteva lastnika 27. 12. 2026, FS-UPR): ukazi iz [ControlCatalog] le z dovolilnico [ControlPermit] in le na
- * naslovu, pri katerem so našteti. Ustvari jo samo ObdManager po potrditvi uporabnika, ko je preveril, da vozilo miruje.
+ * krmilniku (naslov in razširjeni naslov), pri katerem so našteti; dolgi gredo z STPX (čip STN). Ustvari jo samo ObdManager po potrditvi uporabnika, ko je preveril, da vozilo miruje.
+ *
+ * Kodiranje nastavitev (zahteva lastnika 27. 12. 2026, FS-UPR-07): zapis 2E na naslovih iz [CodingCatalog] le s [CodingPermit], ki nosi prej prebrani
+ * zapis; novi sme od njega odstopati samo v eni znani nastavitvi. Dolgo sporočilo gre z ukazom adapterja STPX (le čip STN).
  *
  * Vse ostalo (npr. 0400, 08, 2E, 31, 27, 10, ATSH na drug naslov, ATWS, ATPP …) sproži [ReadOnlyViolation].
  * Seznam je namenoma "dovoli samo znano" in ne "prepovej znano slabo".
@@ -102,23 +108,27 @@ object CommandPolicy {
     const val CLEAR_UDS = "14FFFFFF"
     const val CLEAR_KWP = "14FF00"
 
-    /** Ali je ukaz dovoljen; [header] = trenutno izbrani krmilnik (null ali 7DF = privzeto), brisanje samo s [permit]. */
-    fun isAllowed(command: String, permit: WritePermit?, header: String? = null): Boolean {
+    /** Ali je ukaz dovoljen; [header] = trenutno izbrani krmilnik (null ali 7DF = privzeto), brisanje samo s [permit]; [ext] = razširjeni naslov (ATCEA). */
+    fun isAllowed(command: String, permit: WritePermit?, header: String? = null, ext: String? = null): Boolean {
         val c = normalize(command)
         if (c.isEmpty()) return false
         // nastavitve vmesnika veljajo ne glede na izbrani krmilnik
         if (c in allowedAt || atTimeout.matches(c)) return true
-        if (c.startsWith("ATSH")) return c.removePrefix("ATSH").let { it in headers || it in RawCatalog.allowed || it in ControlCatalog.controls }
-        if (c.startsWith("ATCRA")) return c.removePrefix("ATCRA").let { it in receive || it in RawCatalog.receive || it in ControlCatalog.receive }
+        if (c.startsWith("ATSH")) return c.removePrefix("ATSH").let { it in headers || it in RawCatalog.allowed || it in ControlCatalog.headers || it in CodingCatalog.reads }
+        if (c.startsWith("ATCRA")) return c.removePrefix("ATCRA").let { it in receive || it in RawCatalog.receive || it in ControlCatalog.receive || it in CodingCatalog.receive }
 
-        if (c.startsWith("ATFCSH")) return c.removePrefix("ATFCSH") .let { it in HvCatalog.flowHeaders || it in BodyCatalog.flowHeaders || it in CarCatalog.flowHeaders || it in ModuleCatalog.flowHeaders || it in RawCatalog.flowHeaders || it in ControlCatalog.flowHeaders }
+        if (c.startsWith("ATFCSH")) return c.removePrefix("ATFCSH") .let { it in CodingCatalog.flowHeaders || it in HvCatalog.flowHeaders || it in BodyCatalog.flowHeaders || it in CarCatalog.flowHeaders || it in ModuleCatalog.flowHeaders || it in RawCatalog.flowHeaders || it in ControlCatalog.flowHeaders }
         if (c.startsWith("ATCP")) return c.removePrefix("ATCP") .let { it in HvCatalog.priorities || it in BodyCatalog.priorities || it in CarCatalog.priorities || it in RawCatalog.priorities }
         if (c.startsWith("ATCEA")) return c.removePrefix("ATCEA").let { it in CarCatalog.extended || it in ModuleCatalog.extended || it in RawCatalog.extended || it in ControlCatalog.extended }
         if (c.startsWith("ATTA")) return c.removePrefix("ATTA").let { it in CarCatalog.testers || it in ModuleCatalog.testers || it in RawCatalog.testers || it in ControlCatalog.testers }
         if (c.startsWith("ATFCSD")) return c.removePrefix("ATFCSD").let { it.endsWith("300000") && it.removeSuffix("300000").let { e -> e in CarCatalog.extended || e in ModuleCatalog.extended || e in RawCatalog.extended || e in ControlCatalog.extended } }
 
-        if (header != null && ControlCatalog.reads[header]?.contains(c) == true) return true // trenutna nastavitev: le branje
-        if (permit is ControlPermit) return header != null && ControlCatalog.controls[header]?.contains(c) == true // z njo NIČ drugega
+        val unit = header?.let { ControlCatalog.key(it, ext) }
+        if (ControlCatalog.reads[unit]?.contains(c) == true) return true // trenutna nastavitev: le branje
+        if (permit is DiscoveryPermit) return header != null && permit.allows(unit!!, c) // iskanje neznanih podatkov: le branje, na naštetih naslovih
+        if (permit is CodingPermit) return c in CodingCatalog.pairs || (header != null && permit.allows(header, payload(c)))
+        if (header != null && CodingCatalog.reads[header]?.contains(c) == true) return true // kodirni zapis in številka dela: le branje
+        if (permit is ControlPermit) return c in ControlCatalog.pairs || ControlCatalog.controls[unit]?.contains(payload(c)) == true // z njo NIČ drugega
         if (header != null && BodyCatalog.allowed[header]?.contains(c) == true) return true // stanje naprav: le naštete poizvedbe
         if (header != null && CarCatalog.allowed[header]?.contains(c) == true) return true // podatki krmilnikov: le naštete poizvedbe
         if (header != null && ModuleCatalog.allows(header, c)) return true // napake krmilnikov drugih znamk: le branje
@@ -142,8 +152,13 @@ object CommandPolicy {
         return false
     }
 
-    fun requireAllowed(command: String, permit: WritePermit? = null, header: String? = null) {
-        if (!isAllowed(command, permit, header)) throw ReadOnlyViolation(command)
+    private const val LONG = "STPXD:"
+
+    /** Ukaz vozilu: pri dolgih sporočilih (STPX) tisto, kar adapter pošlje po vodilu. */
+    fun payload(normalized: String): String = normalized.removePrefix(LONG)
+
+    fun requireAllowed(command: String, permit: WritePermit? = null, header: String? = null, ext: String? = null) {
+        if (!isAllowed(command, permit, header, ext)) throw ReadOnlyViolation(command)
     }
 }
 
@@ -153,7 +168,33 @@ class ClearPermit internal constructor() : WritePermit
 /** Izrecno dovoljenje za en ukaz iz [ControlCatalog] – po potrditvi uporabnika in preverjenem mirovanju vozila (FS-UPR-02). */
 class ControlPermit internal constructor() : WritePermit
 
-/** Dovolilnica za ukaz, ki ni branje. */
+/** Dovoljenje za spremembo ene nastavitve v kodirnem zapisu [record], pravkar prebranem iz krmilnika [header] (FS-UPR-07). */
+class CodingPermit internal constructor(private val header: String, record: IntArray, workshop: IntArray) : WritePermit {
+    private val old = record.copyOf()
+    private val login = "2EF198" + workshop.joinToString("") { it.hex() }
+
+    internal fun allows(h: String, c: String): Boolean = h == header && when {
+        c == "1003" || c == "1001" -> true
+        c == login || date.matches(c) -> true
+        c.startsWith("2E" + CodingCatalog.DID) && c.length == 6 + old.size * 2 && c.drop(6).all { it in "0123456789ABCDEF" } ->
+            CodingCatalog.writes(h, old, c.drop(6).chunked(2).map { it.toInt(16) }.toIntArray())
+        else -> false
+    }
+
+    private companion object { val date = Regex("^2EF199[0-9]{6}$") }
+}
+
+/**
+ * Dovoljenje za iskanje neobjavljenih podatkov (FS-ISK-02): le BRANJE po identifikatorju (21xx, 22xxxx) in le na krmilnikih [units]
+ * (»naslov« ali »naslov/razširjeni«), brez identifikacije krmilnika in vozila. Ustvari ga ObdManager, ko uporabnik požene iskanje.
+ */
+class DiscoveryPermit internal constructor(private val units: Set<String>) : WritePermit {
+    internal fun allows(unit: String, c: String): Boolean = unit in units && read.matches(c) && !Discovery.isPrivate(c)
+
+    private companion object { val read = Regex("^(21[0-9A-F]{2}|22[0-9A-F]{4})$") }
+}
+
+/** Dovolilnica za ukaz zunaj stalnega seznama. */
 sealed interface WritePermit
 
 class ReadOnlyViolation(command: String) :

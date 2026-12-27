@@ -116,8 +116,15 @@ class AllUnitsTest {
         val honda = scan(DemoCar.PETROL, "Honda", mapOf("DA53F1" to fault, "DAB0F1" to emptyList()))
         assertEquals(listOf("C0035"), honda.results.entries.single { it.key.kind == ModuleKind.AIRBAG }.value.codes)
         val bmw = scan(DemoCar.DIESEL, "BMW", mapOf("6F1/29" to fault, "6F1/60" to emptyList()))
-        assertEquals(listOf("C0035"), bmw.results.entries.single { it.key.kind == ModuleKind.BRAKES }.value.codes)
+        assertEquals(listOf("BMW 403500"), bmw.results.entries.single { it.key.kind == ModuleKind.BRAKES }.value.codes)
         assertTrue(bmw.results.keys.any { it.kind == ModuleKind.CLUSTER })
+    }
+
+    /** Motor VW na 19020D pošlje notranjo številko; standardna koda mora biti kljub temu na seznamu (Mode 03). */
+    @Test fun volkswagenEngineShowsStandardCodeToo() {
+        val s = scan(DemoCar.PETROL, "Volkswagen", emptyMap())
+        val c = s.results.entries.single { it.key.tx == "7E0" }.value.codes
+        assertTrue("$c", c.isNotEmpty() && c.any { it.startsWith("P") } && c.any { it.startsWith("VAG ") })
     }
 
     @Test fun widerSearchAddsUnitsByAddress() {

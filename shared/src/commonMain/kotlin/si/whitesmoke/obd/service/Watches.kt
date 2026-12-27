@@ -7,6 +7,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import si.whitesmoke.obd.obd.car.CarChecks
 import si.whitesmoke.obd.data.SettingsRepository
+import si.whitesmoke.obd.i18n.L
+import si.whitesmoke.obd.obd.pid.PidKeys
 import si.whitesmoke.obd.health.HealthKeys
 import si.whitesmoke.obd.health.HealthMonitor
 import si.whitesmoke.obd.health.Insight
@@ -111,19 +113,30 @@ class CarLogWatch(private val obd: ObdManager, private val trip: TripWatch, priv
 }
 
 /**
- * Samodejna prekinitev (FS-OZD-03): ko aplikacija ni na zaslonu in avto [LIMIT_MS] miruje z ugasnjenim motorjem ali ne
- * odgovarja, se povezava konča – da branje čez noč ne prazni akumulatorja avta in telefona.
+ * Samodejna prekinitev (FS-OZD-03): dokler aplikacija bere, nekateri krmilniki ne zaspijo in praznijo akumulator avta. Ko avto miruje
+ * z ugasnjenim motorjem, se povezava zato konča: v ozadju hitro, na zaslonu pozneje (branje napak ob vklopljenem kontaktu).
+ * Polnjenje ([volts]) pomeni, da je hibrid ali električni avto vklopljen, čeprav motor miruje; [other] = avto pošilja vsaj kak drug podatek
+ * (električni avto, ki vrtljajev in hitrosti ne pošilja).
  */
-class IdleGuard(private val limitMs: Double = LIMIT_MS) {
+class IdleGuard {
     private var since: Double? = null
 
-    fun shouldStop(nowMs: Double, visible: Boolean, rpm: Double?, speed: Double?): Boolean {
-        if (visible || (rpm ?: 0.0) > 100 || (speed ?: 0.0) > 1) { since = null; return false }
+    fun shouldStop(nowMs: Double, visible: Boolean, rpm: Double?, speed: Double?, volts: Double? = null, other: Boolean = false): Boolean {
+        val answers = other || rpm != null || speed != null
+        if ((rpm ?: 0.0) > 100 || (speed ?: 0.0) > 1 || (volts ?: 0.0) >= CHARGING_V) { since = null; return false }
         val s = since ?: nowMs.also { since = it }
-        return nowMs - s >= limitMs
+        return nowMs - s >= when { visible -> if (answers) VISIBLE_MS else LIMIT_MS; answers -> LIMIT_MS; else -> SILENT_MS }
     }
 
-    companion object { const val LIMIT_MS = 20 * 60_000.0 }
+    companion object {
+        /** v ozadju, kontakt vklopljen, motor ugasnjen; na zaslonu, ko avto ne odgovarja več */
+        const val LIMIT_MS = 5 * 60_000.0
+        /** v ozadju, avto ne odgovarja več (kontakt izklopljen) */
+        const val SILENT_MS = 2 * 60_000.0
+        /** aplikacija je na zaslonu, kontakt vklopljen */
+        const val VISIBLE_MS = 20 * 60_000.0
+        const val CHARGING_V = 13.0
+    }
 }
 
 /** Izbere opozorila za zvočno obvestilo (FS-OZD-02): samo nova nevarna, isto največ enkrat na [REPEAT_MS]. */
@@ -160,7 +173,12 @@ class BackgroundWatch(private val obd: ObdManager, private val health: HealthMon
                 if (settings.settings.value.alerts) gate.next(now, health.insights.value).forEach { platform.alert(it.title.get(), it.text.get()) }
                 val v = obd.values.value
                 fun fresh(k: Int) = v[k]?.takeIf { now - it.timeMs < 30_000 }?.value
-                if (guard.shouldStop(now, visible, fresh(HealthKeys.RPM), fresh(HealthKeys.SPEED))) { guard = IdleGuard(); obd.disconnect() }
+                val answers = v.any { (k, x) -> k != PidKeys.ADAPTER_VOLTAGE && !PidKeys.isGps(k) && now - x.timeMs < 30_000 }
+                if (guard.shouldStop(now, visible, fresh(HealthKeys.RPM), fresh(HealthKeys.SPEED) ?: fresh(PidKeys.GPS_SPEED)?.takeIf { it > 10 }, fresh(PidKeys.ADAPTER_VOLTAGE), answers)) {
+                    guard = IdleGuard()
+                    obd.disconnect()
+                    if (visible) platform.toast(L("Motor je ugasnjen, zato je povezava prekinjena – da se akumulator avta ne prazni.", "The engine is off, so the connection was closed to protect the car battery.").get())
+                }
             }
         }
     }

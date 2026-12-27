@@ -14,7 +14,7 @@ import si.whitesmoke.obd.i18n.stringResource
 object DataSources {
     const val OBDB = "https://github.com/OBDb"
     const val CC_BY_SA = "https://creativecommons.org/licenses/by-sa/4.0/"
-    const val MIT = "Fault code descriptions: dtc-database (github.com/Wal33D/dtc-database), MIT License, Copyright (c) 2024 Waleed Judah\n\n" +
+    const val MIT = "Fault code descriptions: dtc-database (github.com/Wal33D/dtc-database), MIT License, Copyright (c) 2024 Waleed Judah; additional VW group descriptions: vibesODB2 (github.com/orviwan/vibesODB2), MIT License, Copyright (c) 2026 vibesODB2 Contributors\n\n" +
         "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\n" +
         "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\n" +
         "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."

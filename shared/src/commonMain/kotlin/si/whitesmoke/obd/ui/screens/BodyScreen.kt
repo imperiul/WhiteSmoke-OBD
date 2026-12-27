@@ -1,5 +1,8 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.LocalDetails
+import si.whitesmoke.obd.ui.components.Detail
+import androidx.compose.ui.semantics.Role
 import si.whitesmoke.obd.sim.DemoCar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -146,13 +149,10 @@ private fun Tiles(items: List<BodyItem>, values: Map<BodyItem, Double>) {
     }
 }
 
-/** Stanje = barva + oblika pike (polna / prazna) + beseda, zato je berljivo tudi brez barv (GR-UX-02). */
 @Composable
-private fun BodyTile(modifier: Modifier, item: BodyItem, value: Double) {
-    val st = LocalStatus.current
+private fun bodyWord(item: BodyItem, value: Double): String {
     val on = value == 1.0
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val word = when (item.kind) {
+    return when (item.kind) {
         BodyKind.SWITCH -> stringResource(if (on) R.string.body_on else R.string.body_off)
         BodyKind.OPEN -> stringResource(if (on) R.string.body_open else R.string.body_closed)
         BodyKind.LOCK -> stringResource(if (on) R.string.body_locked else R.string.body_unlocked)
@@ -162,6 +162,17 @@ private fun BodyTile(modifier: Modifier, item: BodyItem, value: Double) {
         BodyKind.PERCENT -> Fmt.num(value, 0) + " %"
         BodyKind.LEVEL -> Fmt.num(value, 0)
     }
+}
+
+/** Stanje = barva + oblika pike (polna / prazna) + beseda, zato je berljivo tudi brez barv (GR-UX-02). */
+@Composable
+private fun BodyTile(modifier: Modifier, item: BodyItem, value: Double) {
+    val st = LocalStatus.current
+    val on = value == 1.0
+    val open = LocalDetails.current
+    val about = stringResource(R.string.body_experimental)
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val word = bodyWord(item, value)
     val color: Color = when {
         !item.kind.state -> MaterialTheme.colorScheme.onSurface
         !on -> muted
@@ -170,7 +181,10 @@ private fun BodyTile(modifier: Modifier, item: BodyItem, value: Double) {
         else -> st.ok
     }
     Column(
-        modifier.clip(MaterialTheme.shapes.medium).border(1.dp, if (item.kind.state && on) color else MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
+        modifier.clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) {
+            open(Detail.Other(item.group.label.get() + " – " + item.label.get().replaceFirstChar { it.lowercase() }, item.group.label.get() + ": " + item.label.get(), about,
+                word = { a -> a.obd.body.collectAsStateWithLifecycle().value?.values?.get(item)?.let { bodyWord(item, it) } }))
+        }.border(1.dp, if (item.kind.state && on) color else MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
             .padding(10.dp).semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

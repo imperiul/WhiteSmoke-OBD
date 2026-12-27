@@ -1,5 +1,8 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.LocalDetails
+import si.whitesmoke.obd.ui.components.Detail
+import si.whitesmoke.obd.obd.car.CarExplain
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -185,8 +188,8 @@ private fun SectionHead(s: CarSection, d: CarData, km: List<Odometer>, open: Boo
 }
 
 @Composable
-private fun DataRow(label: String, value: String, color: Color = MaterialTheme.colorScheme.onSurface) = Row(
-    Modifier.fillMaxWidth().topLine().padding(start = 52.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+private fun DataRow(label: String, value: String, color: Color = MaterialTheme.colorScheme.onSurface, onClick: (() -> Unit)? = null) = Row(
+    Modifier.fillMaxWidth().topLine().then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier).padding(start = 52.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
 ) {
     Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
@@ -196,9 +199,11 @@ private fun DataRow(label: String, value: String, color: Color = MaterialTheme.c
 @Composable
 private fun SectionRows(s: CarSection, d: CarData, km: List<Odometer>, full: Boolean) {
     val low = CarChecks.lowTyres(d.values)
+    val open = LocalDetails.current
     val side = Modifier.padding(start = 52.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
     if (s == CarSection.SERVICE) {
-        km.forEach { DataRow(it.source.get(), Fmt.num(it.km, 0) + " km") }
+        val kmText = stringResource(R.string.car_km_note)
+        km.forEach { o -> DataRow(o.source.get(), Fmt.num(o.km, 0) + " km") { open(Detail.Other(o.source.get(), CarExplain.of(CarItem.ODO).get(), kmText, word = { Fmt.num(o.km, 0) + " km" })) } }
         val m = CarChecks.mileage(km)
         when (m.state) {
             CarChecks.Mileage.DIFFERENT -> Column(side) { Notice(stringResource(R.string.car_km_diff_text, Fmt.num(m.differenceKm, 0)), NoticeKind.WARN, stringResource(R.string.car_km_diff)) }
@@ -220,7 +225,7 @@ private fun SectionRows(s: CarSection, d: CarData, km: List<Odometer>, full: Boo
         val v = d.values[i]?.let { i.show(it) } ?: "–"
         val t = extra[i].orEmpty().mapNotNull { x -> d.values[x]?.let { " · " + x.show(it) } }.joinToString("")
         val name = if (i in CarItem.PRESSURES || i in CarItem.WHEELS) stringResource(wheelName(i)) else i.label.get()
-        DataRow(name, (if (i in low) "↓ " else "") + v + t, if (i in low) LocalStatus.current.danger else MaterialTheme.colorScheme.onSurface)
+        DataRow(name, (if (i in low) "↓ " else "") + v + t, if (i in low) LocalStatus.current.danger else MaterialTheme.colorScheme.onSurface) { open(Detail.Car(i)) }
     }
     if (!full) items.take(HOME_ROWS).forEach { row(it) }
     else s.groups.forEach { g ->

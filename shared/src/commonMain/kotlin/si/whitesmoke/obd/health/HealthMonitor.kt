@@ -58,6 +58,18 @@ class HealthMonitor(private val obd: ObdManager, private val settings: AppStore)
                 ran = d?.running == true
             }
         }
+        // iskanje neobjavljenih podatkov: najdeno se shrani ob koncu, ob preimenovanju in med dolgim iskanjem vsake pol minute
+        scope.launch {
+            var saved = ""; var at = 0.0
+            obd.discovery.collect { d ->
+                val id = obd.discoveryVehicle ?: return@collect
+                val now = nanoTime() / 1e6
+                if (d.units.isEmpty() || d.running && now - at < 30_000) return@collect
+                val text = si.whitesmoke.obd.obd.discover.DiscoveryStore.write(d)
+                at = now
+                if ("$id\n$text" != saved) { saved = "$id\n$text"; settings.saveDiscovery(id, text) }
+            }
+        }
         scope.launch {
             var wasConnected = false
             while (true) {

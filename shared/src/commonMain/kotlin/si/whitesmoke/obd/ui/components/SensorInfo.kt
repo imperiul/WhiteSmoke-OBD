@@ -20,10 +20,8 @@ import si.whitesmoke.obd.obd.pid.PidDef
  */
 @Composable
 fun SensorInfoButton(def: PidDef) {
-    var open by remember { mutableStateOf(false) }
-    IconButton(onClick = { open = true }) {
+    val open = LocalDetails.current
+    IconButton(onClick = { open(Detail.Sensor(def)) }) {
         Icon(Icons.Outlined.Info, stringResource(R.string.cd_explain, def.name.get()), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    val app = LocalApp.current
-    if (open && app != null) SensorDetailDialog(app, def) { open = false }
 }

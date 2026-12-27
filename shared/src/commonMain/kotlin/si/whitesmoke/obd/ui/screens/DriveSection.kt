@@ -1,5 +1,9 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.PicPart
+import si.whitesmoke.obd.ui.components.PicTap
+import si.whitesmoke.obd.ui.components.HybridValue
+import si.whitesmoke.obd.ui.components.Detail
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -61,7 +65,7 @@ private val CombustionKeys = listOf(PidKeys.RPM, PidKeys.SPEED, PidKeys.ENGINE_L
 private enum class CarView(val label: Int) { OVERVIEW(R.string.view_overview), WHEELS(R.string.view_wheels), TEMPS(R.string.view_temps) }
 
 /** Kar je skupno vsem karticam s sliko avta: izbira pogleda, vrednosti ob kolesih in opozorilo pod risbo. */
-class PictureFrame(val wheels: WheelLabels? = null, val picker: @Composable () -> Unit = {}, val alert: @Composable () -> Unit = {})
+class PictureFrame(val wheels: WheelLabels? = null, val wheelDetails: List<Detail?> = emptyList(), val picker: @Composable () -> Unit = {}, val alert: @Composable () -> Unit = {})
 
 @Composable
 internal fun PictureCard(frame: PictureFrame, title: String, modifier: Modifier = Modifier, aside: String? = null, content: @Composable ColumnScope.() -> Unit) = SectionCard(modifier) {
@@ -128,7 +132,8 @@ fun DriveSection(app: AppServices, goHybrid: () -> Unit) {
         if (views.size > 1) ViewPicker(views.map { stringResource(it.label) }, views.indexOf(view)) { chosen = views[it].name }
     }
     val alert: @Composable () -> Unit = { if (d != null && low.isNotEmpty()) TyreAlert(d, low) }
-    val frame = PictureFrame(labels(CarItem.PRESSURES, "bar"), picker, alert)
+    fun taps(items: List<CarItem>) = items.map { i -> i.takeIf { it in seen }?.let { Detail.Car(it) } }
+    val frame = PictureFrame(labels(CarItem.PRESSURES, "bar"), taps(CarItem.PRESSURES), picker, alert)
     when (view) {
         CarView.WHEELS -> {
             WheelsCard(app, d!!, labels(CarItem.PRESSURES, "bar", CarItem.TYRE_TEMPS.map { t -> d.values[t]?.let { Fmt.num(it, 0) + " °C" } }), frame)
@@ -178,7 +183,11 @@ private fun WheelsCard(app: AppServices, d: CarData, wheels: WheelLabels?, frame
     PictureCard(frame, stringResource(R.string.view_wheels), aside = stringResource(R.string.state_live)) {
         ModeTitle(stringResource(R.string.sec_wheels), values[PidKeys.SPEED]?.value?.let { Fmt.num(it, 0) + " km/h" })
         val brake = d.values[CarItem.BRK_P]?.let { Fmt.num(it.coerceAtLeast(0.0), 0) to "bar" } ?: d.values[CarItem.BRK_POS]?.let { Fmt.num(it, 0) to "%" }
-        WheelsDiagram(ChassisParts(CarItem.WHEELS.map { d.values[it] }, d.values[CarItem.STEER], brake), wheels, stringResource(R.string.sec_wheels))
+        WheelsDiagram(ChassisParts(CarItem.WHEELS.map { d.values[it] }, d.values[CarItem.STEER], brake), wheels, stringResource(R.string.sec_wheels), tap = PicTap(
+            listOfNotNull(CarItem.STEER.takeIf { it in d.values }?.let { PicPart.STEERING to Detail.Car(it) },
+                (if (CarItem.BRK_P in d.values) CarItem.BRK_P else CarItem.BRK_POS.takeIf { it in d.values })?.let { PicPart.BRAKES to Detail.Car(it) }).toMap(),
+            // kolo brez tlaka pokaže svojo hitrost
+            CarItem.PRESSURES.mapIndexed { i, p -> (if (p in d.seen) p else CarItem.WHEELS[i].takeIf { it in d.seen })?.let { Detail.Car(it) } }))
     }
 }
 
@@ -194,28 +203,32 @@ private fun HeatCard(app: AppServices, d: CarData?, hybrid: HybridData?, pids: S
     val on = (values[PidKeys.RPM]?.value ?: 0.0) > 400
     fun pid(k: Int) = values[k]?.value?.takeIf { k in pids }
     fun car(vararg i: CarItem) = i.firstNotNullOfOrNull { d?.values?.get(it) }
+    /** podrobnosti istega vira, iz katerega je prikazana številka */
+    fun from(vararg i: CarItem): Detail? = i.firstOrNull { d?.values?.containsKey(it) == true }?.let { Detail.Car(it) }
+    fun src(k: Int): Detail? = if (pid(k) != null) Detail.pid(k) else null
     val states = mutableListOf<ValueState>()
-    @Composable fun judged(label: Int, key: Int, v: Double?, judge: Boolean = true): Heat? {
+    @Composable fun judged(label: Int, key: Int, v: Double?, detail: Detail?, judge: Boolean = true): Heat? {
         if (v == null) return null
         val s = PidCatalog[key]?.takeIf { judge }?.let { valueState(it, v, on) }?.takeIf { it.icon != null }
         if (s != null) states += s
-        return Heat(stringResource(label), v, s?.color)
+        return Heat(stringResource(label), v, s?.color, detail = detail)
     }
-    @Composable fun plain(label: Int, v: Double?, decimals: Int = 0) = v?.let { Heat(stringResource(label), it, decimals = decimals) }
+    @Composable fun plain(label: Int, v: Double?, detail: Detail?, decimals: Int = 0) = v?.let { Heat(stringResource(label), it, decimals = decimals, detail = detail) }
     val oil = pid(0x5C) ?: car(CarItem.OIL_T, CarItem.OIL_SUMP)
     val coolant = pid(PidKeys.COOLANT)
     val egt = pid(PidKeys.sub(0x78, 0))
     val parts = HeatParts(
-        coolant = judged(R.string.pic_coolant, PidKeys.COOLANT, coolant),
-        oil = judged(R.string.pic_oil, 0x5C, oil),
-        gearbox = plain(R.string.drv_gearbox, car(CarItem.GEAR_T, CarItem.CLU_T, CarItem.CLU1_T)),
-        exhaust = plain(R.string.pic_exhaust, egt ?: pid(0x3C) ?: car(CarItem.EGT, CarItem.EGT_1, CarItem.DPF_TI, CarItem.CAT_T1)),
-        air = car(CarItem.CHARGE_T)?.let { plain(R.string.pic_charge_air, it) } ?: plain(R.string.pic_intake_air, pid(0x0F)),
-        cabin = plain(R.string.pic_cabin, car(CarItem.CABIN_T), 1),
-        outside = plain(R.string.pic_outside, pid(0x46) ?: car(CarItem.OUT_T)),
-        battery = plain(R.string.drv_hv, hybrid?.hottest ?: car(CarItem.HV_T)),
-        motor = plain(R.string.hyb_motor, hybrid?.motorT ?: car(CarItem.MOT_T)),
-        inverter = plain(R.string.drv_inverter, hybrid?.motorInverterT ?: car(CarItem.INV_T)),
+        coolant = judged(R.string.pic_coolant, PidKeys.COOLANT, coolant, src(PidKeys.COOLANT)),
+        oil = judged(R.string.pic_oil, 0x5C, oil, src(0x5C) ?: from(CarItem.OIL_T, CarItem.OIL_SUMP)),
+        gearbox = plain(R.string.drv_gearbox, car(CarItem.GEAR_T, CarItem.CLU_T, CarItem.CLU1_T), from(CarItem.GEAR_T, CarItem.CLU_T, CarItem.CLU1_T)),
+        exhaust = plain(R.string.pic_exhaust, egt ?: pid(0x3C) ?: car(CarItem.EGT, CarItem.EGT_1, CarItem.DPF_TI, CarItem.CAT_T1),
+            src(PidKeys.sub(0x78, 0)) ?: src(0x3C) ?: from(CarItem.EGT, CarItem.EGT_1, CarItem.DPF_TI, CarItem.CAT_T1)),
+        air = car(CarItem.CHARGE_T)?.let { plain(R.string.pic_charge_air, it, Detail.Car(CarItem.CHARGE_T)) } ?: plain(R.string.pic_intake_air, pid(0x0F), src(0x0F)),
+        cabin = plain(R.string.pic_cabin, car(CarItem.CABIN_T), Detail.Car(CarItem.CABIN_T), 1),
+        outside = plain(R.string.pic_outside, pid(0x46) ?: car(CarItem.OUT_T), src(0x46) ?: Detail.Car(CarItem.OUT_T)),
+        battery = plain(R.string.drv_hv, hybrid?.hottest ?: car(CarItem.HV_T), if (hybrid?.hottest != null) Detail.Hybrid(HybridValue.BATTERY_T) else Detail.Car(CarItem.HV_T)),
+        motor = plain(R.string.hyb_motor, hybrid?.motorT ?: car(CarItem.MOT_T), if (hybrid?.motorT != null) Detail.Hybrid(HybridValue.MOTOR_T) else Detail.Car(CarItem.MOT_T)),
+        inverter = plain(R.string.drv_inverter, hybrid?.motorInverterT ?: car(CarItem.INV_T), if (hybrid?.motorInverterT != null) Detail.Hybrid(HybridValue.INV_MOTOR_T) else Detail.Car(CarItem.INV_T)),
     )
     val warm = WarmUp.of(oil, coolant, fuel)
     val title = stringResource(when (warm?.phase) {
@@ -226,7 +239,7 @@ private fun HeatCard(app: AppServices, d: CarData?, hybrid: HybridData?, pids: S
     })
     PictureCard(frame, stringResource(R.string.view_temps), aside = stringResource(R.string.state_live)) {
         ModeTitle(title, null)
-        HeatDiagram(parts, wheels)
+        HeatDiagram(parts, wheels, tap = PicTap(wheels = CarItem.TYRE_TEMPS.map { i -> i.takeIf { d?.values?.containsKey(it) == true }?.let { Detail.Car(it) } }))
         val legend = states.distinctBy { it.label }
         if (legend.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             legend.forEach { s ->
@@ -288,6 +301,11 @@ private fun CombustionCard(app: AppServices, connected: Boolean, diesel: Boolean
     }).replaceFirstChar { it.uppercase() }
     PictureCard(frame, stringResource(R.string.drv_ice_title), aside = if (connected) stringResource(R.string.state_live) else null) {
         ModeTitle(mode, kmh?.takeIf { on }?.let { Fmt.num(it, 0) + " km/h" + (load?.let { l -> " · " + Fmt.num(l, 0) + " %" } ?: "") })
-        CombustionDiagram(parts, frame.wheels)
+        val tap = PicTap(listOfNotNull(
+            (PicPart.ENGINE to PidKeys.RPM).takeIf { rpm != null }, (PicPart.TURBO to 0x0B).takeIf { boost != null }, (PicPart.FUEL to 0x2F).takeIf { parts.fuelPct != null },
+            (PicPart.BATTERY_12V to PidKeys.ADAPTER_VOLTAGE).takeIf { parts.volts != null }, (PicPart.EXHAUST to if (parts.dpf && parts.dpfKpa != null) dpfKey else 0x3C).takeIf { parts.dpfKpa != null || parts.catC != null },
+        ).mapNotNull { (p, k) -> Detail.pid(k)?.let { p to it } }.toMap() + listOfNotNull(
+            parts.gear?.let { PicPart.GEARBOX to Detail.Car(CarItem.GEAR) }, parts.sootPct?.let { PicPart.EXHAUST to Detail.Car(CarItem.DPF_SOOT) }), frame.wheelDetails)
+        CombustionDiagram(parts, frame.wheels, tap = tap)
     }
 }

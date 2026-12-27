@@ -87,7 +87,12 @@ fun TimeChart(
     dots: List<ChartDot> = emptyList(),
     /** vodoravne črte vmesnih hitrosti z napisom na levi */
     guides: List<Double> = emptyList(),
+    /** kako se pod prstom prebere os x (FS-GRF-07) */
+    xRead: (Double) -> String = { Fmt.num(it, 1) + " s" },
+    /** dotik grafa v seznamu odpre podrobnosti; null = dotik postavi kazalec */
+    onTap: (() -> Unit)? = null,
 ) {
+    val cursor = rememberChartCursor()
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val markerStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurface)
     val grid = MaterialTheme.colorScheme.outlineVariant
@@ -114,7 +119,7 @@ fun TimeChart(
                     Text(Fmt.num(it, yDec), style = small, color = labelColor, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                 }
             }
-            Canvas(Modifier.weight(1f).fillMaxHeight()) {
+            Canvas(Modifier.weight(1f).fillMaxHeight().chartTouch(cursor, onTap)) {
                 fun yOf(v: Double) = (size.height - (v - lo) / (hi - lo) * size.height).toFloat()
                 fun xOf(t: Double) = ((t - xMin) / span * size.width).toFloat()
                 band?.let {
@@ -201,6 +206,16 @@ fun TimeChart(
                     val ly = (y - tl.size.height - 6.dp.toPx()).coerceAtLeast(0f)
                     drawText(tl, topLeft = Offset(lx, ly))
                 }
+                cursor.at?.let { f ->
+                    // kazalec skoči na najbližjo izmerjeno točko glavne krivulje; v vrzeli ostane pod prstom, brez vrednosti
+                    val near = maxOf(span * 0.03, gapS)
+                    val x = nearest(points, xMin + f * span, near)?.first ?: (xMin + f * span)
+                    val marks = (listOf(points to color) + extra).mapNotNull { (p, c) ->
+                        val v = nearest(p, x, near) ?: return@mapNotNull null
+                        CursorMark(Fmt.num(v.second, decimals) + if (unit.isEmpty()) "" else " $unit", c, Offset(xOf(v.first), yOf(v.second.coerceIn(lo, hi))))
+                    }
+                    drawCursor(cursor, xOf(x), xRead(x), marks.ifEmpty { listOf(CursorMark("–", mark, null)) })
+                }
             }
         }
         // oznake osi x (čas)
@@ -241,23 +256,32 @@ fun niceTicks(a: Double, b: Double, count: Int): List<Double> {
 
 /** Graf v realnem času za zadnjih [windowMs]: os x od »−60 s« do »zdaj«. */
 @Composable
-fun LiveChart(def: PidDef, samples: List<Sample>, windowMs: Double, modifier: Modifier = Modifier, height: Dp = 130.dp, band: ClosedFloatingPointRange<Double>? = null) {
+fun LiveChart(def: PidDef, samples: List<Sample>, windowMs: Double, modifier: Modifier = Modifier, height: Dp = 130.dp, band: ClosedFloatingPointRange<Double>? = null, onTap: (() -> Unit)? = null) =
+    LiveChart(samples, windowMs, def.unit, def.decimals, def.min, def.max, modifier, height, band, onTap)
+
+/** Isti graf za vrednosti, ki niso v katalogu PID (podatki krmilnikov, hibridni sklop). */
+@Composable
+fun LiveChart(
+    samples: List<Sample>, windowMs: Double, unit: String, decimals: Int, min: Double, max: Double,
+    modifier: Modifier = Modifier, height: Dp = 130.dp, band: ClosedFloatingPointRange<Double>? = null, onTap: (() -> Unit)? = null,
+) {
     // desni rob je resnični »zdaj«; zadnja vrednost se do njega podaljša (črtkano, če je stara)
     val clock = si.whitesmoke.obd.platform.nanoTime() / 1e6
     val now = maxOf(clock, samples.lastOrNull()?.timeMs ?: clock)
-    val lo = samples.minOfOrNull { it.value } ?: def.min
-    val hi = samples.maxOfOrNull { it.value } ?: def.max
-    val pad = max((hi - lo) * 0.1, if (def.decimals > 0) 0.1 else 1.0)
-    val yMin = max(def.min, lo - pad)
-    val yMax = (hi + pad).coerceAtMost(def.max).let { if (it > yMin) it else yMin + pad }
+    val lo = samples.minOfOrNull { it.value } ?: min
+    val hi = samples.maxOfOrNull { it.value } ?: max
+    val pad = maxOf((hi - lo) * 0.1, if (decimals > 0) 0.1 else 1.0)
+    val yMin = maxOf(min, lo - pad)
+    val yMax = (hi + pad).coerceAtMost(max).let { if (it > yMin) it else yMin + pad }
     val nowText = stringResource(R.string.chart_now)
     // redko brane vrednosti (npr. napetost na ~10 s) niso vrzel: meja je vsaj 2,5× običajni razmik med vzorci
     val typicalS = if (samples.size >= 2) (samples.last().timeMs - samples.first().timeMs) / 1000 / (samples.size - 1) else 0.0
     val long = windowMs > 120_000
     TimeChart(
         points = samples.map { (it.timeMs - now) / 1000 to it.value } + listOfNotNull(samples.lastOrNull()?.let { 0.0 to it.value }),
-        xMin = -windowMs / 1000, xMax = 0.0, yMin = yMin, yMax = yMax, unit = def.unit, decimals = def.decimals,
-        modifier = modifier, height = height, gapS = max(max(6.0, typicalS * 4), windowMs / 1000 / 60),
+        xMin = -windowMs / 1000, xMax = 0.0, yMin = yMin, yMax = yMax, unit = unit, decimals = decimals,
+        modifier = modifier, height = height, gapS = maxOf(6.0, typicalS * 4, windowMs / 1000 / 60), onTap = onTap,
+        xRead = { t -> agoText(t, nowText) },
         xLabel = { t ->
             if (abs(t) < 0.5) nowText
             else if (long) Fmt.num(t / 60, 0)
@@ -273,6 +297,13 @@ fun LiveChart(def: PidDef, samples: List<Sample>, windowMs: Double, modifier: Mo
             else -> 20.0
         },
     )
+}
+
+/** »−12 s« ali »−3:20 min« pred zdaj */
+internal fun agoText(t: Double, now: String): String = when {
+    t > -0.5 -> now
+    t > -120 -> Fmt.num(t, 0) + " s"
+    else -> { val s = (-t).toLong(); "−" + s / 60 + ":" + (s % 60).toString().padStart(2, '0') + " min" }
 }
 
 /** Graf hitrosti skozi čas za meritev (os x: sekunde od začetka meritve). */
@@ -324,6 +355,7 @@ fun PerfChart(
         extra = others, fill = type == PerfChartType.SPEED_AREA, markers = markers,
         dots = dots, guides = guides,
         xAxisLabel = if (type.xIsDistance) stringResource(R.string.chart_distance_axis) else null,
+        xRead = { x -> if (type.xIsDistance) Fmt.num(x, 0) + " m" else Fmt.num(x, 2) + " s" },
         xLabel = { x -> if (type.xIsDistance) Fmt.num(x, 0) + " m" else Fmt.num(x, if (xMax < 6) 1 else 0) + " s" },
     )
 }
