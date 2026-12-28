@@ -32,10 +32,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -87,6 +85,7 @@ import si.whitesmoke.obd.ui.components.PerfChart
 import si.whitesmoke.obd.ui.components.SectionCard
 import si.whitesmoke.obd.ui.components.SettingsCard
 import si.whitesmoke.obd.ui.components.StackedBar
+import si.whitesmoke.obd.ui.components.Segments
 import si.whitesmoke.obd.ui.components.TraceChart
 import si.whitesmoke.obd.ui.theme.LocalStatus
 import si.whitesmoke.obd.ui.theme.Numerals
@@ -94,12 +93,11 @@ import si.whitesmoke.obd.ui.theme.Numerals
 /** Meritve zmogljivosti: pospeški in zavorna pot (FS-MER, FS-ZAV). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PerformanceScreen(app: AppServices) {
-    var sub by rememberSaveable { mutableStateOf(0) }
+fun PerformanceScreen(app: AppServices, sub: Int, setSub: (Int) -> Unit) {
     // kaj kaže zavihek Primerjava (null = meritev, ki jo ima največ vozil)
     var compareBraking by rememberSaveable { mutableStateOf(false) }
     var compareId by rememberSaveable { mutableStateOf<String?>(null) }
-    val compare = { braking: Boolean, id: String? -> compareBraking = braking; compareId = id; sub = 2 }
+    val compare = { braking: Boolean, id: String? -> compareBraking = braking; compareId = id; setSub(2) }
     // trenutna hitrost se bere, dokler je zaslon odprt
     DisposableEffect(Unit) {
         app.obd.setDemand("performance", setOf(PidKeys.SPEED))
@@ -115,12 +113,8 @@ fun PerformanceScreen(app: AppServices) {
     // vsak zavihek se odpre na vrhu
     LaunchedEffect(sub) { scroll.scrollTo(0) }
     Column(Modifier.fillMaxSize()) {
-        PrimaryScrollableTabRow(selectedTabIndex = sub, edgePadding = 8.dp, containerColor = MaterialTheme.colorScheme.background) {
-            Tab(sub == 0, { sub = 0 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.perf_accel), maxLines = 1) })
-            Tab(sub == 1, { sub = 1 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.perf_braking), maxLines = 1) })
-            Tab(sub == 2, { sub = 2 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.compare_tab), maxLines = 1) })
-            Tab(sub == 3, { sub = 3 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.perf_records), maxLines = 1) })
-        }
+        // vsi štirje deli so vidni hkrati (prej je bil zadnji zavihek odrezan)
+        Segments(listOf(R.string.perf_accel, R.string.perf_braking, R.string.compare_tab, R.string.perf_records).mapIndexed { i, t -> i to stringResource(t) }, sub, setSub)
         Column(
             Modifier.fillMaxSize().verticalScroll(scroll).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

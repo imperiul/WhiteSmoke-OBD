@@ -146,7 +146,7 @@ class Elm327Session(
             val head = (mode + 0x40).hex()
             return when (mode) {
                 0x01, 0x02, 0x09, 0x19, 0x21 -> if (c.length >= 4) head + c.substring(2, 4) else head
-                0x22 -> if (c.length >= 6) head + c.substring(2, 6) else head
+                0x22 -> if (c.length >= 6) head + c.substring(2) else head
                 else -> head
             }
         }
@@ -156,6 +156,8 @@ class Elm327Session(
             val u = segment.uppercase()
             val hex = u.replace(Regex("[^0-9A-F]"), "")
             if (hex.contains(expected)) return true
+            // več identifikatorjev v eni poizvedbi (62 + prvi + drugi …): krmilnik sme izpustiti tiste, ki jih ne pozna
+            if (expected.startsWith("62") && expected.length > 6 && expected.drop(2).chunked(4).any { hex.contains("62$it") }) return true
             // zavrnitev krmilnika (7F + mode + razlog), npr. 7F 04 22 = pogoji niso izpolnjeni
             val mode = expected.take(2).toIntOrNull(16)?.minus(0x40)
             if (mode != null && mode >= 0 && hex.contains("7F" + mode.hex())) return true

@@ -68,18 +68,6 @@ private const val MAX_KM = 5_000_000.0
 @Composable
 private fun itemName(type: ServiceType, name: String) = name.ifBlank { stringResource(type.label) }
 
-/** Povzetek v zavihku Vozilo: najbolj nujno vzdrževanje in vstop v servisno knjižico. */
-@Composable
-internal fun ServiceSummaryCard(app: AppServices, open: () -> Unit) {
-    val log by app.settings.carLog.collectAsStateWithLifecycle()
-    val today = Days.of(currentTimeMillis())
-    SectionCard(title = stringResource(R.string.srv_title)) {
-        if (log.items.isEmpty()) Text(stringResource(R.string.srv_empty), style = MaterialTheme.typography.bodySmall)
-        log.items.map { it to log.due(it, today) }.sortedByDescending { it.second.level }.take(3).forEach { (i, d) -> DueRow(itemName(i.type, i.name), d) }
-        OutlinedButton(onClick = open) { Text(stringResource(R.string.srv_open)) }
-    }
-}
-
 /** Stanje = barva + ikona + besedilo (GR-UX-02). */
 @Composable
 private fun DueRow(name: String, d: Due) {

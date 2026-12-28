@@ -185,13 +185,14 @@ class CodingPermit internal constructor(private val header: String, record: IntA
 }
 
 /**
- * Dovoljenje za iskanje neobjavljenih podatkov (FS-ISK-02): le BRANJE po identifikatorju (21xx, 22xxxx) in le na krmilnikih [units]
+ * Dovoljenje za iskanje neobjavljenih podatkov (FS-ISK-02): le BRANJE po identifikatorju (21xx, 22xxxx; največ trije 22 v eni poizvedbi) in le na krmilnikih [units]
  * (»naslov« ali »naslov/razširjeni«), brez identifikacije krmilnika in vozila. Ustvari ga ObdManager, ko uporabnik požene iskanje.
  */
 class DiscoveryPermit internal constructor(private val units: Set<String>) : WritePermit {
-    internal fun allows(unit: String, c: String): Boolean = unit in units && read.matches(c) && !Discovery.isPrivate(c)
+    internal fun allows(unit: String, c: String): Boolean = unit in units && read.matches(c) &&
+        if (c.startsWith("22")) c.drop(2).chunked(4).none { Discovery.isPrivate("22$it") } else !Discovery.isPrivate(c)
 
-    private companion object { val read = Regex("^(21[0-9A-F]{2}|22[0-9A-F]{4})$") }
+    private companion object { val read = Regex("^(21[0-9A-F]{2}|22([0-9A-F]{4}){1,3})$") }
 }
 
 /** Dovolilnica za ukaz zunaj stalnega seznama. */

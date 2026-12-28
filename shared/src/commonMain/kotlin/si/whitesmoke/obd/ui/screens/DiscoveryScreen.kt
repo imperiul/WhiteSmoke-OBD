@@ -47,7 +47,10 @@ import si.whitesmoke.obd.obd.discover.DiscoveryStop
 import si.whitesmoke.obd.obd.discover.DiscoveryUnit
 import si.whitesmoke.obd.obd.discover.FoundChange
 import si.whitesmoke.obd.obd.discover.NamedFind
+import si.whitesmoke.obd.service.DiscoveryWatch
 import si.whitesmoke.obd.ui.components.Button
+import si.whitesmoke.obd.ui.components.Detail
+import si.whitesmoke.obd.ui.components.LocalDetails
 import si.whitesmoke.obd.ui.components.DevReportButton
 import si.whitesmoke.obd.ui.components.LocalVehicle
 import si.whitesmoke.obd.ui.components.Notice
@@ -81,8 +84,7 @@ fun DiscoveryScreen(app: AppServices) {
     val connected = state as? ConnectionState.Connected
     val demo = connected?.demo == true
     DisposableEffect(vehicle?.id, make, demo) {
-        val id = if (demo) null else vehicle?.id
-        app.obd.setDiscovery(id, make, id?.let { app.settings.discoveryOf(it) })
+        DiscoveryWatch.open(app.obd, app.settings)
         app.obd.setDiscoveryLive(true)
         onDispose { app.obd.setDiscoveryLive(false) }
     }
@@ -101,6 +103,13 @@ fun DiscoveryScreen(app: AppServices) {
             !app.obd.canReadBody -> Notice(stringResource(R.string.car_not_can), NoticeKind.WARN)
         }
         if (d.running) Progress(app, d)
+        else if (d.pending != null) SectionCard(title = stringResource(R.string.disc_pending)) {
+            Text(stringResource(R.string.disc_pending_text), style = MaterialTheme.typography.bodySmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { app.obd.resumeDiscovery() }, enabled = ready) { Text(stringResource(R.string.disc_continue)) }
+                OutlinedButton(onClick = { app.obd.stopDiscovery() }) { Text(stringResource(R.string.disc_end)) }
+            }
+        }
         when (d.stopped) {
             DiscoveryStop.LOW_VOLTAGE -> Notice(stringResource(R.string.disc_low_voltage), NoticeKind.WARN)
             DiscoveryStop.SILENT -> Notice(stringResource(R.string.disc_silent), NoticeKind.WARN)
@@ -117,12 +126,14 @@ fun DiscoveryScreen(app: AppServices) {
 
         if (d.units.isNotEmpty()) SectionCard(title = stringResource(R.string.disc_step2)) {
             Text(stringResource(R.string.disc_step2_text), style = MaterialTheme.typography.bodySmall)
+            if (d.fromOthers > 0) Text(stringResource(R.string.disc_from_others, d.fromOthers), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
             d.units.forEach { u -> UnitRow(u, u.key in chosen, !d.running) { on -> off = if (on) off - u.key else off + u.key } }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { app.obd.startDiscovery(chosen, false) }, enabled = ready && chosen.isNotEmpty()) { Text(stringResource(R.string.disc_quick)) }
                 OutlinedButton(onClick = { app.obd.startDiscovery(chosen, true) }, enabled = ready && chosen.isNotEmpty()) { Text(stringResource(R.string.disc_full)) }
             }
             Text(stringResource(R.string.disc_full_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Toggle(d.driveAll, stringResource(R.string.disc_drive_all), stringResource(R.string.disc_drive_all_text)) { app.obd.setDiscoveryWhileDriving(it) }
         }
 
         if (d.foundCount > 0) SectionCard(title = stringResource(R.string.disc_step3)) { Compare(app, d, chosen, ready) { naming = it } }
@@ -137,7 +148,7 @@ fun DiscoveryScreen(app: AppServices) {
             DevReportButton(app, "Discovered data" + (make?.let { " – $it" } ?: ""), !d.running) { app.obd.discoveryReport() }
         }
     }
-    naming?.let { c -> NameDialog(d.named.firstOrNull { it.change.key == c.key }?.name.orEmpty(), { naming = null }) { app.obd.nameDiscovery(c, it); naming = null } }
+    naming?.let { c -> FoundNameDialog(d.named.firstOrNull { it.change.key == c.key }?.name.orEmpty(), { naming = null }) { app.obd.nameDiscovery(c, it); naming = null } }
 }
 
 @Composable
@@ -161,11 +172,14 @@ private fun UnitRow(u: DiscoveryUnit, on: Boolean, enabled: Boolean, onChange: (
             val seen = when {
                 u.fullDone -> stringResource(R.string.disc_seen_full)
                 u.quickDone -> stringResource(R.string.disc_seen_quick)
+                u.percent > 0 -> stringResource(R.string.disc_seen_part, u.percent)
                 else -> stringResource(R.string.disc_seen_none)
             }
             Text(listOfNotNull(stringResource(R.string.raw_found, u.found.size), seen, if (u.locked.isEmpty()) null else stringResource(R.string.disc_locked, u.locked.size)).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        val open = LocalDetails.current
+        if (u.found.isNotEmpty()) TextButton(onClick = { open(Detail.FoundUnit(u.key)) }) { Text(stringResource(R.string.disc_show)) }
     }
 }
 
@@ -223,10 +237,12 @@ private fun NamedRow(n: NamedFind, now: Int?, onEdit: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onEdit).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(n.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+            if (n.learned) Text(stringResource(R.string.disc_learned), style = MaterialTheme.typography.bodySmall)
             Text("[${c.unit}] " + stringResource(R.string.disc_byte, c.cmd, c.byte + 1), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val shown = when {
             now == null -> "–"
+            c.mask == 0 -> now.toString()
             now and c.mask == c.b and c.mask -> stringResource(R.string.disc_yes)
             now and c.mask == c.a and c.mask -> stringResource(R.string.disc_no)
             else -> now.toString()
@@ -236,7 +252,7 @@ private fun NamedRow(n: NamedFind, now: Int?, onEdit: () -> Unit) {
 }
 
 @Composable
-private fun NameDialog(old: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+internal fun FoundNameDialog(old: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by remember { mutableStateOf(old) }
     AlertDialog(
         onDismissRequest = onDismiss,

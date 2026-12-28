@@ -67,6 +67,10 @@ sealed class Detail {
     ) : Detail()
     /** kako je vrednost ocenjena ali izračunana */
     class How(val basis: Basis, val title: String) : Detail()
+    /** vse, kar je bilo z iskanjem najdeno v enem krmilniku (FS-ISK-11) */
+    class FoundUnit(val unit: String) : Detail()
+    /** en najdeni podatek po bajtih */
+    class Found(val unit: String, val cmd: String) : Detail()
 
     companion object {
         fun pid(key: Int): Detail? = PidCatalog[key]?.let(::Sensor)
@@ -94,6 +98,8 @@ fun DetailHost(app: AppServices, stack: MutableList<Detail>) {
                 SectionCard { Answer(stringResource(R.string.q_what), top.what); Answer(stringResource(R.string.q_from), stringResource(R.string.src_car)) }
                 top.note?.let { Notice(it, NoticeKind.INFO) }
             }
+            is Detail.FoundUnit -> FoundUnitDetail(app, top.unit, back)
+            is Detail.Found -> FoundDetail(app, top.unit, top.cmd, back)
             is Detail.How -> BasisDialog(top.basis, top.title, onDismiss = back)
         }
     }

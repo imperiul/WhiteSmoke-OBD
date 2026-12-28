@@ -1,6 +1,7 @@
 package si.whitesmoke.obd.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +13,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -34,12 +36,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -63,53 +68,41 @@ import si.whitesmoke.obd.ui.components.NoticeKind
 import si.whitesmoke.obd.ui.components.Terms
 import si.whitesmoke.obd.ui.components.TermsDialog
 import si.whitesmoke.obd.ui.components.UpdatePrompt
-import si.whitesmoke.obd.ui.screens.ConnectionScreen
-import si.whitesmoke.obd.ui.screens.DashboardScreen
-import si.whitesmoke.obd.ui.screens.DiagnosisScreen
-import si.whitesmoke.obd.ui.screens.HomeScreen
-import si.whitesmoke.obd.ui.screens.HybridScreen
-import si.whitesmoke.obd.ui.screens.BodyScreen
-import si.whitesmoke.obd.ui.screens.CarScreen
-import si.whitesmoke.obd.ui.screens.PerformanceScreen
-import si.whitesmoke.obd.ui.screens.SensorsScreen
-import si.whitesmoke.obd.ui.screens.ServiceScreen
-import si.whitesmoke.obd.ui.screens.SettingsScreen
-import si.whitesmoke.obd.ui.screens.TerminalScreen
+import si.whitesmoke.obd.obd.car.CarSection
+import si.whitesmoke.obd.ui.screens.*
 import si.whitesmoke.obd.ui.theme.LocalStatus
 import si.whitesmoke.obd.ui.theme.WhiteSmokeTheme
 
-enum class Tab(val label: Int, val icon: ImageVector, val inBar: Boolean = true) {
+/** Zasloni. Prvih pet je v spodnji vrstici, ostali so podstrani (pot vodi [NavPath]); do vseh vodi zavihek Meni (FS-NVG-02). */
+enum class Tab(val label: Int, val icon: ImageVector? = null) {
     DASHBOARD(R.string.tab_dashboard, AppIcons.Home),
     SENSORS(R.string.tab_sensors, AppIcons.Chart),
     PERFORMANCE(R.string.tab_performance, AppIcons.Stopwatch),
     DIAGNOSIS(R.string.tab_diagnosis, AppIcons.Pulse),
-    CONNECTION(R.string.tab_connection, AppIcons.Car),
-    // nastavitve so za ikono zobnika v zgornji vrstici (5 zavihkov je največ za telefon)
-    SETTINGS(R.string.tab_settings, Icons.Filled.Settings, inBar = false),
-    // hibridni sistem ali električni pogon (FS-TOY-01, FS-EV-05): odpre se s kartice na Moji strani
-    HYBRID(R.string.hyb_title, AppIcons.Car, inBar = false),
-    // stanje naprav: luči, vrata, klima (FS-NAP-03); odpre se z vrstice na Moji strani
-    BODY(R.string.body_title, AppIcons.Car, inBar = false),
-    // podatki več krmilnikov: kilometri, pnevmatike, olje … (FS-KRM-03)
-    CARDATA(R.string.car_title, AppIcons.Car, inBar = false),
-    // vsi javno znani podatki znamke (FS-VSE-04); odpre se s kartice na zavihku Senzorji
-    ALLDATA(R.string.raw_title, AppIcons.Chart, inBar = false),
-    // iskanje neobjavljenih podatkov (FS-ISK); odpre se z zaslona »Vsi podatki avta«
-    DISCOVERY(R.string.disc_title, AppIcons.Chart, inBar = false),
-    // servisna knjižica in dnevnik DPF (FS-SRV-01); odpre se iz zavihka Vozilo
-    SERVICE(R.string.srv_title, AppIcons.Tune, inBar = false),
-    // upravljanje funkcij vozila (FS-UPR-01); odpre se iz zavihka Vozilo
-    CONTROL(R.string.ctl_title, AppIcons.Tune, inBar = false),
-    // terminal za ukaze (FS-TRM-01); odpre se iz Nastavitev
-    TERMINAL(R.string.term_title, AppIcons.Pulse, inBar = false),
+    MENU(R.string.tab_menu, Icons.Filled.Menu),
+    CONNECTION(R.string.nav_vehicles), LINK(R.string.nav_link), CONTROL(R.string.ctl_title), SERVICE(R.string.srv_title),
+    HYBRID(R.string.hyb_title), BODY(R.string.body_title), CARDATA(R.string.car_title), ALLDATA(R.string.raw_title), DISCOVERY(R.string.disc_title), BATTERY(R.string.bat_title),
+    DIAG_SYSTEMS(R.string.nav_diag_systems), DIAG_CODES(R.string.nav_diag_codes), DIAG_UNITS(R.string.nav_diag_units), DIAG_MONITOR(R.string.diag_monitor), DIAG_CLEAR(R.string.clr_tab), REPORT(R.string.report_title),
+    SETTINGS(R.string.tab_settings), SET_LOOK(R.string.nav_set_look), SET_LANGUAGE(R.string.settings_language), SET_ALERTS(R.string.nav_set_alerts), SET_READING(R.string.nav_set_reading),
+    SET_BACKUP(R.string.bak_title), SET_UPDATES(R.string.upd_card), SET_ADVANCED(R.string.nav_set_advanced), TERMINAL(R.string.term_title), HELP(R.string.nav_help),
+    ;
+
+    val inBar: Boolean get() = icon != null
 }
+
+private val PathSaver = listSaver<List<Tab>, String>(save = { p -> p.map { it.name } }, restore = { l -> l.map(Tab::valueOf) })
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
     val settings by app.settings.settings.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf(initialTab) }
-    var beforeSettings by rememberSaveable { mutableStateOf(Tab.DASHBOARD) }
+    var path by rememberSaveable(stateSaver = PathSaver) { mutableStateOf(NavPath.go(NavPath.HOME, initialTab)) }
+    val tab = path.last()
+    // odprti deli zaslonov Podatki in Meritve ter izbrani sklop podatkov avta
+    var dataPart by rememberSaveable { mutableStateOf(0) }
+    var perfPart by rememberSaveable { mutableStateOf(0) }
+    var carPart by rememberSaveable { mutableStateOf(0) }
+    var link by rememberSaveable { mutableStateOf(false) }
     // jezik aplikacije (Nastavitve) – ob spremembi se vmesnik zgradi na novo (kot recreate() na Androidu)
     val lang = settings.language
     CompositionLocalProvider(LocalAppLanguage provides lang, LocalPlatform provides app.platform) {
@@ -118,8 +111,14 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
         val state by app.obd.state.collectAsStateWithLifecycle()
         val insights by app.health.insights.collectAsStateWithLifecycle()
         val warnings = insights.count { it.severity >= Severity.WARN }
-        // terminal se odpre iz Nastavitev, zato »Nazaj« vodi tja
-        val back = { tab = when (tab) { Tab.TERMINAL -> Tab.SETTINGS; Tab.DISCOVERY -> Tab.ALLDATA; else -> beforeSettings } }
+        // zapuščena podstran se naslednjič odpre na začetku, zavihki pa tam, kjer jih je uporabnik pustil
+        val kept = rememberSaveableStateHolder()
+        fun move(to: List<Tab>) { (path - to.toSet()).filter { !it.inBar }.forEach { kept.removeState(it.name) }; path = to }
+        val back = { move(NavPath.back(path)) }
+        val open: Open = { t, part ->
+            when (t) { Tab.SENSORS -> dataPart = part; Tab.PERFORMANCE -> perfPart = part; Tab.CARDATA -> carPart = part; else -> {} }
+            move(NavPath.go(path, t))
+        }
         PlatformBackHandler(!tab.inBar) { back() }
         // samodejna prekinitev v ozadju (FS-OZD-03) sme delovati le, ko aplikacija ni na zaslonu
         LifecycleStartEffect(Unit) {
@@ -147,16 +146,15 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
                         }
                     },
                     title = {
-                        Column {
+                        val change = stringResource(R.string.nav_open_connection)
+                        Column(Modifier.clickable(onClickLabel = change, role = Role.Button) { link = true }.padding(vertical = 4.dp)) {
                             Text(stringResource(if (tab == Tab.HYBRID && hv?.electric == true) R.string.ev_title else tab.label), style = MaterialTheme.typography.titleLarge)
                             ConnectionLine(state)
                         }
                     },
                     actions = {
                         CoffeeButton(app)
-                        if (tab != Tab.SETTINGS && tab != Tab.TERMINAL) IconButton(onClick = { beforeSettings = if (tab.inBar) tab else Tab.DASHBOARD; tab = Tab.SETTINGS }) {
-                            Icon(Icons.Filled.Settings, stringResource(R.string.tab_settings))
-                        } else Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(12.dp))
                     },
                 )
             },
@@ -166,7 +164,7 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                     Tab.entries.filter { it.inBar }.forEach { t ->
                         NavigationBarItem(
-                            selected = tab == t, onClick = { tab = t },
+                            selected = path.first() == t, onClick = { move(listOf(t)) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.tertiary,
                                 selectedTextColor = MaterialTheme.colorScheme.onSurface,
@@ -175,8 +173,8 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
                             icon = {
-                                if (t == Tab.DIAGNOSIS && warnings > 0) BadgedBox(badge = { Badge { Text(warnings.toString()) } }) { Icon(t.icon, null) }
-                                else Icon(t.icon, null)
+                                if (t == Tab.DIAGNOSIS && warnings > 0) BadgedBox(badge = { Badge { Text(warnings.toString()) } }) { Icon(t.icon!!, null) }
+                                else Icon(t.icon!!, null)
                             },
                             // dolge oznake (npr. »Meine Ansicht«, »A minha vista«) se pomanjšajo namesto odreza
                             label = { FitText(stringResource(t.label), MaterialTheme.typography.labelMedium) },
@@ -188,31 +186,53 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
             containerColor = MaterialTheme.colorScheme.background,
         ) { pad ->
             Column(Modifier.padding(pad)) {
+                kept.SaveableStateProvider(tab.name) {
                 when (tab) {
                     Tab.DASHBOARD -> {
-                        val goHybrid = { beforeSettings = Tab.DASHBOARD; tab = Tab.HYBRID }
-                        val goBody = { beforeSettings = Tab.DASHBOARD; tab = Tab.BODY }
-                        val goCar = { beforeSettings = Tab.DASHBOARD; tab = Tab.CARDATA }
+                        val goHybrid = { open(Tab.HYBRID, 0) }
+                        val goBody = { open(Tab.BODY, 0) }
+                        val goCar = { open(Tab.CARDATA, 0) }
+                        val goConnect = { open(Tab.CONNECTION, 0) }
+                        val goDiagnosis = { open(Tab.DIAG_SYSTEMS, 0) }
                         // videz prve strani izbere uporabnik v Nastavitvah (FS-DSH-13)
-                        if (settings.homeStyle == HomeStyle.CARDS) DashboardScreen(app, { tab = Tab.CONNECTION }, { tab = Tab.DIAGNOSIS }, goHybrid, goBody, goCar)
-                        else HomeScreen(app, settings.homeStyle == HomeStyle.COCKPIT, { tab = Tab.CONNECTION }, { tab = Tab.DIAGNOSIS }, goHybrid, goBody, goCar)
+                        if (settings.homeStyle == HomeStyle.CARDS) DashboardScreen(app, goConnect, goDiagnosis, goHybrid, goBody, goCar)
+                        else HomeScreen(app, settings.homeStyle == HomeStyle.COCKPIT, goConnect, goDiagnosis, goHybrid, goBody, goCar)
                     }
-                    Tab.SENSORS -> SensorsScreen(app) { beforeSettings = Tab.SENSORS; tab = Tab.ALLDATA }
-                    Tab.PERFORMANCE -> PerformanceScreen(app)
-                    Tab.DIAGNOSIS -> DiagnosisScreen(app)
-                    Tab.CONNECTION -> ConnectionScreen(app, { beforeSettings = Tab.CONNECTION; tab = Tab.CONTROL }) { beforeSettings = Tab.CONNECTION; tab = Tab.SERVICE }
-                    Tab.SETTINGS -> SettingsScreen(app) { tab = Tab.TERMINAL }
+                    Tab.SENSORS -> DataScreen(app, dataPart, { dataPart = it }, open)
+                    Tab.PERFORMANCE -> PerformanceScreen(app, perfPart) { perfPart = it }
+                    Tab.DIAGNOSIS -> DiagnosisScreen(app, open)
+                    Tab.MENU -> MenuScreen(app, open)
+                    Tab.CONNECTION -> ConnectionScreen(app) { open(Tab.LINK, 0) }
+                    Tab.LINK -> LinkScreen(app)
+                    Tab.CONTROL -> ControlScreen(app)
                     Tab.SERVICE -> ServiceScreen(app)
-                    Tab.CONTROL -> si.whitesmoke.obd.ui.screens.ControlScreen(app)
-                    Tab.TERMINAL -> TerminalScreen(app)
                     Tab.HYBRID -> HybridScreen(app)
                     Tab.BODY -> BodyScreen(app)
-                    Tab.CARDATA -> CarScreen(app) { tab = Tab.ALLDATA }
-                    Tab.ALLDATA -> si.whitesmoke.obd.ui.screens.AllDataScreen(app) { tab = Tab.DISCOVERY }
-                    Tab.DISCOVERY -> si.whitesmoke.obd.ui.screens.DiscoveryScreen(app)
+                    Tab.CARDATA -> CarScreen(app, CarSection.entries.getOrNull(carPart - 1)) { open(Tab.ALLDATA, 0) }
+                    Tab.ALLDATA -> AllDataScreen(app) { open(Tab.DISCOVERY, 0) }
+                    Tab.DISCOVERY -> DiscoveryScreen(app)
+                    Tab.BATTERY -> BatteryScreen(app)
+                    Tab.DIAG_SYSTEMS -> InsightsScreen(app, open)
+                    Tab.DIAG_CODES -> DtcScreen(app)
+                    Tab.DIAG_UNITS -> UnitCodesScreen(app)
+                    Tab.DIAG_MONITOR -> MonitorScreen(app)
+                    Tab.DIAG_CLEAR -> ClearCodesPane(app)
+                    Tab.REPORT -> ReportScreen(app)
+                    Tab.SETTINGS -> SettingsScreen(app, open)
+                    Tab.SET_LOOK -> LookSettings(app)
+                    Tab.SET_LANGUAGE -> LanguageSettings(app)
+                    Tab.SET_ALERTS -> AlertSettings(app)
+                    Tab.SET_READING -> ReadingSettings(app)
+                    Tab.SET_BACKUP -> BackupSettings(app)
+                    Tab.SET_UPDATES -> UpdatePage(app)
+                    Tab.SET_ADVANCED -> AdvancedSettings(app, open)
+                    Tab.TERMINAL -> TerminalScreen(app)
+                    Tab.HELP -> HelpScreen(app)
+                }
                 }
             }
         }
+        if (link) ConnectionSheet(app, { link = false }, open)
         }
 
         if (settings.termsAccepted < Terms.VERSION) {
@@ -224,7 +244,7 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
         } else if (!settings.onboardingDone) {
             Onboarding(
                 onLater = { app.settings.update { it.copy(onboardingDone = true, lastSeenVersion = app.platform.versionName) } },
-                onConnect = { app.settings.update { it.copy(onboardingDone = true, lastSeenVersion = app.platform.versionName) }; tab = Tab.CONNECTION },
+                onConnect = { app.settings.update { it.copy(onboardingDone = true, lastSeenVersion = app.platform.versionName) }; open(Tab.CONNECTION, 0) },
             )
         } else if (settings.lastSeenVersion != app.platform.versionName) {
             AlertDialog(
@@ -237,7 +257,7 @@ fun AppRoot(app: AppServices, initialTab: Tab = Tab.DASHBOARD) {
             )
         } else {
             CoffeePrompt(app)
-            UpdatePrompt(app, manual = tab == Tab.SETTINGS)
+            UpdatePrompt(app, manual = tab == Tab.SET_UPDATES)
         }
     }
     }
@@ -260,7 +280,8 @@ private fun ConnectionLine(state: ConnectionState) {
         )
         Spacer(Modifier.width(6.dp))
         Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-            overflow = TextOverflow.Ellipsis)
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

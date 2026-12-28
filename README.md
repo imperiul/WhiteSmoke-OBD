@@ -62,14 +62,15 @@ Screenshots show the built-in demo vehicle (simulated data).
 - **Car picture with three views:** overview, wheels and temperatures – each value at its place in the car; a low tyre pressure turns red.
 - **Vehicle functions (experimental):** lights, indicators, doors, locking, seat belts, heating and climate for many makes, as far
   as the car sends them. Read only ([list](docs/NAVODILA_EN.md#74-vehicle-functions)).
-- **Sensors:** ~200 parameters (the whole SAE J1979 standard) with normal ranges and a page that explains what, how much, why,
+- **Easy to find:** one menu lists every function in groups, with a search over functions, settings and live sensor values.
+- **Data:** ~200 parameters (the whole SAE J1979 standard) with normal ranges and a page that explains what, how much, why,
   when and how; charts from 60 s to 1 h, your own chart with up to 4 sensors, live engine torque and power (over time or by
   rpm, like a dynamometer), an optional "read everything the car sends" mode, compass with the path driven, CSV recording
   and HUD (mirrored) mode.
 - **All car data:** one search asks the control units for every publicly known value of your make (over 22,000 records for 25 groups of
   makes) and shows what the car answers; unconfirmed records are marked. Read only.
 - **Tap anything:** a value, a chart or a part of the car in the picture opens its details; slide a finger across a chart to read values.
-- **Discover unknown data (experimental):** finds data in your car that nobody has published; you compare, name and optionally share it. Read only.
+- **Discover unknown data (experimental):** finds data in your car that nobody has published; the search also runs while you drive, continues by itself on the next drive, and is reused for your other cars of the same group of makes; you compare, name and optionally share it. Read only.
 - **Car functions and settings (experimental, sends commands to the car):** e.g. windows, locking, lights and display tests on makes with
   publicly known commands, only after two confirmations and while the car stands still ([list](docs/NAVODILA_EN.md#77-car-functions-and-settings-experimental)).
 - **Diagnosis:** the most likely root cause of several faults – cause, effects, evidence and what to check (estimate), overview by vehicle system, warnings and predictions, over 14,000 trouble codes (generic and per make) with explanations, causes, fixes and safety warnings,

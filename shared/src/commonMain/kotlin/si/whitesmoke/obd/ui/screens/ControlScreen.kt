@@ -57,16 +57,6 @@ private fun rememberMake(app: AppServices): String? {
     return vin?.make ?: LocalVehicle.current?.make
 }
 
-/** Vstop na zavihku Vozilo; pri znamkah brez javno znanih ukazov se ne ponudi (FS-UI-15). */
-@Composable
-fun ControlEntryCard(app: AppServices, open: () -> Unit) {
-    val family = ControlFamily.of(rememberMake(app)) ?: return
-    SectionCard(Modifier.clickable(onClick = open)) {
-        Text(stringResource(R.string.ctl_title).uppercase(), style = Overline, color = MaterialTheme.colorScheme.primary)
-        Text(stringResource(if (family.actions.isEmpty()) R.string.ctl_settings else R.string.ctl_card_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
 private fun ControlGroup.title() = when (this) {
     ControlGroup.DOORS -> R.string.ctl_group_doors
     ControlGroup.WINDOWS -> R.string.ctl_group_windows

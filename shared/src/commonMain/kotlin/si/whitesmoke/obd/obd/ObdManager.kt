@@ -400,7 +400,7 @@ class ObdManager {
         carReader.reset()
         bodyReader.reset()
         rawReader.reset(); rawAuto = false
-        discoveryReader.disconnected()
+        discoveryReader.disconnected(); discoveryReady = false
         lastRead.clear()
         // isti adapter (ponovna povezava): zgodovina grafov ostane, sicer gre za drugo vozilo
         if (demo || t.label != lastLabel) histories.clear()
@@ -467,7 +467,7 @@ class ObdManager {
         runCatching { transport?.close() }
         transport = null
         bus = null
-        discoveryReader.stop()
+        discoveryReader.stop(DiscoveryStop.LOST)
         _state.value = ConnectionState.Disconnected
     }
 
@@ -758,15 +758,18 @@ class ObdManager {
         private set
     private var discoveryMake: String? = null
     private var discoveryFor: String? = null
+    /** v tej povezavi je že znano, kateremu vozilu pripada iskanje – šele tedaj se sme nadaljevati samo */
+    @Volatile private var discoveryReady = false
 
     /** Znamka in prej najdeno; [vehicleId] null = demo. Ob istem vozilu se nič ne spremeni. */
-    fun setDiscovery(vehicleId: String?, make: String?, saved: String?) {
+    fun setDiscovery(vehicleId: String?, make: String?, saved: String?, others: List<Pair<String?, String>> = emptyList()) {
+        discoveryReady = _state.value is ConnectionState.Connected
         val id = "$vehicleId/$make"
         if (id == discoveryFor) return
-        discoveryReader.stop()
+        discoveryReader.stop(DiscoveryStop.LOST)
         discoveryFor = id; discoveryVehicle = vehicleId; discoveryMake = make
-        val (units, named) = DiscoveryStore.read(saved, (Discovery.candidates(make, false) + Discovery.candidates(make, true)).distinctBy { it.address })
-        discoveryReader.reset(units, named)
+        val modules = (Discovery.candidates(make, false) + Discovery.candidates(make, true)).distinctBy { it.address }
+        discoveryReader.reset(DiscoveryStore.read(saved, modules), DiscoveryStore.learn(make, others, modules))
     }
 
     /** kar je na tem krmilniku že javno znano */
@@ -778,25 +781,33 @@ class ObdManager {
     fun startDiscovery(units: Set<String>, all: Boolean) = discoveryReader.startSearch(units, all, ::knownCommands)
     fun discoverySnapshot(stage: CompareStage, units: Set<String>) = discoveryReader.snapshot(stage, units)
     fun stopDiscovery() = discoveryReader.stop()
+    fun resumeDiscovery() = discoveryReader.resume(::knownCommands)
+    fun setDiscoveryWhileDriving(all: Boolean) = discoveryReader.setDriveAll(all)
+    fun watchDiscovery(unit: String?, cmd: String?) = discoveryReader.watch(unit, cmd)
+    /** zapis za shranjevanje pri vozilu */
+    fun discoveryText(d: DiscoveryData): String = DiscoveryStore.write(d, discoveryMake)
     fun clearDiscoveryCompare() = discoveryReader.clearCompare()
     fun nameDiscovery(c: FoundChange, name: String) = discoveryReader.name(c, name)
     fun setDiscoveryLive(on: Boolean) = discoveryReader.setLive(on)
     fun discoveryReport(): String = DiscoveryReport.text(discovery.value, discoveryMake, _vehicle.value?.modelYear, ::knownCommands)
 
     private suspend fun pollDiscovery(s: EcuBus): Boolean {
-        if (speedPriority || !s.info.isCan || !discoveryReader.wanted()) return false
+        if (speedPriority || !s.info.isCan) return false
+        // začeto iskanje se nadaljuje samo, ko avto deluje: motor teče ali pa pretvornik polni akumulator (hibrid, električni avto)
+        if (discoveryReady && discoveryReader.resumable() &&
+            ((_values.value[PidKeys.RPM_PID]?.value ?: 0.0) > 0.0 || (_values.value[PidKeys.ADAPTER_VOLTAGE]?.value ?: 0.0) >= CHARGING_V)) discoveryReader.resume(::knownCommands)
+        if (!discoveryReader.wanted()) return false
+        var standing: Boolean? = null
         if (discovery.value.running) {
-            // le v mirujočem vozilu; ob ugasnjenem motorju pazi na akumulator
+            // med vožnjo se bere le del krmilnikov (Discovery.standingOnly); ob ugasnjenem motorju pazi na akumulator
             val speed = _values.value[PidKeys.SPEED]
             // stara hitrost ne pove, ali avto stoji: počaka na svežo (zanka jo med iskanjem bere vsaki 2 s)
             if (PidKeys.SPEED in _supported.value && PidKeys.SPEED !in _unavailable.value && nanoTime() / 1e6 - (speed?.timeMs ?: 0.0) > DISCOVERY_FRESH_MS) return false
-            val moving = (speed?.value ?: 0.0) > 0.0
-            discoveryReader.setPaused(moving)
-            if (moving) return false
+            standing = speed?.let { it.value <= 0.0 }?.takeIf { PidKeys.SPEED !in _unavailable.value }
             val engine = (_values.value[PidKeys.RPM_PID]?.value ?: 0.0) > 0.0
             if (!engine && (_values.value[PidKeys.ADAPTER_VOLTAGE]?.value ?: 99.0) < MIN_DISCOVERY_V) { discoveryReader.stop(DiscoveryStop.LOW_VOLTAGE); return false }
         }
-        discoveryReader.poll(s, DiscoveryPermit(Discovery.candidates(discoveryMake, s.wideAddress).map { it.address }.toSet()))
+        discoveryReader.poll(s, DiscoveryPermit(Discovery.candidates(discoveryMake, s.wideAddress).map { it.address }.toSet()), standing)
         return true
     }
 
@@ -1296,6 +1307,7 @@ class ObdManager {
         const val ROUND_ROBIN_MS = 1_500.0
         const val FRICTION_FRESH_MS = 5_000.0
         const val MIN_DISCOVERY_V = 11.9
+        const val CHARGING_V = 13.0
         /** beleženje navora v ozadju: presledek ob mirni vožnji in meja, od katere se bere vsak krog */
         const val TORQUE_IDLE_MS = 1_500.0
         const val TORQUE_PULL_PCT = 45.0

@@ -53,6 +53,7 @@ class AppServices(val platform: AppPlatform, val ui: PlatformUi) {
         trip = TripWatch(obd, settings)
         power = PowerWatch(obd, settings)
         log = CarLogWatch(obd, trip, settings)
+        si.whitesmoke.obd.service.DiscoveryWatch(obd, settings)
         background = BackgroundWatch(obd, health, settings, platform)
         recorder = Recorder(obd, platform.records)
         MainScope().launch { obd.vehicle.collect { info -> if (info != null && obd.demoVehicle == null) matchVehicle(settings, info) } }

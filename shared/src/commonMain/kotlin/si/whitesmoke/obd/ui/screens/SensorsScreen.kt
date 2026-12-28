@@ -66,15 +66,13 @@ import si.whitesmoke.obd.ui.components.SectionCard
 import si.whitesmoke.obd.ui.components.SensorGraph
 import si.whitesmoke.obd.ui.components.SensorInfoButton
 import si.whitesmoke.obd.ui.components.StaleNote
-import si.whitesmoke.obd.ui.components.TripCard
 import si.whitesmoke.obd.ui.components.TypicalRow
-import si.whitesmoke.obd.ui.components.WindowPicker
 import si.whitesmoke.obd.ui.components.ZoneChip
 import si.whitesmoke.obd.ui.theme.LocalStatus
 
 /** Vsi senzorji – seznam podprtih parametrov z iskalnikom in "+ Na prvo stran" (FS-SEN-01 … -03). */
 @Composable
-fun SensorsScreen(app: AppServices, onAll: () -> Unit) {
+fun SensorsScreen(app: AppServices) {
     val supported by app.obd.supported.collectAsStateWithLifecycle()
     val values by app.obd.values.collectAsStateWithLifecycle()
     val state by app.obd.state.collectAsStateWithLifecycle()
@@ -84,7 +82,6 @@ fun SensorsScreen(app: AppServices, onAll: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     val open = LocalDetails.current
-    val hasTorque = si.whitesmoke.obd.ui.components.rememberHasTorque(app)
     val connected = state is ConnectionState.Connected
     // podprte v vozilu (brez senzorjev, ki jih odgovor ne vsebuje), razvrščene po skupinah
     val available = (if (connected) PidCatalog.displayable(supported).filter { it.key !in unavailable } else PidCatalog.all)
@@ -120,23 +117,12 @@ fun SensorsScreen(app: AppServices, onAll: () -> Unit) {
                     }
                 }
                 if (connected) RecordRow(app)
-                // obdobje velja za vse grafe na tem zaslonu
-                if (connected) Text(stringResource(R.string.chart_range), style = MaterialTheme.typography.labelMedium)
-                if (connected) WindowPicker(s.chartWindowS) { w -> app.settings.update { it.copy(chartWindowS = w) } }
                 Text(
                     if (connected) stringResource(R.string.sensors_supported_count, available.count { !PidKeys.isGps(it.key) }) else stringResource(R.string.sensors_not_connected),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        if (connected && category == null && query.isBlank()) item(key = "all") { AllDataCard(app, onAll) }
-        if (connected && category == null && query.isBlank()) item(key = "battery") { SectionCard { si.whitesmoke.obd.ui.components.BatteryCard(app) } }
-        if (connected && category == null && query.isBlank()) item(key = "trip") { SectionCard { TripCard(app) } }
-        // navor in moč v živo (FS-NAV-01, FS-NAV-04) – le, če vozilo pošlje navor motorja ali podatke elektromotorja
-        if (connected && category == null && query.isBlank() && hasTorque)
-            item(key = "torque") { SectionCard { si.whitesmoke.obd.ui.components.TorquePowerCard(app) } }
-        // sestavljeni graf: poljubni senzorji skupaj (FS-GRF-05)
-        if (connected && category == null && query.isBlank()) item(key = "combined") { SectionCard { si.whitesmoke.obd.ui.components.CombinedChartCard(app) } }
         item(key = "estimated") { EstimatedRangesNotice() }
         if (defs.any { PidKeys.isGps(it.key) }) item(key = "gps") { GpsPermissionNotice(app) }
         if (s.compact) {
@@ -238,5 +224,6 @@ private fun RecordRow(app: AppServices) {
             Text(stringResource(R.string.rec_rows, rows ?: 0), color = st.danger, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
         }
     }
-    if (rows == null) Text(stringResource(R.string.rec_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // razlaga šele med snemanjem, da seznam senzorjev ni potisnjen navzdol
+    if (rows != null) Text(stringResource(R.string.rec_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

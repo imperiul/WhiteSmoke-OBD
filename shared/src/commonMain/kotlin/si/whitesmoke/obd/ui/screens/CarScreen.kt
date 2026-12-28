@@ -80,9 +80,9 @@ fun rememberCarFamily(app: AppServices): CarFamily? {
 /** Zaslon se ponudi šele, ko je vozilo poslalo vsaj eno vrednost (FS-UI-15). */
 fun CarData?.usable(family: CarFamily?): Boolean = this != null && this.family == family && !silent && (seen.isNotEmpty() || odometers.isNotEmpty())
 
-private fun CarItem.show(v: Double) = Fmt.num(v, decimals) + if (unit.isEmpty()) "" else " $unit"
+internal fun CarItem.show(v: Double) = Fmt.num(v, decimals) + if (unit.isEmpty()) "" else " $unit"
 
-private val CarSection.title get() = when (this) {
+internal val CarSection.title get() = when (this) {
     CarSection.WHEELS -> R.string.sec_wheels
     CarSection.SERVICE -> R.string.sec_service
     CarSection.ENGINE -> R.string.sec_engine
@@ -90,7 +90,7 @@ private val CarSection.title get() = when (this) {
     CarSection.AUX -> R.string.sec_aux
     CarSection.CLIMATE -> R.string.sec_climate
 }
-private val CarSection.icon get() = when (this) {
+internal val CarSection.icon get() = when (this) {
     CarSection.WHEELS -> AppIcons.Wheel
     CarSection.SERVICE -> AppIcons.Road
     CarSection.ENGINE -> AppIcons.Engine
@@ -98,7 +98,7 @@ private val CarSection.icon get() = when (this) {
     CarSection.AUX -> AppIcons.CarBattery
     CarSection.CLIMATE -> AppIcons.Snowflake
 }
-private val CarSection.Verdict.word get() = when (this) {
+internal val CarSection.Verdict.word get() = when (this) {
     CarSection.Verdict.OK -> R.string.sec_ok
     CarSection.Verdict.MATCH -> R.string.sec_match
     CarSection.Verdict.LOW_TYRE -> R.string.sec_low
@@ -111,24 +111,25 @@ private val CarSection.Verdict.word get() = when (this) {
 private const val HOME_ROWS = 8
 
 /** povzetek sklopa: le počasni podatki, ki jih ni treba brati ves čas */
-private fun CarSection.brief(d: CarData) = first.filter { it in d.seen && !it.fast && !(this == CarSection.WHEELS) }.take(2)
+internal fun CarSection.brief(d: CarData) = first.filter { it in d.seen && !it.fast && !(this == CarSection.WHEELS) }.take(2)
 
 /**
  * Šest sklopov s podatki krmilnikov (FS-KRM-08): ikona, povzetek v eni vrstici in ocena z besedo; dotik odpre vrstice.
  * Sklop s težavo je prvi in odprt. [onAll] = prva stran (kratek seznam in gumb do vseh); null = zaslon z vsem.
  */
 @Composable
-fun CarSections(app: AppServices, onAll: (() -> Unit)?) {
+fun CarSections(app: AppServices, onAll: (() -> Unit)?, first: CarSection? = null) {
     val data by app.obd.car.collectAsStateWithLifecycle()
     val values by app.obd.values.collectAsStateWithLifecycle()
     val d = data ?: return
     val km = CarChecks.all(d, values[CarChecks.ODOMETER_PID]?.value)
     // električno vozilo motorja z izpuhom nima, tudi če bi se kak zapis po naključju ujemal
     val electric = rememberFuel(app) == FuelType.ELECTRIC
-    val list = CarSection.ordered(d, km).filter { !(electric && it == CarSection.ENGINE) }
+    // sklop, ki ga je uporabnik odprl s ploščico, je prvi
+    val list = CarSection.ordered(d, km).filter { !(electric && it == CarSection.ENGINE) }.sortedByDescending { it == first }
     if (list.isEmpty()) return
     // »+IME« odprl uporabnik, »-IME« zaprl; brez zapisa je odprt sklop s težavo
-    var choice by rememberSaveable { mutableStateOf("") }
+    var choice by rememberSaveable(first) { mutableStateOf(first?.let { "+" + it.name } ?: "") }
     fun open(s: CarSection) = if ("+" + s.name in choice) true else if ("-" + s.name in choice) false else s.verdict(d, km)?.problem == true
     val focus = if (onAll == null) emptySet() else list.flatMap { s -> s.brief(d) + if (open(s)) s.items(d).take(if (s == CarSection.WHEELS) 2 * HOME_ROWS else HOME_ROWS) else emptyList() }.toSet()
     DisposableEffect(focus) {
@@ -156,11 +157,10 @@ private fun Modifier.topLine(): Modifier {
     return drawBehind { drawLine(c, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) }
 }
 
+/** Povzetek sklopa v eni vrstici. */
 @Composable
-private fun SectionHead(s: CarSection, d: CarData, km: List<Odometer>, open: Boolean, onClick: () -> Unit) {
-    val st = LocalStatus.current
-    val verdict = s.verdict(d, km)
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+internal fun CarSection.summary(d: CarData, km: List<Odometer>): String {
+    val s = this
     val parts = when (s) {
         CarSection.WHEELS -> CarItem.PRESSURES.mapNotNull { d.values[it] }.takeIf { it.isNotEmpty() }?.let { p -> listOf(p.joinToString(" · ") { Fmt.num(it, 1) } + " bar") }.orEmpty()
         CarSection.SERVICE -> listOfNotNull(CarChecks.mileage(km).referenceKm?.let { Fmt.num(it, 0) + " km" }, d.values[CarItem.OIL_LIFE]?.let { stringResource(R.string.pic_oil) + " " + Fmt.num(it, 0) + " %" })
@@ -168,7 +168,15 @@ private fun SectionHead(s: CarSection, d: CarData, km: List<Odometer>, open: Boo
         CarSection.CLIMATE -> listOfNotNull(d.values[CarItem.CABIN_T]?.let { stringResource(R.string.pic_cabin) + " " + CarItem.CABIN_T.show(it) }, d.values[CarItem.OUT_T]?.let { stringResource(R.string.pic_outside) + " " + Fmt.num(it, 0) + " °C" })
         else -> s.brief(d).mapNotNull { i -> d.values[i]?.let { i.show(it) } }
     }
-    val sub = parts.joinToString(" · ").ifEmpty { stringResource(R.string.sec_count, s.items(d).size) }
+    return parts.joinToString(" · ").ifEmpty { stringResource(R.string.sec_count, s.items(d).size) }
+}
+
+@Composable
+private fun SectionHead(s: CarSection, d: CarData, km: List<Odometer>, open: Boolean, onClick: () -> Unit) {
+    val st = LocalStatus.current
+    val verdict = s.verdict(d, km)
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val sub = s.summary(d, km)
     Row(
         Modifier.fillMaxWidth().topLine().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -249,7 +257,7 @@ fun CarServiceCard(app: AppServices) {
 
 /** Podatki več krmilnikov (FS-KRM-03). Celoten nabor se bere le, dokler je zaslon odprt; česar avto ne pošlje, ni na zaslonu. */
 @Composable
-fun CarScreen(app: AppServices, onAll: () -> Unit) {
+fun CarScreen(app: AppServices, first: CarSection? = null, onAll: () -> Unit) {
     val state by app.obd.state.collectAsStateWithLifecycle()
     val data by app.obd.car.collectAsStateWithLifecycle()
     val vin by app.obd.vehicle.collectAsStateWithLifecycle()
@@ -273,7 +281,7 @@ fun CarScreen(app: AppServices, onAll: () -> Unit) {
             }
             else -> {
                 if (d.searching) { Text(stringResource(R.string.car_searching), style = MaterialTheme.typography.bodySmall); LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                CarSections(app, null)
+                CarSections(app, null, first)
                 Text(stringResource(R.string.car_missing_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

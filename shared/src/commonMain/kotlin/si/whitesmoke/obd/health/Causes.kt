@@ -68,7 +68,7 @@ internal object Causes {
         if (c.makeUnknown && "P1238" in c.engine) out += Insight("cause-make", Severity.INFO, InsightKind.NOW,
             L("Vpišite znamko vozila", "Enter the make of your car"),
             L("Pomen kode P1238 je odvisen od proizvajalca, znamka pa ni znana.", "The meaning of code P1238 depends on the manufacturer, and the make is not known."),
-            L("Znamko vpišete v Nastavitve → Vozilo; aplikacija bo nato kodo upoštevala pri iskanju vzroka.", "Enter it in Settings → Vehicle; the app will then use the code when looking for the cause."))
+            L("Znamko vpišete pod Meni → Vozila in povezava; aplikacija bo nato kodo upoštevala pri iskanju vzroka.", "Enter it under Menu → Vehicles and connection; the app will then use the code when looking for the cause."))
         finish(c, out)
     }
 

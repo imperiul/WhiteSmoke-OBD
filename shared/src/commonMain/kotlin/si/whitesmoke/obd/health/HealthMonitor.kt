@@ -65,7 +65,7 @@ class HealthMonitor(private val obd: ObdManager, private val settings: AppStore)
                 val id = obd.discoveryVehicle ?: return@collect
                 val now = nanoTime() / 1e6
                 if (d.units.isEmpty() || d.running && now - at < 30_000) return@collect
-                val text = si.whitesmoke.obd.obd.discover.DiscoveryStore.write(d)
+                val text = obd.discoveryText(d)
                 at = now
                 if ("$id\n$text" != saved) { saved = "$id\n$text"; settings.saveDiscovery(id, text) }
             }

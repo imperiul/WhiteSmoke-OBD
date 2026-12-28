@@ -28,8 +28,8 @@ GitHub release page: **[latest release](../../releases/latest)** → section **A
 and switch the ignition on.
 
 - Bluetooth classic adapter: pair it first in the phone's **Settings → Bluetooth** (PIN usually **1234** or
-  **0000**), then in the app: **Vehicle → Choose Bluetooth device**.
-- Bluetooth LE adapter: no pairing needed – in the app: **Vehicle → Scan for BLE adapters**.
+  **0000**), then in the app: **Menu → Vehicles and connection → Choose Bluetooth device**.
+- Bluetooth LE adapter: no pairing needed – in the app: **Menu → Vehicles and connection → Scan for BLE adapters**.
 
 **Update:** from version 2.1.0 on, the app checks GitHub for a new version (at most once a day, can be turned off), and after
 you press **Download and install** it downloads, verifies and offers to install it. The first time, the phone asks you to allow
@@ -86,11 +86,11 @@ A free Apple ID can have at most **3** self-signed apps installed at the same ti
 
 ### Connect the adapter on iPhone
 
-- **Bluetooth LE adapter:** plug it in, switch the ignition on, in the app: **Vehicle → Scan for BLE adapters** → choose
+- **Bluetooth LE adapter:** plug it in, switch the ignition on, in the app: **Menu → Vehicles and connection → Scan for BLE adapters** → choose
   it. Do **not** pair it in the iPhone's Bluetooth settings.
 - **Wi-Fi adapter:** plug it in, switch the ignition on, connect the iPhone to the adapter's Wi-Fi network in
   **Settings → Wi-Fi** (often called "WiFi_OBDII", "OBDII" or "V-LINK"; password, if any, is in the adapter's manual).
-  Then in the app: **Vehicle → Wi-Fi adapter** → **Connect** (the usual address 192.168.0.10, port 35000 is pre-filled; enter the address as numbers).
+  Then in the app: **Menu → Vehicles and connection → Wi-Fi adapter** → **Connect** (the usual address 192.168.0.10, port 35000 is pre-filled; enter the address as numbers).
   While connected to the adapter, the iPhone has no internet over Wi-Fi – mobile data still works.
 
 ### Update and uninstall

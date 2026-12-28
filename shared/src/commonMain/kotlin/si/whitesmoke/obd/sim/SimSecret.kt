@@ -11,13 +11,28 @@ class SimSecret(val unit: String = "7E0", private val auto: Boolean = false) {
     /** na neznano ne odgovori nič namesto »ne poznam« */
     var ignoresUnknown = false
     val asked = mutableListOf<String>()
+    /** na več identifikatorjev hkrati pove, kar pozna (sicer jih zavrne kot napačno dolžino) */
+    var groups = true
+    var groupsAsked = 0
     private var counter = 0
     private var reads = 0
 
     fun answer(h: String, cmd: String): List<Int>? {
+        if (h == unit && cmd.startsWith("22") && cmd.length in setOf(10, 14)) {
+            groupsAsked++
+            val ids = cmd.drop(2).chunked(4)
+            asked += ids.map { "22$it" }
+            if (silent) return null
+            if (!groups) return listOf(0x7F, 0x22, 0x13)
+            val known = ids.mapNotNull { reply("22$it") }.filter { it[0] == 0x62 }.flatMap { it.drop(1) }
+            return if (known.isNotEmpty()) listOf(0x62) + known else if (ignoresUnknown) null else listOf(0x7F, 0x22, 0x31)
+        }
         if (h != unit || !(cmd.startsWith("21") && cmd.length == 4 || cmd.startsWith("22") && cmd.length == 6)) return null
         asked += cmd
-        if (silent) return null
+        return if (silent) null else reply(cmd)
+    }
+
+    private fun reply(cmd: String): List<Int>? {
         if (cmd.startsWith("21")) return listOf(0x7F, 0x21, 0x11)
         val id = cmd.drop(2).toInt(16)
         fun ok(vararg b: Int) = listOf(0x62, id shr 8, id and 0xFF) + b.toList()

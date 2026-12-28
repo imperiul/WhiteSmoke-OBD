@@ -387,7 +387,7 @@ object DtcLibrary {
         if (make != null) return u
         // znamka ni znana: pokaži, kaj koda pomeni pri posameznih
         val by = DtcTables.groups.keys.filter { it != "GENERIC" && it != "MIXED" && it != "VAG_MORE" }.mapNotNull { g -> meaning(g, c)?.let { "${Group.label(g)}: $it" } }
-        return if (by.isEmpty()) u else u.copy(causes = L("Pomen je odvisen od znamke – vpišite jo v Nastavitve → Vozilo. " + by.joinToString("; "), "The meaning depends on the make – enter it in Settings → Vehicle. " + by.joinToString("; ")))
+        return if (by.isEmpty()) u else u.copy(causes = L("Pomen je odvisen od znamke – vpišite jo pod Meni → Vozila in povezava. " + by.joinToString("; "), "The meaning depends on the make – enter it under Menu → Vehicles and connection. " + by.joinToString("; ")))
     }
 
     /** Skupina znamk v zbirki; second = false, če je zbirka od sorodne znamke in pomen ni preverjen. */

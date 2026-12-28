@@ -124,12 +124,17 @@ fun DtcScreen(app: AppServices) {
         if ((dtc as? DtcResult.Codes)?.codes?.isNotEmpty() == true) Text(stringResource(R.string.dtc_search_hint),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-        // Toyota / Lexus: napake drugih krmilnikov (FS-TOY-05)
-        if (rememberToyotaEnabled(app)) { if (!connected || app.obd.canAddressEcus) EcuCodesSection(app) }
-        // vse znamke: napake vseh znanih krmilnikov (FS-MOD-01); pri Toyoti poleg zgornjih še ostali
-        val make = vehicle?.make ?: si.whitesmoke.obd.ui.components.LocalVehicle.current?.make
-        if (!connected || app.obd.canReadModules) ModuleCodesSection(app, make, toyota = rememberToyotaEnabled(app))
+        UnitCodes(app, connected)
     }
+}
+
+/** Napake drugih krmilnikov: Toyota / Lexus (FS-TOY-05) in vse znamke (FS-MOD-01; pri Toyoti poleg prvih še ostali). */
+@Composable
+internal fun UnitCodes(app: AppServices, connected: Boolean) {
+    val vehicle by app.obd.vehicle.collectAsStateWithLifecycle()
+    val toyota = rememberToyotaEnabled(app)
+    if (toyota && (!connected || app.obd.canAddressEcus)) EcuCodesSection(app)
+    if (!connected || app.obd.canReadModules) ModuleCodesSection(app, vehicle?.make ?: si.whitesmoke.obd.ui.components.LocalVehicle.current?.make, toyota = toyota)
 }
 
 /** Zamrznjena slika (FS-DTC-10): razmere v trenutku, ko je krmilnik zaznal napako. */

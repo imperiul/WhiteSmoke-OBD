@@ -1,5 +1,15 @@
 package si.whitesmoke.obd.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Share
+import si.whitesmoke.obd.health.DiagSummary
+import si.whitesmoke.obd.health.FaultReader
+import si.whitesmoke.obd.obd.dtc.DtcSeverity
+import si.whitesmoke.obd.ui.Tab
+import si.whitesmoke.obd.ui.components.MenuGroup
+import si.whitesmoke.obd.ui.components.MenuLine
+import si.whitesmoke.obd.ui.components.MenuRow
 import si.whitesmoke.obd.ui.components.LocalDetails
 import si.whitesmoke.obd.ui.components.Detail
 import si.whitesmoke.obd.obd.pid.PidCatalog
@@ -35,8 +45,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -82,43 +90,110 @@ import si.whitesmoke.obd.ui.components.NoticeKind
 import si.whitesmoke.obd.ui.components.SectionCard
 import si.whitesmoke.obd.ui.theme.LocalStatus
 
+/** Samopreverjanj ne ponujamo, če jih povezano vozilo ne pozna (FS-UI-15). */
+internal fun monitorOffered(connected: Boolean, selfTests: Boolean?, supported: Set<Int>) =
+    !connected || selfTests != false || supported.isEmpty() || PidKeys.MONITOR_STATUS in supported
+
 /**
- * Diagnoza (FS-HLT-01, FS-M06-01, FS-DTC): štirje podzavihki – Opozorila (analiza vseh meritev skupaj in napovedi),
- * Napake (kode DTC), Samopreverjanja (Mode 06) in Brisanje napak (Mode 04, FS-DTC-09 – edino dejanje, ki ni branje).
+ * Diagnoza (FS-NVG-07): zgoraj odgovor, ali je kaj narobe, pod njim naloge, spodaj pri palcu glavni gumb za branje.
+ * Naloge odprejo svoje strani: stanje sistemov, napake, vsi krmilniki, samopreverjanja in brisanje.
  */
 @Composable
-fun DiagnosisScreen(app: AppServices) {
-    var sub by rememberSaveable { mutableIntStateOf(0) }
+fun DiagnosisScreen(app: AppServices, open: Open) {
     val state by app.obd.state.collectAsStateWithLifecycle()
     val supported by app.obd.supported.collectAsStateWithLifecycle()
     val engine by app.obd.engine.collectAsStateWithLifecycle()
-    // samopreverjanj ne ponujamo, če jih povezano vozilo ne pozna (FS-UI-15)
-    val connected = state is ConnectionState.Connected
-    val selfTests = !connected || engine.selfTests != false
-    val readiness = !connected || supported.isEmpty() || PidKeys.MONITOR_STATUS in supported
-    if (sub == 2 && !selfTests && !readiness) sub = 0
-    // prikazani zavihki po vrsti (številka = vsebina)
-    val tabs = listOfNotNull(0, 1, 2.takeIf { selfTests || readiness }, 3)
     val insights by app.health.insights.collectAsStateWithLifecycle()
-    val warn = insights.count { it.severity >= Severity.WARN }
+    val dtc by app.obd.dtc.collectAsStateWithLifecycle()
+    val ecus by app.obd.ecuCodes.collectAsStateWithLifecycle()
+    val modules by app.obd.modules.collectAsStateWithLifecycle()
+    val vin by app.obd.vehicle.collectAsStateWithLifecycle()
+    val connected = state is ConnectionState.Connected
+    val make = vin?.make ?: si.whitesmoke.obd.ui.components.LocalVehicle.current?.make
+    val toyota = rememberToyotaEnabled(app) && app.obd.canAddressEcus
+    val diesel = rememberFuel(app) == si.whitesmoke.obd.data.FuelType.DIESEL
+    val sum = DiagSummary.of(dtc, ecus.values.filterIsInstance<EcuDtc.Codes>() + modules?.results.orEmpty().values, make, diesel)
+    val warnings = insights.filter { it.severity >= Severity.WARN }
+    val scope = rememberCoroutineScope()
+    var reading by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        PrimaryScrollableTabRow(selectedTabIndex = tabs.indexOf(sub).coerceAtLeast(0), edgePadding = 8.dp, containerColor = MaterialTheme.colorScheme.background) {
-            Tab(sub == 0, { sub = 0 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.diag_insights) + if (warn > 0) " ($warn)" else "", maxLines = 1) })
-            Tab(sub == 1, { sub = 1 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.diag_codes), maxLines = 1) })
-            if (2 in tabs) Tab(sub == 2, { sub = 2 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.diag_monitor), maxLines = 1) })
-            Tab(sub == 3, { sub = 3 }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text(stringResource(R.string.clr_tab), maxLines = 1) })
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val first = warnings.firstOrNull()
+            when {
+                !connected -> Notice(stringResource(R.string.health_connect_first), NoticeKind.INFO, stringResource(R.string.status_disconnected))
+                sum.state == DiagSummary.State.CODES -> Notice(
+                    listOfNotNull(sum.severity?.label?.get()?.replaceFirstChar { it.uppercase() }, first?.title?.get()).joinToString("\n"),
+                    if (sum.severity == DtcSeverity.HIGH || warnings.any { it.severity == Severity.DANGER }) NoticeKind.DANGER else NoticeKind.WARN,
+                    stringResource(R.string.dtc_count, sum.codes))
+                first != null -> Notice(first.title.get(), if (warnings.any { it.severity == Severity.DANGER }) NoticeKind.DANGER else NoticeKind.WARN, stringResource(R.string.health_banner_warn, warnings.size))
+                sum.state == DiagSummary.State.CLEAN -> Notice(stringResource(R.string.nav_clean_text), NoticeKind.OK, stringResource(R.string.nav_clean))
+                sum.state == DiagSummary.State.PARTIAL -> Notice(stringResource(R.string.ecux_partial), NoticeKind.WARN)
+                else -> Notice(stringResource(R.string.nav_unread_text), NoticeKind.INFO, stringResource(R.string.nav_unread))
+            }
+            MenuGroup(stringResource(R.string.nav_want)) {
+                MenuRow(Icons.Filled.Warning, stringResource(R.string.nav_diag_codes), stringResource(R.string.nav_diag_codes_text), badge = sum.codes) { open(Tab.DIAG_CODES, 0) }
+                MenuLine()
+                if (!connected || toyota || app.obd.canReadModules) {
+                    MenuRow(AppIcons.Gears, stringResource(R.string.nav_diag_units), stringResource(R.string.nav_diag_units_text), badge = sum.unitCodes) { open(Tab.DIAG_UNITS, 0) }
+                    MenuLine()
+                }
+                MenuRow(AppIcons.Pulse, stringResource(R.string.nav_diag_systems), stringResource(R.string.nav_diag_systems_text), badge = warnings.size) { open(Tab.DIAG_SYSTEMS, 0) }
+                if (monitorOffered(connected, engine.selfTests, supported)) {
+                    MenuLine()
+                    MenuRow(AppIcons.Stopwatch, stringResource(R.string.diag_monitor), stringResource(R.string.nav_monitor_text)) { open(Tab.DIAG_MONITOR, 0) }
+                }
+            }
+            MenuGroup(stringResource(R.string.nav_fixed)) {
+                MenuRow(Icons.Filled.Delete, stringResource(R.string.clr_tab), stringResource(R.string.nav_clear_text)) { open(Tab.DIAG_CLEAR, 0) }
+                MenuLine()
+                MenuRow(Icons.Filled.Share, stringResource(R.string.report_title), stringResource(R.string.nav_report_text)) { open(Tab.REPORT, 0) }
+            }
         }
-        when (sub) {
-            0 -> InsightsPane(app, insights) { sub = 1 }
-            1 -> DtcScreen(app)
-            2 -> MonitorPane(app, selfTests, readiness)
-            else -> ClearCodesPane(app)
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            reading?.let { Text(stringResource(R.string.ecux_reading, it), style = MaterialTheme.typography.bodySmall) }
+            if (!connected) Button(modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = { open(Tab.CONNECTION, 0) }) { Text(stringResource(R.string.connect_adapter)) }
+            else Button(enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = {
+                busy = true
+                scope.launch { try { FaultReader.all(app.obd, make, toyota) { reading = it.get() } } finally { busy = false; reading = null } }
+            }) { Text(stringResource(if (busy) R.string.sys_reading else R.string.sys_read)) }
         }
     }
 }
 
+/** Kode vseh krmilnikov razen motorja (FS-TOY-05, FS-MOD-01) na svoji strani. */
 @Composable
-private fun InsightsPane(app: AppServices, insights: List<Insight>, openCodes: () -> Unit) {
+fun UnitCodesScreen(app: AppServices) {
+    val state by app.obd.state.collectAsStateWithLifecycle()
+    val connected = state is ConnectionState.Connected
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!connected) Text(stringResource(R.string.dtc_connect_first))
+        UnitCodes(app, connected)
+    }
+}
+
+@Composable
+fun MonitorScreen(app: AppServices) {
+    val state by app.obd.state.collectAsStateWithLifecycle()
+    val supported by app.obd.supported.collectAsStateWithLifecycle()
+    val engine by app.obd.engine.collectAsStateWithLifecycle()
+    val connected = state is ConnectionState.Connected
+    MonitorPane(app, !connected || engine.selfTests != false, !connected || supported.isEmpty() || PidKeys.MONITOR_STATUS in supported)
+}
+
+/** Poročilo za mehanika na svoji strani (prej na dnu opozoril). */
+@Composable
+fun ReportScreen(app: AppServices) {
+    val state by app.obd.state.collectAsStateWithLifecycle()
+    val insights by app.health.insights.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
+        if (state !is ConnectionState.Connected) Text(stringResource(R.string.health_connect_first)) else ReportCard(app, insights)
+    }
+}
+
+@Composable
+fun InsightsScreen(app: AppServices, open: Open) {
+    val insights by app.health.insights.collectAsStateWithLifecycle()
     val state by app.obd.state.collectAsStateWithLifecycle()
     val s by app.settings.settings.collectAsStateWithLifecycle()
     val drives by app.settings.drives.collectAsStateWithLifecycle()
@@ -132,11 +207,11 @@ private fun InsightsPane(app: AppServices, insights: List<Insight>, openCodes: (
         }
         // skupni vzrok je najpomembnejši odgovor, zato je nad seznamom sistemov (FS-HLT-10)
         insights.firstOrNull { it.primary }?.let { InsightCard(it) }
-        SystemsCard(app, insights, openCodes)
+        SystemsCard(app, insights) { open(Tab.DIAG_CODES, 0) }
         if (insights.isEmpty()) Text(stringResource(R.string.health_collecting), style = MaterialTheme.typography.bodyMedium)
         // najprej nevarno, nato opozorila, informacije in na koncu »vse v redu«
         insights.filterNot { it.primary }.sortedWith(si.whitesmoke.obd.health.HealthAnalyzer.ORDER).forEach { InsightCard(it) }
-        ReportCard(app, insights)
+        MenuGroup { MenuRow(Icons.Filled.Share, stringResource(R.string.report_title), stringResource(R.string.nav_report_text)) { open(Tab.REPORT, 0) } }
         Notice(stringResource(R.string.health_disclaimer), NoticeKind.INFO, stringResource(R.string.health_disclaimer_title))
         Text(
             stringResource(R.string.health_basis, drives.size) + " " +

@@ -2,6 +2,7 @@ package si.whitesmoke.obd.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +12,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,44 +41,47 @@ import si.whitesmoke.obd.i18n.Lang
 import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.i18n.stringResource
 import si.whitesmoke.obd.obd.PollingProfile
+import si.whitesmoke.obd.ui.Finder
+import si.whitesmoke.obd.ui.Tab
 import si.whitesmoke.obd.ui.components.AppIcons
-import si.whitesmoke.obd.ui.components.GroupHeader
+import si.whitesmoke.obd.ui.components.MenuGroup
+import si.whitesmoke.obd.ui.components.MenuLine
+import si.whitesmoke.obd.ui.components.MenuRow
+import si.whitesmoke.obd.ui.components.SearchBox
 import si.whitesmoke.obd.ui.components.KeyValue
-import si.whitesmoke.obd.ui.components.Notice
-import si.whitesmoke.obd.ui.components.NoticeKind
 import si.whitesmoke.obd.ui.components.OutlinedButton
-import si.whitesmoke.obd.ui.components.DevReport
-import si.whitesmoke.obd.ui.components.SectionCard
 import si.whitesmoke.obd.ui.components.SettingsCard
-import si.whitesmoke.obd.ui.components.TermsDialog
 import si.whitesmoke.obd.ui.components.UpdateSettings
 
-/**
- * Nastavitve in O aplikaciji (FS-NAS-01 … -04, FS-UI-09). Vsaka skupina nastavitev je obrobljena [SettingsCard];
- * podatki o aplikaciji so v običajni kartici pod ločenim naslovom.
- */
+/** Nastavitve po temah (FS-NVG-06): kratek seznam strani in iskanje; na dnu »kava« (odločitev lastnika 25. 12. 2026). */
 @Composable
-fun SettingsScreen(app: AppServices, openTerminal: () -> Unit) {
+fun SettingsScreen(app: AppServices, open: Open) {
+    var query by rememberSaveable { mutableStateOf("") }
+    // naslov nastavitve in stran, na kateri je
+    val all = SETTING_PAGES.flatMap { p -> (listOf(p.tab.label) + p.items).map { stringResource(it) to p } }
+    Page {
+        SearchBox(query, stringResource(R.string.nav_search_set)) { query = it }
+        if (query.isNotBlank()) {
+            val found = Finder.find(query, all) { listOf(it.first) }
+            if (found.isEmpty()) Text(stringResource(R.string.nav_none))
+            else MenuGroup { found.forEachIndexed { n, (title, p) -> if (n > 0) MenuLine(); MenuRow(p.icon, title, stringResource(p.tab.label).takeIf { it != title }) { open(p.tab, 0) } } }
+        } else {
+            MenuGroup { SETTING_PAGES.forEachIndexed { n, p -> if (n > 0) MenuLine(); MenuRow(p.icon, stringResource(p.tab.label), stringResource(p.text)) { open(p.tab, 0) } } }
+            si.whitesmoke.obd.ui.components.CoffeeCard(app, settings = true)
+        }
+    }
+}
+
+@Composable
+private fun Page(content: @Composable ColumnScope.() -> Unit) = Column(
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
+)
+
+/** Videz: prva stran, prikaz merilnikov, svetla ali temna tema. */
+@Composable
+fun LookSettings(app: AppServices) {
     val s by app.settings.settings.collectAsStateWithLifecycle()
-    val drives by app.settings.drives.collectAsStateWithLifecycle()
-    var showTerms by remember { mutableStateOf(false) }
-    var confirmClear by remember { mutableStateOf(false) }
-    if (showTerms) TermsDialog(onAccept = null, onDecline = { showTerms = false })
-    if (confirmClear) AlertDialog(
-        onDismissRequest = { confirmClear = false },
-        title = { Text(stringResource(R.string.health_clear_title)) },
-        text = { Text(stringResource(R.string.health_clear_text)) },
-        confirmButton = { TextButton(onClick = { app.settings.clearDrives(); confirmClear = false }) { Text(stringResource(R.string.health_clear_yes)) } },
-        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.cancel)) } },
-    )
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        si.whitesmoke.obd.ui.components.CoffeeCard(app, settings = true)
-
-        GroupHeader(stringResource(R.string.settings_group_app), AppIcons.Tune)
-
+    Page {
         SettingsCard(stringResource(R.string.home_style_title), AppIcons.Home, subtitle = stringResource(R.string.home_style_text)) {
             HomeStylePicker(s.homeStyle) { h -> app.settings.update { it.copy(homeStyle = h) } }
         }
@@ -95,18 +99,79 @@ fun SettingsScreen(app: AppServices, openTerminal: () -> Unit) {
             }
         }
 
+        SettingsCard(stringResource(R.string.settings_theme), AppIcons.Palette) {
+            listOf(ThemeMode.SYSTEM to R.string.theme_system, ThemeMode.LIGHT to R.string.theme_light, ThemeMode.DARK to R.string.theme_dark).forEach { (m, l) ->
+                Choice(s.theme == m, stringResource(l)) { app.settings.update { it.copy(theme = m) } }
+            }
+        }
+    }
+}
+
+/** Jezik aplikacije. */
+@Composable
+fun LanguageSettings(app: AppServices) {
+    val s by app.settings.settings.collectAsStateWithLifecycle()
+    Page {
+        SettingsCard(stringResource(R.string.settings_language), AppIcons.Globe) {
+            AppLanguage.entries.map { it to it.native }.forEach { (lang, name) ->
+                Choice(s.language == lang, name) {
+                    if (s.language != lang) {
+                        app.settings.update { it.copy(language = lang) }
+                        Lang.current = lang
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Opozorila, delovanje v ozadju in zgodovina voženj. */
+@Composable
+fun AlertSettings(app: AppServices) {
+    val s by app.settings.settings.collectAsStateWithLifecycle()
+    val drives by app.settings.drives.collectAsStateWithLifecycle()
+    var confirmClear by remember { mutableStateOf(false) }
+    if (confirmClear) AlertDialog(
+        onDismissRequest = { confirmClear = false },
+        title = { Text(stringResource(R.string.health_clear_title)) },
+        text = { Text(stringResource(R.string.health_clear_text)) },
+        confirmButton = { TextButton(onClick = { app.settings.clearDrives(); confirmClear = false }) { Text(stringResource(R.string.health_clear_yes)) } },
+        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+    Page {
         SettingsCard(stringResource(R.string.settings_health), AppIcons.Pulse, subtitle = stringResource(R.string.settings_health_text)) {
+            Toggle(s.alerts, stringResource(R.string.alert_setting), stringResource(R.string.alert_setting_text)) { on ->
+                app.settings.update { it.copy(alerts = on) }
+            }
+            Toggle(s.keepRunning, stringResource(R.string.bg_setting), stringResource(R.string.bg_setting_text)) { on ->
+                app.settings.update { it.copy(keepRunning = on) }
+            }
+            KeyValue(stringResource(R.string.health_drives_saved), drives.size.toString())
+            OutlinedButton(onClick = { confirmClear = true }, enabled = drives.isNotEmpty()) { Text(stringResource(R.string.health_clear)) }
+        }
+    }
+}
+
+/** Kaj in kako hitro se bere iz avta. */
+@Composable
+fun ReadingSettings(app: AppServices) {
+    val s by app.settings.settings.collectAsStateWithLifecycle()
+    Page {
+        SettingsCard(stringResource(R.string.settings_profile), Icons.Filled.Refresh) {
+            PollingProfile.entries.forEach { p ->
+                Choice(selected = s.profile == p, title = p.title.get(), text = p.description.get()) {
+                    app.settings.update { it.copy(profile = p) }
+                    app.obd.profile = p
+                }
+            }
+            Text(stringResource(R.string.settings_profile_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        SettingsCard(stringResource(R.string.nav_set_what), AppIcons.Chart) {
             Toggle(s.healthBackground, stringResource(R.string.health_background), stringResource(R.string.health_background_text)) { on ->
                 app.settings.update { it.copy(healthBackground = on) }
             }
             Toggle(s.readAll, stringResource(R.string.read_all), stringResource(R.string.read_all_text)) { on ->
                 app.settings.update { it.copy(readAll = on) }
-            }
-            Toggle(s.keepRunning, stringResource(R.string.bg_setting), stringResource(R.string.bg_setting_text)) { on ->
-                app.settings.update { it.copy(keepRunning = on) }
-            }
-            Toggle(s.alerts, stringResource(R.string.alert_setting), stringResource(R.string.alert_setting_text)) { on ->
-                app.settings.update { it.copy(alerts = on) }
             }
             // Toyota / Lexus hibrid – napredni podatki in napake drugih krmilnikov (FS-TOY-02, preizkusno)
             // ponudi se le, kar za to vozilo pride v poštev (FS-UI-15)
@@ -124,62 +189,34 @@ fun SettingsScreen(app: AppServices, openTerminal: () -> Unit) {
                 Text(stringResource(R.string.body_title) + " – " + stringResource(R.string.body_make), style = MaterialTheme.typography.titleSmall)
                 BodyMakeRow(app, family)
             }
-            KeyValue(stringResource(R.string.health_drives_saved), drives.size.toString())
-            OutlinedButton(onClick = { confirmClear = true }, enabled = drives.isNotEmpty()) { Text(stringResource(R.string.health_clear)) }
         }
+    }
+}
 
-        SettingsCard(stringResource(R.string.settings_profile), Icons.Filled.Refresh) {
-            PollingProfile.entries.forEach { p ->
-                Choice(selected = s.profile == p, title = p.title.get(), text = p.description.get()) {
-                    app.settings.update { it.copy(profile = p) }
-                    app.obd.profile = p
-                }
-            }
-            Text(stringResource(R.string.settings_profile_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        SettingsCard(stringResource(R.string.settings_theme), AppIcons.Palette) {
-            listOf(ThemeMode.SYSTEM to R.string.theme_system, ThemeMode.LIGHT to R.string.theme_light, ThemeMode.DARK to R.string.theme_dark).forEach { (m, l) ->
-                Choice(s.theme == m, stringResource(l)) { app.settings.update { it.copy(theme = m) } }
-            }
-        }
-        SettingsCard(stringResource(R.string.settings_language), AppIcons.Globe) {
-            AppLanguage.entries.map { it to it.native }.forEach { (lang, name) ->
-                Choice(s.language == lang, name) {
-                    if (s.language != lang) {
-                        app.settings.update { it.copy(language = lang) }
-                        Lang.current = lang
-                    }
-                }
-            }
-        }
-
+/** Varnostna kopija. */
+@Composable
+fun BackupSettings(app: AppServices) {
+    Page {
         BackupCard(app)
+    }
+}
 
+/** Posodobitve. */
+@Composable
+fun UpdatePage(app: AppServices) {
+    Page {
         UpdateSettings(app)
+    }
+}
 
-        SettingsCard(stringResource(R.string.dev_report_problem), AppIcons.Globe) {
-            Text(stringResource(R.string.dev_report_problem_text), style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick = { DevReport.send(app, "Problem report", null) }) { Text(stringResource(R.string.dev_report_open)) }
-        }
-
-        SettingsCard(stringResource(R.string.term_title), AppIcons.Pulse) {
-            Text(stringResource(R.string.term_card), style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick = openTerminal) { Text(stringResource(R.string.term_open)) }
-        }
-
-        GroupHeader(stringResource(R.string.about_title), Icons.Filled.Info)
-        SectionCard {
-            KeyValue(stringResource(R.string.app_name), app.platform.versionName)
-            OutlinedButton(onClick = { showTerms = true }) { Text(stringResource(R.string.terms_show)) }
-            Notice(stringResource(R.string.read_only_text), NoticeKind.INFO, stringResource(R.string.read_only_title))
-            Notice(stringResource(R.string.disclaimer_text), NoticeKind.INFO, stringResource(R.string.disclaimer_title))
-            Text(stringResource(R.string.privacy_text), style = MaterialTheme.typography.bodySmall)
-            Text(stringResource(R.string.whats_new_title, app.platform.versionName), fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.whats_new_text), style = MaterialTheme.typography.bodySmall)
-            Text(stringResource(R.string.licenses_title), fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.licenses_text), style = MaterialTheme.typography.bodySmall)
-            si.whitesmoke.obd.ui.components.ObdbCredit(app)
-            Text(si.whitesmoke.obd.ui.components.DataSources.MIT, style = MaterialTheme.typography.bodySmall)
+/** Za napredne: terminal in dnevnik adapterja. */
+@Composable
+fun AdvancedSettings(app: AppServices, open: Open) {
+    Page {
+        MenuGroup {
+            MenuRow(AppIcons.Pulse, stringResource(R.string.term_title), stringResource(R.string.term_card)) { open(Tab.TERMINAL, 0) }
+            MenuLine()
+            MenuRow(AppIcons.Bluetooth, stringResource(R.string.nav_link), stringResource(R.string.nav_link_text)) { open(Tab.LINK, 0) }
         }
     }
 }

@@ -1,6 +1,6 @@
 # WhiteSmoke OBD – user guide
 
-> This guide covers version 2.2.3. New in this version: tap anything for details (3.0), discover unknown data (7.6a), a more realistic torque and power curve (4), records from parts of longer runs (5.3); windows, sunroof, lights, comfort functions, instrument cluster and central display for BMW and MINI, data from the navigation, radio and clock (7.6), more functions for Hyundai, Kia and Nissan (7.7). settings for VW, Audi, Škoda and SEAT (7.7); fault numbers of VW, Audi, Škoda, Seat, BMW and Mini are no longer explained as other faults (6.2), reading stops sooner with the engine off. New in 2.2.2: car functions and settings (7.7), explanations and safety warnings for over 14,000 fault codes (6.2), older Toyota and Lexus hybrids (7.2), all publicly known data of your make (7.6). New in 2.2.0: the most likely root cause of several faults (6.1), fault codes from all control units for every known make, data from the second bus (MS-CAN) on Ford and Mazda with a capable adapter. New in 2.1.9: data from several control units – mileage check, tyres, 12 V battery, oil,
+> This guide covers version 2.2.4. New in this version: new menus with search (2.9); discovering unknown data also works while driving, continues by itself and is reused for your other cars (7.6a). New in 2.2.3: tap anything for details (3.0), discover unknown data (7.6a), a more realistic torque and power curve (4), records from parts of longer runs (5.3); windows, sunroof, lights, comfort functions, instrument cluster and central display for BMW and MINI, data from the navigation, radio and clock (7.6), more functions for Hyundai, Kia and Nissan (7.7). settings for VW, Audi, Škoda and SEAT (7.7); fault numbers of VW, Audi, Škoda, Seat, BMW and Mini are no longer explained as other faults (6.2), reading stops sooner with the engine off. New in 2.2.2: car functions and settings (7.7), explanations and safety warnings for over 14,000 fault codes (6.2), older Toyota and Lexus hybrids (7.2), all publicly known data of your make (7.6). New in 2.2.0: the most likely root cause of several faults (6.1), fault codes from all control units for every known make, data from the second bus (MS-CAN) on Ford and Mazda with a capable adapter. New in 2.1.9: data from several control units – mileage check, tyres, 12 V battery, oil,
 > engine, gearbox and more (7.5).
 
 ## 1. What is WhiteSmoke OBD
@@ -22,7 +22,7 @@ Every value has a short explanation of what it means and which values are normal
 This section describes Android. For the **iPhone**, see chapter 11. Step-by-step instructions for both, with
 screens to expect and troubleshooting, are also in `INSTALL.md` on the project's GitHub page.
 
-1. Download `WhiteSmokeOBD-2.2.3-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
+1. Download `WhiteSmokeOBD-2.2.4-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
    cloud …).
 2. Open it. The phone asks you to allow "Install unknown apps" for the app you opened the file with (e.g. Files) –
    allow it.
@@ -51,18 +51,18 @@ the terms, I understand the language in which they are written, and I accept the
 cannot be used without accepting them. In short: the app is free and comes without any warranty; you use it at your
 own risk and are solely responsible for its use; the author is not liable for any damage. The terms are written in
 Slovenian and English (shown together); by accepting, you confirm that you understand the language in which you read
-them. When the terms change (as in 2.1.0), they have to be accepted again. The terms are always available in **Settings → About → Terms of use**.
+them. When the terms change (as in 2.1.0), they have to be accepted again. The terms are always available in **Menu → Help and about → Terms of use**.
 
 ### 2.5 Connecting to the vehicle
 
-**Vehicle** screen → **Choose Bluetooth device** → on the first tap allow "Nearby devices" → choose the adapter. The
+**Menu → Vehicles and connection** → **Choose Bluetooth device** → on the first tap allow "Nearby devices" → choose the adapter. The
 header shows the progress (ATZ, ATE0 … 0100). When it says "Connected", the values appear on My view. Next time the
 **Reconnect** button is enough. If the connection drops while driving, the app tries to reconnect by itself. When connecting, the app reads the VIN and shows the manufacturer, model year and
 country of manufacture (if the car sends it – many cars built before 2005 do not).
 
 ### 2.6 Several vehicles
 
-On the **Vehicle** screen → **My vehicles** you can add several vehicles (e.g. "Van", "Mum's car"). Each one has **its
+In **Menu → Vehicles and connection** → **My vehicles** you can add several vehicles (e.g. "Van", "Mum's car"). Each one has **its
 own adapter, its own My view and its own measurement history**. Tap a vehicle to select it. When you connect to a car
 whose VIN is already saved, the right vehicle is selected automatically. If the connected car is none of the saved
 ones, the app offers **Save as a new vehicle**.
@@ -75,7 +75,7 @@ whether the engine has a turbo and – once you read the self-tests – the numb
 does not match what the car reports (e.g. petrol on a diesel), the Vehicle data window tells you and the diagnosis uses
 the car's value.
 
-**Vehicle → Vehicle data.** Enter only the **make, model, model year and fuel** (optionally also the VIN). Tap **Look up
+**Menu → Vehicles and connection → Vehicle data.** Enter only the **make, model, model year and fuel** (optionally also the VIN). Tap **Look up
 engine data online** – the app finds the displacement, number of cylinders, turbo and fuel by itself. If the model has
 several engine versions, choose yours. Then tap **Save**.
 
@@ -110,6 +110,22 @@ several values at once. Nothing has to be set.
 
 > **Tip:** if a cheap adapter fails to connect, choose the **Economy / compatible** profile in Settings.
 
+### 2.9 Where to find things
+
+The bottom bar has five buttons:
+
+| Button | What is there |
+|---|---|
+| **My view** | the most important values and the picture of your car |
+| **Data** | **Live** (all sensors), **From car** (data from the control units), **Charts**, **Discover** (unknown data) |
+| **Performance** | acceleration, braking, comparison, records |
+| **Diagnosis** | what is wrong, faults explained, self-tests, clearing codes |
+| **Menu** | every function of the app in groups: vehicles, car functions, service book, report, settings, help |
+
+- **Search:** at the top of **Menu** type what you want (e.g. "tyre", "language"). You get functions, settings and sensors with live values.
+- **Connection from any screen:** tap the line with the connection status at the top to connect, disconnect or change the vehicle.
+- Functions your car does not support are not offered.
+
 ## 3. My view (dashboard)
 
 ### 3.0 Tap anything for details
@@ -124,7 +140,7 @@ several values at once. Nothing has to be set.
 
 ### 3.1 Choose the look
 
-In **Settings → Home screen look** choose how the first tab looks. You can switch at any time; your own cards stay saved.
+In **Menu → Settings → Look → Home screen look** choose how the first tab looks. You can switch at any time; your own cards stay saved.
 
 - **Clear status** (default): the verdict in one sentence ("Everything looks fine" or what needs attention), a diagram of
   the drivetrain inside the outline of the car, and a grid of key values. Each value has a scale: the **green band** is the
@@ -164,7 +180,7 @@ With this look you build My view yourself: besides the two fixed cards below it 
 - **Add:** in edit mode tap **Add** and choose a sensor or a measurement result (best 0–100, last braking …).
 - Tap the tick when you are done. The layout is saved on the phone.
 - Card settings are in a **bordered panel** labelled "Card setting", so you do not mix them up with a reading.
-- The general display of all cards (digital, analog or both) is chosen in Settings → **Measurement display**.
+- The general display of all cards (digital, analog or both) is chosen in Menu → Settings → Look → **Measurement display**.
 - When a vehicle is connected, a **health banner** at the top shows "No warnings" or the number of warnings and
   forecasts. Tapping it opens the Diagnosis screen.
 
@@ -179,9 +195,9 @@ warm**, with the oil temperature and a suggested rev limit. If you exceed it, yo
 temperature; the app then uses the coolant temperature and says so (oil warms up later than coolant). The limit is a general
 recommendation, not a figure from your car's manufacturer.
 
-## 4. Sensors
+## 4. Data
 
-A list of all the parameters your car supports. You can search by name (e.g. "oil", "pressure"). The **Add to dashboard**
+**Data → Live** lists all the parameters your car supports. You can search by name (e.g. "oil", "pressure"). The **Add to dashboard**
 button adds the sensor to your custom cards.
 
 At the top you can choose a group (Engine, Temperatures, Turbo, Exhaust …). Every sensor shows its usual range.
@@ -196,7 +212,8 @@ kept only while the app is running.
 Every card (also in **compact view**, with two sensors in a row) has a **chart of the last minute**: time runs across
 (from "−60 s" to "now"), the value with its unit runs up the side.
 
-When the adapter is connected, some special cards are at the top of the list (you can also add them to My view):
+When the adapter is connected, **Data → From car** has the 12 V battery and **Data → Charts** the trip computer, torque and your own chart (you can
+also add these cards to My view):
 
 - **Battery and charging:** the current voltage and whether the alternator is charging (e.g. "Alternator is charging:
   14.3 V – OK"). 13.5–14.8 V is normal; 12.7–13.5 V may mean a *smart alternator* that charges only when needed; below
@@ -332,14 +349,15 @@ all vehicles" is shown at the top. Parts of longer runs count too: if 0–100 wa
 The runs need not be equally long: 0–100 km/h is also taken from a 0–160 km/h or 0–402 m run, and braking 50 → 0 from
 100 → 0. Such a run is marked "from run …".
 
-> A result is stored with the vehicle selected at that time. Select the right car in the **Vehicle** tab before measuring.
+> A result is stored with the vehicle selected at that time. Select the right car under **Menu → Vehicles and connection** before measuring.
 
 ## 6. Diagnosis
 
-The **Diagnosis** screen has four tabs: **Warnings**, **Faults**, **Self-tests** and **Clear codes**. The number on the
+The **Diagnosis** screen first tells you whether anything is wrong. Below are the pages **Faults explained**, **All control units**, **System status**
+(warnings), **Self-tests**, **Clear codes** and **Report for a mechanic**; the **Read all faults** button is always at the bottom. The number on the
 icon in the bottom menu shows how many warnings there are at the moment.
 
-**By vehicle system** (at the top of Warnings) sorts everything by engine, exhaust, cooling, charging, gearbox, hybrid system,
+**By vehicle system** (at the top of System status) sorts everything by engine, exhaust, cooling, charging, gearbox, hybrid system,
 brakes, airbags and climate. Tap **Read all faults** to check them all. Until a system has been read it says "faults not read
 yet" – never "no faults".
 
@@ -362,7 +380,7 @@ it will be below 12.0 V in about 6 drives".
 
 Every finding has an urgency (*Danger*, *Warning*, *Info*, *OK*), a type (*now*, *trend*, *forecast*), a description and
 "What you can do". To make the assessments as good as possible, the app also reads a few key sensors **rarely in the
-background** (switch off: Settings → Warnings and forecasts).
+background** (switch off: Menu → Settings → Data reading).
 
 **Connecting the dots like a mechanic.** Once you read the faults (**Read all faults**), the app links codes from different
 control units with live readings into one conclusion. Examples:
@@ -438,10 +456,10 @@ If part of an answer is lost or the reading is interrupted, the app says so; run
 **Search wider** appears after the first reading. It also asks the other known diagnostic addresses and takes one to two minutes.
 
 **Ford and Mazda:** some units sit on a second bus (MS-CAN) that only a capable adapter can reach (e.g. OBDLink MX+). With such an
-adapter the app looks there by itself, both for codes and for data; the **Vehicle** screen shows what your adapter offers. With
+adapter the app looks there by itself, both for codes and for data; **Menu → Vehicles and connection → Connection details** shows what your adapter offers. With
 a basic adapter the app says so and everything else works the same.
 
-You clear codes in the separate **Clear codes** tab (6.4).
+You clear codes on the separate **Clear codes** page (6.4).
 
 ### 6.3 Self-tests
 
@@ -483,7 +501,7 @@ never the VIN).
 
 ### 6.5 Vehicle screen
 
-At the top of the **Vehicle** screen is the bordered **ELM327 ADAPTER** panel (connect, reconnect, disconnect). The
+At the top of **Menu → Vehicles and connection** is the bordered **ELM327 ADAPTER** panel (connect, reconnect, disconnect). The
 screen also shows:
 
 - **Connection diagnostics:** ELM chip version, vehicle protocol, average response time, number of successful and
@@ -552,8 +570,8 @@ i3 are not supported.**
 ### 7.3 If nothing appears
 
 1. The car must be **ready to drive** (or charging), not just unlocked.
-2. Set the drivetrain to *Electric* or *Hybrid* in **Vehicle → Vehicle data**.
-3. The app recognises the make from the VIN or the vehicle profile. If it is wrong, choose it in **Settings → Make for battery
+2. Set the drivetrain to *Electric* or *Hybrid* in **Menu → Vehicles and connection → Vehicle data**.
+3. The app recognises the make from the VIN or the vehicle profile. If it is wrong, choose it in **Menu → Settings → Data reading → Make for battery
    data** (*Automatic*, a make, or *Do not show*).
 4. Some newer cars do not give this data through the OBD2 socket. The app tries again every half minute.
 5. Make a **Report to the developer** (at the bottom of the screen) and send it, so support for your model can be improved (12).
@@ -608,7 +626,7 @@ cheap adapters lack. The data is **experimental**; the app only reads it and can
 
 ### 7.6 All car data
 
-**Sensors → All car data → Find all data.** The app asks the control units for all publicly known data of your make and shows everything the car
+**Data → From car → All car data → Find all data.** The app asks the control units for all publicly known data of your make and shows everything the car
 answers. The search takes a few minutes, longer with a slow adapter; do it while parked with the ignition on. Next time the app reads only
 what it has already found on this car.
 
@@ -617,20 +635,32 @@ not use these values for warnings. It only reads.
 
 ### 7.6a Discover unknown data
 
-**Sensors → All car data → Discover unknown data.** Your car knows a lot of data that its maker never published. To find it:
+**Data → Discover** (or **Menu → Discover unknown data**). Your car knows a lot of data that its maker never published. To find it:
 
-1. Park with the handbrake on and the ignition on. For a long search let the engine run – outdoors only.
-2. **Find control units**, then choose one and tap **Quick search** (a few minutes). **Full search** can take an hour or more; you can stop and continue.
-3. **Remember starting state.** Then change just one thing, e.g. open a window, and tap **I changed it**.
+1. Switch the ignition on or start the engine (when parked, outdoors only).
+2. **Find control units**, then choose one and tap **Quick search** or **Full search**, which can take long. The search also runs while you drive: start it before you set off and put the phone away.
+3. With the car standing still: **Remember starting state.** Then change just one thing, e.g. open a window, and tap **I changed it**.
 4. Close the window and tap **I put it back**. Rows with a tick returned to their first value, so they very likely show the window.
 5. **Name** the data. From then on it is shown live on this screen.
 
 The app only reads: it does not search for or guess control commands. It does not read airbags, the VIN or serial numbers. With **Send** you can
-send the list to the developer. The search waits while the car moves and stops when the battery is below 11.9 V.
+send the list to the developer, so that it can be added for everyone. The search stops when the battery is below 11.9 V.
+
+**While driving.** Brakes, steering, driver assistance and unidentified control units wait until the car stands still; a red light is enough. A switch lets
+you include them. If the car behaves oddly or a warning lamp comes on, pull over safely and tap **End search** or **Stop**.
+
+**Continuing.** When you switch the car off, the search stops. On the next drive it continues by itself once the app is connected; you do not need to open
+this screen.
+
+**Everything found.** Tap **Show** next to a control unit. Tap an item for its current value byte by byte, and tap a byte to name it. Values are raw
+numbers; the app does not guess their meaning.
+
+**Other cars.** What you found is reused on this phone for your other vehicles of the same group of makes: they check that data first. Names taken over are
+marked as not checked until you confirm them.
 
 ### 7.7 Car functions and settings (experimental)
 
-**Vehicle → Car functions and settings.** This screen **sends commands to the car**. It appears only for makes with publicly known commands.
+**Menu → Car functions and settings.** This screen **sends commands to the car**. It appears only for makes with publicly known commands.
 
 | Make | What is possible | Documented for |
 |---|---|---|
@@ -655,7 +685,7 @@ glass until it is closed. Lights, and on older cars (F01–F13) also windows and
 and blue test picture (to find faulty pixels), chime, next audio source, factory volumes, the car's Bluetooth and Wi-Fi, head unit fan and disc eject. While the
 display is off it does not show the reversing camera either. You can also keep the interior lights off and return them to automatic.
 
-Data **from** the cluster, radio and navigation is under **Sensors → All car data** (7.6): the car's clock and date, fuel in each part of the tank, average
+Data **from** the cluster, radio and navigation is under **Data → From car → All car data** (7.6): the car's clock and date, fuel in each part of the tank, average
 consumption since new and over the last 10,000 km and 33 km, trip computer, climate timers, radio frequency and signal, number of satellites, GPS status,
 infotainment temperatures, display brightness and free storage. The app deliberately does not read your position, last destinations or phones.
 
@@ -673,17 +703,17 @@ airbags, ignition or seat belt warnings, and does not register new keys.
 
 ## 8. Settings
 
-Open Settings with the **gear** icon at the top right; go back with the arrow. Every setting is in a **bordered panel**
+Open **Menu → Settings**. The settings are on seven short pages, and you can search them by name; go back with the arrow. Every setting is in a **bordered panel**
 labelled "SETTING", so you do not confuse it with a reading.
 
 - **Home screen look:** *Clear status*, *Cockpit* or *Custom cards* (3.1).
 - **Make for battery data** and **Toyota / Lexus hybrid: advanced data:** see chapter 7.
 - **Measurement display:** *Digital* (large number), *Analog* (dial with a needle) or *Both* (default). **Compact view**
-  puts two readings in one row (My view and Sensors).
+  puts two readings in one row (My view and Data → Live).
 - **Warnings and forecasts:** switch background reading of key sensors on/off, the number of saved drive summaries and a
   button to clear this history.
 - **Read everything the car sends** (off by default): all sensors the car supports, and the hybrid system data, are read
-  all the time, even when they are not on screen – charts in Sensors already have history when you open them. Sensors on
+  all the time, even when they are not on screen – charts in Data already have history when you open them. Sensors on
   screen then update a little more slowly, especially with basic adapters.
 - **Refresh speed:** *Economy / compatible* (cheap clones, default), *Standard*, *Fast* (quality adapters; recognised capable
   adapters use it by themselves).
@@ -708,12 +738,12 @@ labelled "SETTING", so you do not confuse it with a reading.
 
 ### 8.0 Service book, DPF, costs and PDF
 
-- **Vehicle → Service book:** enter the odometer reading, the last service and the interval from your car's service manual
+- **Menu → Service book:** enter the odometer reading, the last service and the interval from your car's service manual
   (kilometres, months or both). The app reminds you when less than 1,000 km or 30 days are left. When the work is done, press
   **Done**. Nothing is written to the car, so it does not reset the reminder on the dashboard.
 - **DPF cleaning** (diesel, if the car sends it): when it ran, for how long and how many kilometres passed. It logs only while
   connected.
-- **Trip costs:** enter the fuel price on the trip card in Sensors; it shows the cost of the trip and per 100 km.
+- **Trip costs:** enter the fuel price on the trip card in Data → Charts; it shows the cost of the trip and per 100 km.
 - **PDF report:** Diagnosis → Warnings → **Create PDF** – codes, battery, measurements and completed services for a mechanic or
   for selling the car. The VIN is included only if you switch it on.
 
@@ -727,7 +757,7 @@ At most once a day on start, the app checks GitHub for a newer version. If there
    **Install**.
 3. Confirm the update. Settings and measurements are kept.
 
-**Later** hides the window for three days. Turn the check off or run it manually in **Settings → Updates**. On iPhone the
+**Later** hides the window for three days. Turn the check off or run it manually in **Menu → Settings → Updates**. On iPhone the
 release page opens, where you install the new version as you did the first time.
 
 ## 9. Privacy in brief
@@ -777,9 +807,9 @@ vehicle is the same program code on both. What is different:
 - **Every 7 days:** with a free Apple ID the app runs for 7 days, then it must be signed again – press **Start** in
   Sideloadly again (your data is kept), or use **SideStore**, which re-signs it on the iPhone itself. At most 3 such
   apps can be installed at the same time.
-- **Connecting:** Bluetooth LE adapter – **Vehicle → Scan for BLE adapters** (do not pair it in the iPhone's Bluetooth
+- **Connecting:** Bluetooth LE adapter – **Menu → Vehicles and connection → Scan for BLE adapters** (do not pair it in the iPhone's Bluetooth
   settings). Wi-Fi adapter – first connect the iPhone to the adapter's Wi-Fi network (e.g. "WiFi_OBDII") in Settings →
-  Wi-Fi, then **Vehicle → Wi-Fi adapter → Connect** (address 192.168.0.10, port 35000 is pre-filled). While connected
+  Wi-Fi, then **Menu → Vehicles and connection → Wi-Fi adapter → Connect** (address 192.168.0.10, port 35000 is pre-filled). While connected
   to the adapter, the iPhone has no internet over Wi-Fi; mobile data still works.
   Enter the adapter's address as a number (an IP address); the app waits up to 8 seconds for it to answer.
 - **Permissions:** the app asks for Bluetooth (BLE adapters), Local Network (Wi-Fi adapters) and – only when GPS
@@ -798,6 +828,6 @@ If the adapter misbehaves, look at the **command log** on the Vehicle screen and
 
 - **Data of your car is missing or wrong:** open *Hybrid system* / *Electric drive* or *Vehicle functions*, press **Report to the
   developer** and then **Send**. The text is copied and the report page on GitHub opens; paste the text there and submit it.
-- **Any other problem:** Settings → **Report a problem**.
+- **Any other problem:** Menu → Help and about → **Report a problem**.
 
 You need a free GitHub account and the report is public. The VIN is not included, and the app itself sends nothing.

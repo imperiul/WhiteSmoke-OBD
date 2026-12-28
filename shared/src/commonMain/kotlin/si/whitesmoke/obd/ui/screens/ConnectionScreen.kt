@@ -28,23 +28,17 @@ import si.whitesmoke.obd.ui.components.AppIcons
 import si.whitesmoke.obd.ui.components.Fmt
 import si.whitesmoke.obd.ui.components.HighlightCard
 import si.whitesmoke.obd.ui.components.KeyValue
+import si.whitesmoke.obd.ui.components.MenuGroup
+import si.whitesmoke.obd.ui.components.MenuRow
 import si.whitesmoke.obd.ui.components.Notice
 import si.whitesmoke.obd.ui.components.NoticeKind
 import si.whitesmoke.obd.ui.components.OutlinedButton
 import si.whitesmoke.obd.ui.components.SectionCard
 
-/** Povezava, diagnostika in pasivno branje napak (FS-POV, FS-DIA, FS-DTC). */
+/** Vozila in povezava (FS-POV): adapter, profili vozil in vstop v podrobnosti povezave. */
 @Composable
-fun ConnectionScreen(app: AppServices, openControl: () -> Unit, openService: () -> Unit) {
+fun ConnectionScreen(app: AppServices, openLink: () -> Unit) {
     val state by app.obd.state.collectAsStateWithLifecycle()
-    val diag by app.obd.diagnostics.collectAsStateWithLifecycle()
-    val log by app.obd.log.collectAsStateWithLifecycle()
-    val settings by app.settings.settings.collectAsStateWithLifecycle()
-    // živa diagnostika: med ogledom tega zaslona se berejo hitrost, vrtljaji in napetost (lahki ukazi)
-    DisposableEffect(Unit) {
-        app.obd.setDemand("connection", setOf(PidKeys.SPEED, PidKeys.RPM, PidKeys.ADAPTER_VOLTAGE))
-        onDispose { app.obd.setDemand("connection", emptySet()) }
-    }
     val vehicles by app.settings.vehicles.collectAsStateWithLifecycle()
     val activeId by app.settings.activeId.collectAsStateWithLifecycle()
     val active = vehicles.firstOrNull { it.id == activeId } ?: vehicles.first()
@@ -63,17 +57,33 @@ fun ConnectionScreen(app: AppServices, openControl: () -> Unit, openService: () 
             // izbira adapterja je na vsakem telefonu drugačna (Android: Bluetooth; iPhone: BLE ali Wi-Fi)
             app.ui.AdapterControls(app, active) {
                 if (state is ConnectionState.Connected || state is ConnectionState.Connecting) {
-                    OutlinedButton(onClick = { app.measurements.cancel(); app.measurements.setBrakeWatching(false); app.obd.disconnect() }) { Text(stringResource(R.string.disconnect)) }
+                    OutlinedButton(onClick = { disconnect(app) }) { Text(stringResource(R.string.disconnect)) }
                 }
             }
         }
 
         VehiclesCard(app, vehicles, active)
-        ServiceSummaryCard(app, openService)
-        ControlEntryCard(app, openControl)
+        MenuGroup { MenuRow(AppIcons.Bluetooth, stringResource(R.string.nav_link), stringResource(R.string.nav_link_text), onClick = openLink) }
+    }
+}
 
-        Notice(stringResource(R.string.read_only_text), NoticeKind.INFO, stringResource(R.string.read_only_title))
-
+/** Podrobnosti povezave (FS-DIA): odzivnost, protokol, zmožnosti adapterja in dnevnik. */
+@Composable
+fun LinkScreen(app: AppServices) {
+    val state by app.obd.state.collectAsStateWithLifecycle()
+    val diag by app.obd.diagnostics.collectAsStateWithLifecycle()
+    val log by app.obd.log.collectAsStateWithLifecycle()
+    val settings by app.settings.settings.collectAsStateWithLifecycle()
+    // živa diagnostika: med ogledom tega zaslona se berejo hitrost, vrtljaji in napetost (lahki ukazi)
+    DisposableEffect(Unit) {
+        app.obd.setDemand("connection", setOf(PidKeys.SPEED, PidKeys.RPM, PidKeys.ADAPTER_VOLTAGE))
+        onDispose { app.obd.setDemand("connection", emptySet()) }
+    }
+    val active = si.whitesmoke.obd.ui.components.LocalVehicle.current
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         SectionCard(title = stringResource(R.string.diag_title)) {
             KeyValue(stringResource(R.string.diag_elm), diag.elmVersion ?: "–")
             KeyValue(stringResource(R.string.diag_protocol), diag.protocol ?: "–")
@@ -85,7 +95,7 @@ fun ConnectionScreen(app: AppServices, openControl: () -> Unit, openService: () 
             KeyValue(stringResource(R.string.diag_profile), (if (diag.capable) PollingProfile.FAST else settings.profile).title.get())
             if (diag.capable) {
                 // vodilo MS-CAN imata le Ford in Mazda (FS-MOD-04)
-                val fordOrMazda = ModuleFamily.of(app.obd.vehicle.value?.make ?: active.make) == ModuleFamily.FORD_MAZDA
+                val fordOrMazda = ModuleFamily.of(app.obd.vehicle.value?.make ?: active?.make) == ModuleFamily.FORD_MAZDA
                 val ms = if (!fordOrMazda || state !is ConnectionState.Connected) null else stringResource(if (app.obd.msCanCapable == false) R.string.adapter_ms_no else R.string.adapter_ms_yes)
                 Notice(listOfNotNull(stringResource(R.string.adapter_capable), ms).joinToString("\n\n"), NoticeKind.OK, stringResource(R.string.adapter_capable_title))
             }
