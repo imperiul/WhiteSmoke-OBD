@@ -513,7 +513,7 @@ screen also shows:
 ## 7. Electric and hybrid cars
 
 > **Experimental.** Car makers do not publish this data. The formats were worked out by the driver community and compared with
-> recorded replies of real cars, but the app has not yet been tested on a real electric or hybrid car. Values may be missing or wrong. The
+> recorded replies of real cars, and the hybrid data was confirmed on a real Lexus CT 200h. Other models have not been confirmed yet. Values may be missing or wrong. The
 > app only reads – nothing in the car is changed.
 
 ### 7.1 What you see
@@ -562,7 +562,7 @@ What the car does not send is not shown.
 | Mercedes-Benz | EQA, EQB, EQC |
 | Honda | CR-V, Accord, Civic, HR-V, Jazz e:HEV |
 | Mitsubishi | Outlander PHEV, Eclipse Cross PHEV |
-| Toyota / Lexus | hybrids from about 2019 (worked out on the Corolla Hybrid); older hybrids from about 2009 to 2017, e.g. CT 200h (not yet confirmed on a real car) |
+| Toyota / Lexus | hybrids from about 2019 (worked out on the Corolla Hybrid); older hybrids from about 2009 to 2017, e.g. CT 200h (confirmed on a real Lexus CT 200h, 2011) |
 
 What is shown depends on the model and year. Other makes show only the basic data required by the OBD2 standard. **Tesla and BMW
 i3 are not supported.**

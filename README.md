@@ -35,7 +35,8 @@ generated (Kokoro-82M).
 <p align="center">
 <img src="docs/promo/09-combined.png" width="200" alt="Build your own chart with up to four sensors">
 <img src="docs/promo/10-control-units.png" width="200" alt="Trouble codes from all control units">
-<img src="docs/promo/11-battery-test.png" width="200" alt="Hybrid battery test with internal resistance per block">
+<img src="docs/promo/11-battery-test.png" width="200" alt="Hybrid battery test with internal resistance per cell or block">
+<img src="docs/promo/12-menu.png" width="200" alt="One menu with every function and a search">
 </p>
 
 Screenshots show the built-in demo vehicle (simulated data).
