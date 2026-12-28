@@ -6,7 +6,7 @@ Only the latest release receives security fixes.
 
 | Version | Supported |
 |---|---|
-| 2.1.x (latest) | yes |
+| latest release | yes |
 | older | no |
 
 ## Reporting a vulnerability
@@ -26,11 +26,15 @@ person, so there is no bug bounty. Fixed issues are mentioned in the release not
 
 ## Security design in short
 
-- **Read-only towards the vehicle.** Every command sent to the ELM327 adapter passes a closed
-  allow-list (`CommandPolicy`); commands that could change the vehicle (Mode 08, 2E, 2F, 31 …)
-  are never sent. Another control unit can be addressed (`ATSH`) only at predefined addresses and
-  only with the read identifiers listed for that unit.
-- **Clearing trouble codes is the only exception.** It needs two explicit confirmations by the
+- **Reading by default.** Every command sent to the ELM327 adapter passes a closed allow-list
+  (`CommandPolicy`). Another control unit can be addressed (`ATSH`) only at predefined addresses
+  and only with the commands listed for that unit. The search for unknown data only reads.
+- **Car functions and settings** (e.g. locking, lights, windows) send commands to the car. Only
+  commands from a fixed list are possible, one at a time, after two confirmations by the user, when
+  the make matches the VIN and the car reports standing still. They never run in the background.
+  Brakes, airbags, ignition, seat belt warnings and keys are never touched, and the app never
+  unlocks a control unit's security access.
+- **Clearing trouble codes** needs two explicit confirmations by the
   user and is limited to the engine (Mode 04) and, on Toyota/Lexus, the ABS/VSC, instrument
   cluster and air-conditioning units. Airbag, hybrid and high-voltage battery units are never
   cleared.

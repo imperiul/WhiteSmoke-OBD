@@ -112,7 +112,7 @@ Multiplatform module (`shared/`) used by both Android and iPhone; only the adapt
 platform-specific. All libraries are Apache 2.0.
 
 **iPhone without a Mac:** GitHub Actions builds the unsigned `.ipa` and runs the app and the shared tests in the iPhone
-simulator (`.github/workflows/ios.yml`, `shared-ios.yml`).
+simulator (`.github/workflows/ios.yml`).
 
 ## Terms of use and disclaimer
 

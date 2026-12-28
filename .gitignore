@@ -22,11 +22,10 @@ izdaje/
 # na GitHubu so le angleška navodila za uporabo.
 CLAUDE.md
 dokumentacija/
-orodja/dokumentacija/
+orodja/
 docs/*
 !docs/NAVODILA_EN.md
 !docs/WhiteSmoke-OBD-User-Guide.pdf
-!docs/logo.png
 !docs/promo/
 *.bundle
 
