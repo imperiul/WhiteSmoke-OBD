@@ -36,3 +36,6 @@ ios/build/
 ios/Payload/
 *.ipa
 ios/screenshots/
+
+# Polni promocijski filmi ostanejo samo na disku (spletna kopija je v docs/promo/)
+promo/film/*.mp4
