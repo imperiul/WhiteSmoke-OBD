@@ -9,6 +9,9 @@ data class DynoPoint(val timeMs: Double, val rpm: Double, val nm: Double, val kw
 /** Največja moč in navor v tej povezavi ter vrtljaji, pri katerih sta bila dosežena. */
 data class EnginePeak(val kw: Double, val kwRpm: Double, val nm: Double, val nmRpm: Double)
 
+/** Najvišje doslej po pasovih vrtljajev: [torque] za črto navora, [power] za črto moči (vrhova v pasu nista nujno pri istih vrtljajih). */
+data class DynoHighest(val torque: List<PowerPoint>, val power: List<PowerPoint>)
+
 /** Krivulja enega samega potega v eni prestavi; [fullThrottle] = avto je med potegom javil do konca pritisnjen pedal. */
 data class DynoPull(val curve: List<PowerPoint>, val fullThrottle: Boolean) {
     /** Boljši je močnejši poteg in tisti čez širši razpon vrtljajev (poteg v višji prestavi pokaže le konec krivulje). */
@@ -22,7 +25,8 @@ data class DynoPull(val curve: List<PowerPoint>, val fullThrottle: Boolean) {
  *  - menjava prestave (vrtljaji med branjema padejo) se ne šteje;
  *  - največja vrednost velja šele, ko jo potrdijo sosednja branja (mediana navora treh zaporednih), zato posamezen skok ni rekord;
  *  - krivulja po vrtljajih je en poteg v eni prestavi, ne največje vrednosti različnih voženj pri različnem plinu; v vsakem pasu
- *    vrtljajev je srednja vrednost (mediana).
+ *    vrtljajev je srednja vrednost (mediana);
+ *  - dokler takega potega ni, [highest] pove najvišjo potrjeno vrednost v vsakem pasu vrtljajev pri katerem koli plinu.
  */
 class DynoRecorder {
     private class Reading(val t: Double, val v: Double)
@@ -35,12 +39,18 @@ class DynoRecorder {
     private val recent = ArrayDeque<DynoPoint>()
     private val segment = mutableListOf<Pair<DynoPoint, Boolean?>>()
 
+    private val bestNm = mutableMapOf<Int, PowerPoint>()
+    private val bestKw = mutableMapOf<Int, PowerPoint>()
+
+    /** Najvišji potrjeni navor in moč po pasovih vrtljajev (FS-NAV-06); vsaka točka je dejansko branje, ne ocena in ne krivulja polnega plina. */
+    val highest: DynoHighest get() = DynoHighest(bestNm.entries.sortedBy { it.key }.map { it.value }, bestKw.entries.sortedBy { it.key }.map { it.value })
+
     var peak: EnginePeak? = null
         private set
     var pull: DynoPull? = null
         private set
 
-    fun reset() { torque = null; used = true; rpm = null; pedal = null; points.clear(); recent.clear(); segment.clear(); peak = null; pull = null }
+    fun reset() { torque = null; used = true; rpm = null; pedal = null; points.clear(); recent.clear(); segment.clear(); bestNm.clear(); bestKw.clear(); peak = null; pull = null }
 
     fun points(fromMs: Double): List<DynoPoint> = points.filter { it.timeMs >= fromMs }
 
@@ -86,6 +96,10 @@ class DynoRecorder {
         val nm = minOf(p.nm, median(recent.map { it.nm }))
         val k = p.copy(nm = nm, kw = nm * p.rpm / KW); val n = k
         raise(k.kw, n.nm, k.rpm, n.rpm)
+        val bin = (p.rpm / PowerRecord.BIN_RPM).toInt()
+        val b = PowerPoint(p.rpm, nm, k.kw)
+        if (nm > 0 && nm > (bestNm[bin]?.nm ?: 0.0)) bestNm[bin] = b
+        if (nm > 0 && b.kw > (bestKw[bin]?.kw ?: 0.0)) bestKw[bin] = b
     }
 
     private fun raise(kw: Double, nm: Double, kwRpm: Double, nmRpm: Double) {

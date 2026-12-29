@@ -77,6 +77,21 @@ class DynoTest {
     }
 
     /** Poteg v višji prestavi (ozek razpon) ne izpodrine širše krivulje, čeprav je enako močan. */
+    /** FS-NAV-06: brez potega so vidne najvišje potrjene vrednosti; vrh črte je enak zapisanemu rekordu, posamezen skok ne šteje. */
+    @Test fun highestReadingsShowBeforeAnyPull() {
+        val d = DynoRecorder()
+        val t = d.drive(0.0, 1_200.0, 2_000.0, 200.0, 150.0, share = 0.3)
+        d.drive(t + 5_000, 1_300.0, 1_900.0, 200.0, 150.0, share = 0.6, spike = 900.0)
+        assertNull(d.pull)
+        val h = d.highest
+        assertTrue(h.torque.size >= 3 && h.torque.zipWithNext().all { (a, b) -> a.rpm < b.rpm })
+        // vrhova črt sta natanko zapisana rekorda, pri istih vrtljajih
+        h.torque.maxBy { it.nm }.let { assertEquals(d.peak!!.nm, it.nm, 1e-9); assertEquals(d.peak!!.nmRpm, it.rpm, 1e-9) }
+        h.power.maxBy { it.kw }.let { assertEquals(d.peak!!.kw, it.kw, 1e-9); assertEquals(d.peak!!.kwRpm, it.rpm, 1e-9) }
+        (h.torque + h.power).forEach { assertTrue("nič nad izmerjenim", it.nm <= real(it.rpm) * 0.6 + 2); assertEquals(it.nm * it.rpm / 9549.3, it.kw, 1e-9) }
+        d.reset(); assertTrue(d.highest.torque.isEmpty() && d.highest.power.isEmpty())
+    }
+
     @Test fun widerPullIsKept() {
         val d = DynoRecorder()
         val t = d.drive(0.0, 1_500.0, 6_000.0, 1_500.0, 100.0, pedal = true)

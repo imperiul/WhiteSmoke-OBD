@@ -214,11 +214,7 @@ private fun NormalizedChart(defs: List<PidDef>, pts: List<List<Pair<Double, Doub
                 })
             }
         }
-        Box(Modifier.fillMaxWidth().height(16.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                xTicks.forEach { Text(xLabel(it), style = small, color = labelColor) }
-            }
-        }
+        AxisLabels(xTicks, xMin, 0.0, xLabel, Modifier.fillMaxWidth())
         Text(axis, style = small, color = labelColor, modifier = Modifier.fillMaxWidth())
     }
 }

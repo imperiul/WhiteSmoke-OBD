@@ -3,6 +3,7 @@ package si.whitesmoke.obd.ui.components
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -19,11 +20,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlinx.coroutines.delay
@@ -71,6 +75,39 @@ fun Modifier.chartTouch(c: ChartCursor, onTap: (() -> Unit)? = null): Modifier {
 /** Najbližja izmerjena točka; null, če je v bližini ni (vrzel) – vrednosti se ne izmišljajo. */
 internal fun nearest(p: List<Pair<Double, Double>>, x: Double, within: Double): Pair<Double, Double>? =
     p.minByOrNull { abs(it.first - x) }?.takeIf { abs(it.first - x) <= within }
+
+/** Označen vrh: obroček in napis nad njim ([above]) ali pod njim, vedno v grafu in na podlagi, da je berljiv čez pike. */
+internal fun DrawScope.drawTop(c: ChartCursor, at: Offset, text: String, color: Color, above: Boolean) {
+    drawCircle(c.paper, 6.dp.toPx(), at); drawCircle(color, 5.dp.toPx(), at, style = Stroke(2.5.dp.toPx()))
+    val t = c.measurer.measure(text, c.style.copy(color = c.ink, fontWeight = FontWeight.Bold), maxLines = 1)
+    val w = t.size.width.toFloat(); val h = t.size.height.toFloat(); val gap = 8.dp.toPx()
+    val x = (at.x - w / 2).coerceIn(0f, (size.width - w).coerceAtLeast(0f))
+    val y = (if (above) at.y - gap - h else at.y + gap).coerceIn(0f, (size.height - h).coerceAtLeast(0f))
+    drawRect(c.paper.copy(alpha = 0.85f), Offset(x - 2.dp.toPx(), y), Size(w + 4.dp.toPx(), h))
+    drawText(t, topLeft = Offset(x, y))
+}
+
+/** Oznake osi x točno pod svojimi navpičnicami; [overhang] = koliko sme oznaka čez rob grafa. Oznaka, ki bi se dotaknila prejšnje, odpade. */
+@Composable
+internal fun AxisLabels(ticks: List<Double>, xMin: Double, xMax: Double, label: (Double) -> String, modifier: Modifier, overhang: Dp = 0.dp) {
+    val style = MaterialTheme.typography.labelSmall
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Layout({ ticks.forEach { Text(label(it), style = style, color = color, maxLines = 1) } }, modifier) { items, limits ->
+        val list = items.map { it.measure(Constraints()) }
+        val width = limits.maxWidth; val over = overhang.roundToPx(); val gap = 4.dp.roundToPx()
+        val span = (xMax - xMin).takeIf { it > 0 } ?: 1.0
+        layout(width, list.maxOfOrNull { it.height } ?: 0) {
+            var next = Int.MAX_VALUE
+            // od desne proti levi, da zadnja (»zdaj«) vedno ostane
+            for (i in list.indices.reversed()) {
+                val p = list[i]
+                val x = ((ticks[i] - xMin) / span * width - p.width / 2.0).toInt().coerceIn(-over, (width + over - p.width).coerceAtLeast(-over))
+                if (next != Int.MAX_VALUE && x + p.width + gap > next) continue
+                p.place(x, 0); next = x
+            }
+        }
+    }
+}
 
 /** Navpična črta pri [x], pike na krivuljah in okvirček z naslovom in vrednostmi; vedno v celoti v grafu. */
 internal fun DrawScope.drawCursor(c: ChartCursor, x: Float, title: String, marks: List<CursorMark>) {

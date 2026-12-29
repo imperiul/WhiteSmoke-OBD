@@ -7,6 +7,9 @@ package si.whitesmoke.obd.obd.raw
  *
  * NAMENOMA IZPUŠČENO (zasebnost): lega, zadnji cilji, seznanjeni telefoni, naslovi omrežij, serijske številke in VIN.
  *
+ * FORD (FS-VSE-08): zapisi iz zbirke OBDb (CC BY-SA 4.0) za Mazdo, Volvo in Jaguar / Land Rover na istem naslovu. Dodani so le ukazi, ki v pravem
+ * Fordu 2018 obstajajo in imajo odgovor enake dolžine (poročilo lastnika 29. 12. 2026). Pomen in preračun pri Fordu nista preverjena.
+ *
  * Zapis kot v [RawTables], le da sta enota in seznam pomenov napisana kar tu.
  */
 internal object RawExtra {
@@ -43,7 +46,28 @@ internal object RawExtra {
 22D5CC;0:8:::°C:s:-60:126::Display: backlight temperature
 22D5CD;0:8:::%:s:0:100::Display: requested brightness
 22D5CE;0:8:::%:s:0:100::Display: brightness
-22D5D0;0:8:::::::0=OK|1=picture not activated|2=display not ready|3=no communication with the display|4=picture data invalid:Display: connection""")
+22D5D0;0:8:::::::0=OK|1=picture not activated|2=display not ready|3=no communication with the display|4=picture data invalid:Display: connection""",
+        "FORD" to """=736/73E///
+22B112;0:8:::?:::::Rear left distance
+22B113;0:8:::?:::::Rear right distance
+22B114;0:8:::?:::::Rear left inner distance
+22B115;0:8:::?:::::Rear right inner distance
+22B116;0:8:::?:::::Front left distance
+22B117;0:8:::?:::::Front right distance
+22B118;0:8:::?:::::Front left inner distance
+22B119;0:8:::?:::::Front right inner distance
+=7E0/7E8///
+220202;0:8::::::::Number of DTCs
+220396;0:16:::km:::::Distance to next maintenance
+2203DB;0:16:0.0048828::V:::::Diesel particulate filter differential pressure sensor voltage
+2203F2;0:8:0.1::l:::::Oil volume
+2203F6;0:8:5::°C:::::Exhaust gas temperature sensor 3
+22050F;0:8:0.3921569::%:::::Variable geometry turbocharger open
+2205D0;0:8::::::::Diesel exhaust fluid pump command
+220915;0:16:0.001::V:::::Accelerator pedal position sensor 2 voltage
+220917;0:16:0.001::V:::::Throttle position 1 voltage
+22096E;0:16:0.25::rpm:::::Idle speed
+221E00;0:16:0.1::Nm:s::::Calculated engine torque""")
 
     fun parts(family: String): List<String> = listOfNotNull(data[family])
 }

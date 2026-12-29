@@ -109,4 +109,15 @@ class RawDataTest {
             withTimeout(30_000) { while (obd.raw.value?.running != true) delay(20) }
         } finally { obd.disconnect() }
     }
+
+    /** FS-VSE-08: dopolnitev za Ford ne podvaja ukazov, je dovoljena z zaprtim seznamom in povsod nepotrjena. */
+    @Test fun fordExtrasAreAllowedAndUnconfirmed() {
+        val extra = RawCatalog.parse(si.whitesmoke.obd.obd.raw.RawExtra.parts("FORD"))
+        org.junit.Assert.assertEquals(19, extra.size)
+        val all = si.whitesmoke.obd.obd.raw.RawFamily.FORD.commands
+        for (c in extra) {
+            org.junit.Assert.assertTrue(c.cmd, RawCatalog.allows(c.ecu.header, c.cmd) && !c.confirmed)
+            org.junit.Assert.assertEquals(c.key, 1, all.count { it.key == c.key })
+        }
+    }
 }

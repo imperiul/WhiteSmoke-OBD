@@ -1,6 +1,6 @@
 # WhiteSmoke OBD – user guide
 
-> This guide covers version 2.2.4. New in this version: new menus with search (2.9); discovering unknown data also works while driving, continues by itself and is reused for your other cars (7.6a). New in 2.2.3: tap anything for details (3.0), discover unknown data (7.6a), a more realistic torque and power curve (4), records from parts of longer runs (5.3); windows, sunroof, lights, comfort functions, instrument cluster and central display for BMW and MINI, data from the navigation, radio and clock (7.6), more functions for Hyundai, Kia and Nissan (7.7). settings for VW, Audi, Škoda and SEAT (7.7); fault numbers of VW, Audi, Škoda, Seat, BMW and Mini are no longer explained as other faults (6.2), reading stops sooner with the engine off. New in 2.2.2: car functions and settings (7.7), explanations and safety warnings for over 14,000 fault codes (6.2), older Toyota and Lexus hybrids (7.2), all publicly known data of your make (7.6). New in 2.2.0: the most likely root cause of several faults (6.1), fault codes from all control units for every known make, data from the second bus (MS-CAN) on Ford and Mazda with a capable adapter. New in 2.1.9: data from several control units – mileage check, tyres, 12 V battery, oil,
+> This guide covers version 2.2.5. New in this version: the torque and power chart by engine speed shows a line of the highest measured values right away (4), more data for Ford (7.6). New in 2.2.4: new menus with search (2.9); discovering unknown data also works while driving, continues by itself and is reused for your other cars (7.6a). New in 2.2.3: tap anything for details (3.0), discover unknown data (7.6a), a more realistic torque and power curve (4), records from parts of longer runs (5.3); windows, sunroof, lights, comfort functions, instrument cluster and central display for BMW and MINI, data from the navigation, radio and clock (7.6), more functions for Hyundai, Kia and Nissan (7.7). settings for VW, Audi, Škoda and SEAT (7.7); fault numbers of VW, Audi, Škoda, Seat, BMW and Mini are no longer explained as other faults (6.2), reading stops sooner with the engine off. New in 2.2.2: car functions and settings (7.7), explanations and safety warnings for over 14,000 fault codes (6.2), older Toyota and Lexus hybrids (7.2), all publicly known data of your make (7.6). New in 2.2.0: the most likely root cause of several faults (6.1), fault codes from all control units for every known make, data from the second bus (MS-CAN) on Ford and Mazda with a capable adapter. New in 2.1.9: data from several control units – mileage check, tyres, 12 V battery, oil,
 > engine, gearbox and more (7.5).
 
 ## 1. What is WhiteSmoke OBD
@@ -22,7 +22,7 @@ Every value has a short explanation of what it means and which values are normal
 This section describes Android. For the **iPhone**, see chapter 11. Step-by-step instructions for both, with
 screens to expect and troubleshooting, are also in `INSTALL.md` on the project's GitHub page.
 
-1. Download `WhiteSmokeOBD-2.2.4-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
+1. Download `WhiteSmokeOBD-2.2.5-debug.apk` from the GitHub release page to your phone (or copy it by cable, e-mail,
    cloud …).
 2. Open it. The phone asks you to allow "Install unknown apps" for the app you opened the file with (e.g. Files) –
    allow it.
@@ -226,7 +226,7 @@ also add these cards to My view):
   (in %) and how many kilometres you drove on electricity alone.
 - **Engine torque and power** (if the car sends them): the current torque (Nm) and power (kW and hp) with a chart on
   which both are drawn live. **Over time** shows the last minute (or the chosen period), **By engine speed** shows the
-  curve of one full-throttle pull in the same gear (over at least 1000 rpm). Dots are single readings at any throttle. Toyota and Lexus hybrids
+  curve of one full-throttle pull in the same gear (over at least 1000 rpm). Dots are single readings at any throttle. Until there is such a pull, a thinner line shows the highest values actually measured so far, with rings on the highest torque and power – this is not yet the full power of the engine. Toyota and Lexus hybrids
   have no ordinary gears, so there is no curve for them. Below the chart are the highest power and torque of this drive. The app calculates the
   values from the engine control unit's data (marked "calculated") – this is engine power; at the wheels it is a bit lower.
   The highest values and the curve of every drive are saved in **Performance → Records** (recording runs for the

@@ -173,7 +173,7 @@
     <string name="disclaimer_text">Prikazani podatki in razlage so informativni. Vrednosti so odvisne od vozila in adapterja; za diagnozo in popravila se obrnite na servis. Aplikacija ni nadomestilo za opozorilne lučke vozila.</string>
     <string name="privacy_text">Zasebnost: nastavitve in rezultati meritev ostanejo samo na tem telefonu. Internet aplikacija uporabi le za dvoje: ko pri podatkih vozila pritisnete iskanje na spletu (pošlje samo VIN ali znamko, model in letnik) in za preverjanje ter prenos nove različice z GitHuba (podatkov o vas ali vozilu ne pošlje; izklopite ga lahko v Nastavitvah).</string>
     <string name="whats_new_title">Kaj je novega v %1$s</string>
-    <string name="whats_new_text">• Novi meniji: zadnji gumb spodaj odpre vse funkcije po sklopih, z iskalnikom. Podatki so na enem zavihku, nastavitve po temah, dotik vrstice s povezavo odpre adapter in izbiro vozila\n• Iskanje neznanih podatkov deluje tudi med vožnjo. Ko avto ugasnete, se ustavi in ob naslednji vožnji samo nadaljuje. Zavore, volan, asistenca in neznani krmilniki privzeto počakajo na postanek\n• Iskanje je hitrejše pri avtih, ki odgovorijo na več vprašanj hkrati\n• Najdeno se uporabi tudi pri vaših drugih vozilih iste skupine znamk; prevzeta imena so označena kot nepreverjena\n• Vse najdeno si lahko ogledate po krmilnikih, z vrednostmi v živo, in poimenujete</string>
+    <string name="whats_new_text">• Graf navora in moči po vrtljajih zdaj takoj pokaže črto najvišjih izmerjenih vrednosti in označi vrh. Ko naredite enakomeren pospešek s polnim plinom, jo zamenja prava krivulja motorja\n• Številke na vodoravni osi grafov so točno pod svojimi črtami\n• Ford: dodatni podatki (razdalje parkirnih senzorjev, temperatura izpuha, filter delcev, turbina), označeni kot nepotrjeni</string>
     <string name="licenses_title">Odprtokodne knjižnice</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) in Kotlin / kotlinx.coroutines – licenca Apache 2.0. Grafi in merilniki so lastna izvedba. Aplikacija je brezplačna in ne vsebuje oglasov ali sledilnikov.</string>
     <string name="category_all">Vse</string>
@@ -1112,6 +1112,8 @@
     <string name="ctl_group_screens">Instrumentna plošča in osrednji zaslon</string>
     <string name="tp_pull_full">Črta: en pospešek s polnim plinom v eni prestavi, brez trenutkov prestavljanja. Pike so posamezna branja pri katerem koli plinu.</string>
     <string name="tp_pull_unverified">Črta: en pospešek v eni prestavi, brez trenutkov prestavljanja. Avto ni potrdil, da je bil plin pritisnjen do konca, zato motor morda zmore več.</string>
+    <string name="tp_best">Črta: najvišje dejansko izmerjeno doslej pri posameznih vrtljajih, pri katerem koli plinu. Obročka označujeta najvišji navor in moč. To še ni polna moč motorja.</string>
+    <string name="tp_best_next">Prava krivulja motorja jo zamenja po enem enakomernem pospešku s polnim plinom v isti prestavi, čez vsaj 1000 vrt/min.</string>
     <string name="tp_pull_none">Krivulje še ni: nastane po enem enakomernem pospešku s polnim plinom v isti prestavi, čez vsaj 1000 vrt/min. Pike so posamezna branja pri katerem koli plinu.</string>
     <string name="tp_gearless">Ta hibrid nima običajnih prestav: vrtljaje motorja izbira elektronika. Krivulje kot na merilni mizi zato ni mogoče narediti; pike so dejanska branja. Glejte pogled »Skupaj« skozi čas.</string>
     <string name="tp_old">Zapis starejše različice aplikacije z manj natančnim izračunom; vrednosti so lahko previsoke.</string>

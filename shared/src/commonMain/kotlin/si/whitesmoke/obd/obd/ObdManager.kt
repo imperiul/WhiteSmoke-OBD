@@ -86,6 +86,7 @@ import si.whitesmoke.obd.platform.hex
 import si.whitesmoke.obd.platform.nanoTime
 import si.whitesmoke.obd.platform.currentTimeMillis
 import si.whitesmoke.obd.measure.HybridPower
+import si.whitesmoke.obd.measure.DynoHighest
 import si.whitesmoke.obd.measure.DynoPoint
 import si.whitesmoke.obd.measure.DynoPull
 import si.whitesmoke.obd.measure.DynoRecorder
@@ -1225,6 +1226,9 @@ class ObdManager {
 
     /** krivulja najboljšega potega v eni prestavi (FS-NAV-05); null = takega potega še ni bilo */
     fun dynoPull(): DynoPull? = if (gearless) null else historyLock.withLock { dyno.pull }
+
+    /** najvišje potrjene vrednosti po vrtljajih pri katerem koli plinu (FS-NAV-06) – prikaz, dokler ni pravega potega */
+    fun dynoHighest(): DynoHighest = historyLock.withLock { dyno.highest }
 
     /** začetek beleženja = ključ zapisa (0 = še ni podatkov); en sam za motor in električni del */
     private var powerStartMs = 0L

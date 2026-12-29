@@ -279,6 +279,8 @@ private fun EnginePower(app: AppServices, tick: Int) {
         if (byRpm) {
             // po vrtljajih: pike so posamezna branja zadnje ure, črta je en poteg v eni prestavi (FS-NAV-05)
             val pull = remember(kw?.timeMs, tick) { app.obd.dynoPull() }
+            // dokler takega potega ni: najvišje doslej po vrtljajih, z razlago, da to ni zmogljivost motorja (FS-NAV-06)
+            val best = remember(kw?.timeMs, tick) { app.obd.dynoHighest() }.takeIf { pull == null && it.torque.size >= 2 }
             val pts = remember(kw?.timeMs, tick) { app.obd.dynoPoints(3_600_000.0).filter { it.rpm > 500 } }
             if (pts.size < 5) Text(stringResource(R.string.chart_collecting), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else {
@@ -287,9 +289,11 @@ private fun EnginePower(app: AppServices, tick: Int) {
                 DualAxisChart(
                     a = pts.map { it.rpm to it.nm }, b = pts.map { it.rpm to it.kw }, xMin = xMin, xMax = xMax,
                     labelA = torqueLabel, labelB = powerLabel, colorA = torqueColor, colorB = powerColor, scatter = true,
-                    xLabel = { Fmt.num(it, 0) }, xAxisLabel = stringResource(R.string.tp_rpm_axis), curve = pull?.curve.orEmpty(),
+                    xLabel = { Fmt.num(it, 0) }, xAxisLabel = stringResource(R.string.tp_rpm_axis), curve = pull?.curve ?: best?.torque.orEmpty(), curveB = best?.power, thin = best != null,
+                    tops = peak?.let { p -> ChartTops(p.nmRpm to p.nm, Fmt.num(p.nm, 0) + " Nm", p.kwRpm to p.kw, Fmt.num(p.kw, 0) + " kW") },
                 )
-                Text(stringResource(if (app.obd.gearless) R.string.tp_gearless else pullText(pull?.fullThrottle)), style = MaterialTheme.typography.bodySmall)
+                if (best != null) Text(stringResource(R.string.tp_best), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(if (app.obd.gearless) R.string.tp_gearless else if (best != null) R.string.tp_best_next else pullText(pull?.fullThrottle)), style = MaterialTheme.typography.bodySmall)
             }
         } else {
             val a = remember(nm?.timeMs, tick, windowMs) { app.obd.chartHistory(PidKeys.ENGINE_TORQUE, windowMs) }
@@ -426,12 +430,13 @@ private fun LinesChart(lines: List<PowerLine>, xMin: Double, xMax: Double, xLabe
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(start = 40.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            (if (xTicks.size > 5) xTicks.filterIndexed { i, _ -> i % 2 == 0 } else xTicks).forEach { Text(xLabel(it), style = small, color = labelColor) }
-        }
+        AxisLabels(xTicks, xMin, xMax, xLabel, Modifier.fillMaxWidth().padding(start = 40.dp))
         Text(xAxisLabel, style = small, color = labelColor, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
+
+/** Najvišji vrednosti na grafu: točka (x, y) in napis za levo in desno os. */
+class ChartTops(val a: Pair<Double, Double>, val textA: String, val b: Pair<Double, Double>, val textB: String)
 
 /**
  * Graf dveh količin z ločenima osema y: [a] levo (črtkano), [b] desno (polna črta) – barva in vzorec črte, da se ločita
@@ -457,6 +462,12 @@ fun DualAxisChart(
     binRpm: Int = 250,
     /** že izračunana krivulja namesto ovojnice pik; prazna = le pike */
     curve: List<PowerPoint>? = null,
+    /** krivulja za [b], kadar ni ista kot [curve] */
+    curveB: List<PowerPoint>? = null,
+    /** tanjša črta: [curve] ni krivulja zmogljivosti, le najvišje doslej */
+    thin: Boolean = false,
+    /** označena vrhova z napisoma */
+    tops: ChartTops? = null,
 ) {
     val small = MaterialTheme.typography.labelSmall
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -467,8 +478,8 @@ fun DualAxisChart(
         val t = niceTicks(lo, hi * 1.05, 4)
         return t.first() to t.last()
     }
-    val (loA0, hiA) = range(a + curve.orEmpty().map { it.rpm to it.nm })
-    val (loB0, hiB) = range(b + curve.orEmpty().map { it.rpm to it.kw })
+    val (loA0, hiA) = range(a + curve.orEmpty().map { it.rpm to it.nm } + listOfNotNull(tops?.a))
+    val (loB0, hiB) = range(b + (curveB ?: curve).orEmpty().map { it.rpm to it.kw } + listOfNotNull(tops?.b))
     // ničla obeh osi je na isti višini, sicer bi bila moč videti pozitivna, ko je negativna
     val below = max(-loA0 / hiA, -loB0 / hiB)
     val loA = -below * hiA; val loB = -below * hiB
@@ -513,7 +524,7 @@ fun DualAxisChart(
                         if (env.size >= 2) {
                             val path = Path()
                             env.forEachIndexed { i, (x, y) -> if (i == 0) path.moveTo(xOf(x), yOf(y, lo, hi)) else path.lineTo(xOf(x), yOf(y, lo, hi)) }
-                            drawPath(path, c, style = Stroke(3.dp.toPx(), pathEffect = if (dashed) dash else null))
+                            drawPath(path, c, style = Stroke((if (thin) 2.dp else 3.dp).toPx(), pathEffect = if (dashed) dash else null))
                         }
                     } else {
                         // črta skozi čas; vrzel nad 6 s prekine črto (tam meritve ni bilo)
@@ -528,12 +539,18 @@ fun DualAxisChart(
                 }
                 clipRect {
                     series(a, curve?.map { it.rpm to it.nm }, loA, hiA, colorA, !solidA)
-                    series(b, curve?.map { it.rpm to it.kw }, loB, hiB, colorB, solidA)
+                    series(b, (curveB ?: curve)?.map { it.rpm to it.kw }, loB, hiB, colorB, solidA)
+                }
+                if (tops != null && cursor.at == null) {
+                    val pa = Offset(xOf(tops.a.first), yOf(tops.a.second, loA, hiA)); val pb = Offset(xOf(tops.b.first), yOf(tops.b.second, loB, hiB))
+                    // napis višje točke nad njo, nižje pod njo, da se ne prekrijeta
+                    drawTop(cursor, pa, tops.textA, colorA, pa.y <= pb.y)
+                    drawTop(cursor, pb, tops.textB, colorB, pa.y > pb.y)
                 }
                 cursor.at?.let { f ->
                     // po vrtljajih se bere s črte (poteg), dokler je še ni, z najbližjih pik
                     val la = curve?.takeIf { it.isNotEmpty() }?.map { it.rpm to it.nm } ?: a
-                    val lb = curve?.takeIf { it.isNotEmpty() }?.map { it.rpm to it.kw } ?: b
+                    val lb = (curveB ?: curve)?.takeIf { it.isNotEmpty() }?.map { it.rpm to it.kw } ?: b
                     val near = if (scatter) binRpm.toDouble() else 6.0
                     val x = nearest(la, xMin + f * span, near)?.first ?: (xMin + f * span)
                     fun mark(p: List<Pair<Double, Double>>, label: String, c: Color, lo: Double, hi: Double) = nearest(p, x, near)?.let { v ->
@@ -546,13 +563,7 @@ fun DualAxisChart(
                 listOf(hiB, (hiB + loB) / 2, loB).forEach { Text(Fmt.num(it, 0), style = small, color = colorB, modifier = Modifier.fillMaxWidth()) }
             }
         }
-        // oznake osi x
-        Box(Modifier.fillMaxWidth().padding(start = 40.dp, end = 40.dp).height(16.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                val shown = if (xTicks.size > 5) xTicks.filterIndexed { i, _ -> i % 2 == 0 } else xTicks
-                shown.forEach { Text(xLabel(it), style = small, color = labelColor) }
-            }
-        }
+        AxisLabels(xTicks, xMin, xMax, xLabel, Modifier.fillMaxWidth().padding(horizontal = 40.dp), overhang = 40.dp)
         Text(xAxisLabel, style = small, color = labelColor, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
