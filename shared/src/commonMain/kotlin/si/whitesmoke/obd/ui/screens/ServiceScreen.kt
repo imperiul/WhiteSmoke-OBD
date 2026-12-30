@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import si.whitesmoke.obd.ui.components.shown
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.data.newId
 import si.whitesmoke.obd.health.HealthKeys
@@ -100,7 +101,7 @@ private sealed interface SrvDialog {
 @Composable
 fun ServiceScreen(app: AppServices) {
     val log by app.settings.carLog.collectAsStateWithLifecycle()
-    val values by app.obd.values.collectAsStateWithLifecycle()
+    val values by app.obd.values.shown()
     val lang = LocalAppLanguage.current
     val today = Days.of(currentTimeMillis())
     var dialog by remember { mutableStateOf<SrvDialog?>(null) }

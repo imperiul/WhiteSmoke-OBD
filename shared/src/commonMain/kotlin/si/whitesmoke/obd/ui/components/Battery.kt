@@ -27,7 +27,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.health.BatteryMonitor.Charging
 import si.whitesmoke.obd.health.BatteryMonitor.Crank
@@ -51,8 +50,8 @@ fun BatteryCard(app: AppServices, compact: Boolean = false) {
         app.obd.setDemand(id, app.battery.keys)
         onDispose { app.obd.setDemand(id, emptySet()) }
     }
-    val s by app.battery.state.collectAsStateWithLifecycle()
-    val values by app.obd.values.collectAsStateWithLifecycle()
+    val s by app.battery.state.shown()
+    val values by app.obd.values.shown()
     val st = LocalStatus.current
     val v = s.volts
 

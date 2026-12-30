@@ -6,6 +6,7 @@ import kotlin.math.log10
 import si.whitesmoke.obd.i18n.L
 import si.whitesmoke.obd.obd.ev.HvDecoder
 import si.whitesmoke.obd.obd.ev.HvEcu
+import si.whitesmoke.obd.platform.concurrentMap
 
 /**
  * Vsi javno znani podatki krmilnikov vseh znamk (FS-VSE-01, zahteva lastnika 27. 12. 2026: »dodaj v zbirko VSE, kar obstaja«).
@@ -138,21 +139,35 @@ object RawCatalog {
     }
 
     // --- zaprt seznam za CommandPolicy: prebere se le naslov in ukaz, brez razbiranja vrednosti ---
-    private class Index(val allowed: Map<String, Set<String>>, val ecus: List<HvEcu>)
+    /** Kje v besedilu zbirke so ukazi enega krmilnika. */
+    private class Block(val text: String, val from: Int, val to: Int)
+    private class Index(val blocks: Map<String, List<Block>>, val ecus: List<HvEcu>)
 
+    // v pomnilniku ostanejo le mesta v besedilu; ukazi se razberejo šele za krmilnik, ki ga avto res ima
     private val index by lazy {
-        val allowed = HashMap<String, MutableSet<String>>(); val ecus = LinkedHashMap<String, HvEcu>()
+        val blocks = HashMap<String, MutableList<Block>>(); val ecus = LinkedHashMap<String, HvEcu>()
         for (p in RawTables.data.values.flatten() + RawExtra.data.values) {
-            var set: MutableSet<String>? = null
-            for (line in p.lineSequence()) {
-                if (line.startsWith("=")) { val e = ecus.getOrPut(line) { ecu(line) }; set = allowed.getOrPut(e.header) { HashSet() } }
-                else set?.add(line.substringBefore(';'))
+            var at = if (p.startsWith("=")) 0 else p.indexOf("\n=") + 1
+            while (at < p.length && p[at] == '=') {
+                val eol = p.indexOf('\n', at).let { if (it < 0) p.length else it }
+                val next = p.indexOf("\n=", eol).let { if (it < 0) p.length else it + 1 }
+                val line = p.substring(at, eol)
+                blocks.getOrPut(ecus.getOrPut(line) { ecu(line) }.header) { ArrayList(1) } += Block(p, minOf(eol + 1, p.length), next)
+                at = next
             }
         }
-        Index(allowed, ecus.values.toList())
+        Index(blocks, ecus.values.toList())
     }
-    fun allows(header: String, command: String): Boolean = index.allowed[header]?.contains(command) == true
-    val allowed: Map<String, Set<String>> get() = index.allowed
+    private val known = concurrentMap<String, Set<String>>()
+    private fun commandsOf(header: String): Set<String>? = index.blocks[header]?.let { blocks ->
+        known.getOrPut(header) {
+            blocks.flatMapTo(HashSet()) { b -> b.text.substring(b.from, b.to).lineSequence().filter { it.isNotEmpty() }.map { it.substringBefore(';') } }
+        }
+    }
+    fun allows(header: String, command: String): Boolean = commandsOf(header)?.contains(command) == true
+    val headers: Set<String> get() = index.blocks.keys
+    /** ves seznam (za preizkuse) */
+    val allowed: Map<String, Set<String>> get() = headers.associateWith { commandsOf(it)!! }
     val receive: Set<String> by lazy { index.ecus.map { it.rx }.toSet() }
     val flowHeaders: Set<String> by lazy { index.ecus.filter { it.confirm }.map { it.flowId }.toSet() }
     val priorities: Set<String> by lazy { index.ecus.mapNotNull { it.priority }.toSet() }

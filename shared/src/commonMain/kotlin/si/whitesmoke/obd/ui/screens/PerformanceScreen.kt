@@ -2,6 +2,7 @@ package si.whitesmoke.obd.ui.screens
 
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
+import si.whitesmoke.obd.ui.components.shown
 import si.whitesmoke.obd.ui.components.Basis
 import si.whitesmoke.obd.ui.components.BasisTag
 import androidx.compose.foundation.background
@@ -142,8 +143,8 @@ private fun AccelSection(app: AppServices, onCompare: (String) -> Unit) {
     val st by app.measurements.timerState.collectAsStateWithLifecycle()
     val results by app.settings.accelResults.collectAsStateWithLifecycle()
     val conn by app.obd.state.collectAsStateWithLifecycle()
-    val values by app.obd.values.collectAsStateWithLifecycle()
-    val diag by app.obd.diagnostics.collectAsStateWithLifecycle()
+    val values by app.obd.values.shown()
+    val diag by app.obd.diagnostics.shown()
     val connected = conn is ConnectionState.Connected
     val demo = (conn as? ConnectionState.Connected)?.demo == true
     val busy = st is TimerState.NeedsSetup || st is TimerState.Armed || st is TimerState.Running
@@ -322,7 +323,7 @@ private fun abortText(r: AbortReason) = when (r) {
 @Composable
 private fun BrakingSection(app: AppServices, onCompare: (String) -> Unit) {
     val settings by app.settings.settings.collectAsStateWithLifecycle()
-    val values by app.obd.values.collectAsStateWithLifecycle()
+    val values by app.obd.values.shown()
     val watching by app.measurements.brakeWatching.collectAsStateWithLifecycle()
     val events by app.settings.brakeEvents.collectAsStateWithLifecycle()
     val conn by app.obd.state.collectAsStateWithLifecycle()

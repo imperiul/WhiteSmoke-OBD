@@ -1,7 +1,5 @@
 package si.whitesmoke.obd.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,7 +48,7 @@ fun ArcGauge(
     val measurer = rememberTextMeasurer()
     val span = (max - min).takeIf { it > 0 } ?: 1.0
     fun frac(v: Double) = ((v - min) / span).coerceIn(0.0, 1.0).toFloat()
-    val shown by animateFloatAsState(value?.let(::frac) ?: 0f, tween(350), label = "arc")
+    val shown by rememberGlide(value?.let(::frac) ?: 0f, 350)
     Box(modifier.widthIn(max = maxWidth).fillMaxWidth().aspectRatio(1.2f), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = size.width * (if (big) 0.042f else 0.065f)

@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import si.whitesmoke.obd.ui.components.shown
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.i18n.string
@@ -78,9 +79,9 @@ private const val MAX_SENSORS = 12
 private fun places(app: AppServices): List<Place> {
     val state by app.obd.state.collectAsStateWithLifecycle()
     val vin by app.obd.vehicle.collectAsStateWithLifecycle()
-    val discovery by app.obd.discovery.collectAsStateWithLifecycle()
+    val discovery by app.obd.discovery.shown()
     val supported by app.obd.supported.collectAsStateWithLifecycle()
-    val car by app.obd.car.collectAsStateWithLifecycle()
+    val car by app.obd.car.shown()
     val log by app.settings.carLog.collectAsStateWithLifecycle()
     val vehicle = LocalVehicle.current
     val connected = state is ConnectionState.Connected
@@ -160,8 +161,8 @@ private fun Results(app: AppServices, query: String, all: List<Place>, open: Ope
     val state by app.obd.state.collectAsStateWithLifecycle()
     val supported by app.obd.supported.collectAsStateWithLifecycle()
     val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
-    val values by app.obd.values.collectAsStateWithLifecycle()
-    val car by app.obd.car.collectAsStateWithLifecycle()
+    val values by app.obd.values.shown()
+    val car by app.obd.car.shown()
     val detail = LocalDetails.current
     val connected = state is ConnectionState.Connected
     val found = Finder.find(query, all) { listOf(it.title) + it.words }.distinctBy { it.tab to it.title }

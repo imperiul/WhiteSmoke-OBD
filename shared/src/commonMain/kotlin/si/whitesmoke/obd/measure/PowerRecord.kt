@@ -70,7 +70,7 @@ class PowerWatch(private val obd: ObdManager, private val store: AppStore) {
             var last: PowerRecord? = null
             while (true) {
                 delay(3_000)
-                if (obd.state.value !is ConnectionState.Connected || obd.demoVehicle != null) continue
+                if (obd.state.value !is ConnectionState.Connected || obd.demoVehicle != null) { obd.awaitConnection(); continue }
                 val r = obd.powerSession() ?: continue
                 if (r != last && r.worthKeeping) { store.savePower(r); last = r }
             }

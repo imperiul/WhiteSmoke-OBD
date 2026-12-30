@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.shown
 import si.whitesmoke.obd.ui.components.LocalDetails
 import si.whitesmoke.obd.ui.components.Detail
 import si.whitesmoke.obd.ui.components.Basis
@@ -117,8 +118,8 @@ import si.whitesmoke.obd.ui.theme.LocalStatus
 fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> Unit = {}, goHybrid: () -> Unit = {}, goBody: () -> Unit = {}, goCar: () -> Unit = {}) {
     val bodyFamily = rememberBodyFamily(app)
     val carFamily = rememberCarFamily(app)
-    val car by app.obd.car.collectAsStateWithLifecycle()
-    val body by app.obd.body.collectAsStateWithLifecycle()
+    val car by app.obd.car.shown()
+    val body by app.obd.body.shown()
     val supported by app.obd.supported.collectAsStateWithLifecycle()
     val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
     val stored by app.settings.dashboard.collectAsStateWithLifecycle()
@@ -126,7 +127,7 @@ fun DashboardScreen(app: AppServices, goConnect: () -> Unit, goDiagnosis: () -> 
     var order by remember { mutableStateOf<List<DashboardItem>?>(null) }
     LaunchedEffect(stored) { order = null }
     val items = order ?: stored
-    val values by app.obd.values.collectAsStateWithLifecycle()
+    val values by app.obd.values.shown()
     val state by app.obd.state.collectAsStateWithLifecycle()
     var editing by rememberSaveable { mutableStateOf(false) }
     val dashSettings by app.settings.settings.collectAsStateWithLifecycle()

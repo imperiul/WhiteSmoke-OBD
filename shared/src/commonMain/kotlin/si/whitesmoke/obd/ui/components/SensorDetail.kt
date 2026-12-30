@@ -51,7 +51,7 @@ val LocalApp = staticCompositionLocalOf<AppServices?> { null }
 /** Stran senzorja (FS-SEN-06): vrednost, graf z izbiro obdobja in odgovori kaj, koliko, zakaj, kdaj in kako. */
 @Composable
 fun SensorDetailDialog(app: AppServices, def: PidDef, onDismiss: () -> Unit) {
-    val values by app.obd.values.collectAsStateWithLifecycle()
+    val values by app.obd.values.shown()
     val s by app.settings.settings.collectAsStateWithLifecycle()
     val live = values[def.key]
     val vehicle = LocalVehicle.current

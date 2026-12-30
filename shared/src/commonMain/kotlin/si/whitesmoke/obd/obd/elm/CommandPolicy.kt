@@ -114,7 +114,7 @@ object CommandPolicy {
         if (c.isEmpty()) return false
         // nastavitve vmesnika veljajo ne glede na izbrani krmilnik
         if (c in allowedAt || atTimeout.matches(c)) return true
-        if (c.startsWith("ATSH")) return c.removePrefix("ATSH").let { it in headers || it in RawCatalog.allowed || it in ControlCatalog.headers || it in CodingCatalog.reads }
+        if (c.startsWith("ATSH")) return c.removePrefix("ATSH").let { it in headers || it in RawCatalog.headers || it in ControlCatalog.headers || it in CodingCatalog.reads }
         if (c.startsWith("ATCRA")) return c.removePrefix("ATCRA").let { it in receive || it in RawCatalog.receive || it in ControlCatalog.receive || it in CodingCatalog.receive }
 
         if (c.startsWith("ATFCSH")) return c.removePrefix("ATFCSH") .let { it in CodingCatalog.flowHeaders || it in HvCatalog.flowHeaders || it in BodyCatalog.flowHeaders || it in CarCatalog.flowHeaders || it in ModuleCatalog.flowHeaders || it in RawCatalog.flowHeaders || it in ControlCatalog.flowHeaders }

@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.shown
 import si.whitesmoke.obd.ui.components.LocalDetails
 import si.whitesmoke.obd.ui.components.Detail
 import si.whitesmoke.obd.obd.car.CarExplain
@@ -119,8 +120,8 @@ internal fun CarSection.brief(d: CarData) = first.filter { it in d.seen && !it.f
  */
 @Composable
 fun CarSections(app: AppServices, onAll: (() -> Unit)?, first: CarSection? = null) {
-    val data by app.obd.car.collectAsStateWithLifecycle()
-    val values by app.obd.values.collectAsStateWithLifecycle()
+    val data by app.obd.car.shown()
+    val values by app.obd.values.shown()
     val d = data ?: return
     val km = CarChecks.all(d, values[CarChecks.ODOMETER_PID]?.value)
     // električno vozilo motorja z izpuhom nima, tudi če bi se kak zapis po naključju ujemal
@@ -249,7 +250,7 @@ private fun SectionRows(s: CarSection, d: CarData, km: List<Odometer>, full: Boo
 /** Za servisno knjižico: olje, servis in filter delcev, kot jih šteje avto. */
 @Composable
 fun CarServiceCard(app: AppServices) {
-    val d = app.obd.car.collectAsStateWithLifecycle().value ?: return
+    val d = app.obd.car.shown().value ?: return
     val items = listOf(CarItem.OIL_LIFE, CarItem.OIL_KM, CarItem.SERV_KM, CarItem.DPF_SOOT, CarItem.DPF_KM).filter { it in d.values }
     if (items.isEmpty()) return
     SectionCard(title = stringResource(R.string.car_from_car)) { items.forEach { KeyValue(it.group.label.get() + " – " + it.label.get().lowercase(), it.show(d.values.getValue(it))) } }
@@ -259,7 +260,7 @@ fun CarServiceCard(app: AppServices) {
 @Composable
 fun CarScreen(app: AppServices, first: CarSection? = null, onAll: () -> Unit) {
     val state by app.obd.state.collectAsStateWithLifecycle()
-    val data by app.obd.car.collectAsStateWithLifecycle()
+    val data by app.obd.car.shown()
     val vin by app.obd.vehicle.collectAsStateWithLifecycle()
     val connected = state is ConnectionState.Connected
     val make = vin?.make ?: LocalVehicle.current?.make

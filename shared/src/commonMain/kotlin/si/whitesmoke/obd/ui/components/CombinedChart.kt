@@ -30,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -47,7 +46,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.delay
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.i18n.stringResource
@@ -80,7 +78,7 @@ private val PATTERNS: List<FloatArray?> = listOf(null, floatArrayOf(14f, 8f), fl
 @Composable
 fun CombinedChartCard(app: AppServices) {
     val s by app.settings.settings.collectAsStateWithLifecycle()
-    val values by app.obd.values.collectAsStateWithLifecycle()
+    val values by app.obd.values.shown()
     val supported by app.obd.supported.collectAsStateWithLifecycle()
     val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
     val state by app.obd.state.collectAsStateWithLifecycle()
@@ -97,7 +95,7 @@ fun CombinedChartCard(app: AppServices) {
         app.obd.setDemand("combined", keys.toSet())
         onDispose { app.obd.setDemand("combined", emptySet()) }
     }
-    val tick by produceState(0) { while (true) { delay(1_000); value++ } }
+    val tick by rememberSeconds()
     val windowMs = s.chartWindowS * 1000.0
     val colors = listOf(MaterialTheme.colorScheme.primary) + CompareColors.drop(1)
 
@@ -121,9 +119,12 @@ fun CombinedChartCard(app: AppServices) {
             }
         }
         if (defs.isNotEmpty()) {
-            val series = remember(values, tick, keys, windowMs) { defs.map { d -> app.obd.chartHistory(d.key, windowMs) } }
-            val now = si.whitesmoke.obd.platform.nanoTime() / 1e6
-            val pts = series.map { l -> l.map { (it.timeMs - now) / 1000 to it.value } }
+            val fresh = if (windowMs <= 60_000) keys.map { values[it]?.timeMs } else null // samo izbrani senzorji, ne vsaka vrednost
+            val series = remember(fresh, tick, keys, windowMs) { defs.map { d -> app.obd.chartHistory(d.key, windowMs) } }
+            val pts = remember(series) {
+                val now = si.whitesmoke.obd.platform.nanoTime() / 1e6
+                series.map { l -> l.map { (it.timeMs - now) / 1000 to it.value } }
+            }
             val long = windowMs > 120_000
             val nowText = stringResource(R.string.chart_now)
             val xLabel: (Double) -> String = { t -> if (t > -0.5) nowText else if (long) Fmt.num(t / 60, 0) else Fmt.num(t, 0) + " s" }

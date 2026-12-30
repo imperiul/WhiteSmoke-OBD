@@ -172,7 +172,7 @@
     <string name="disclaimer_text">Displayed data and explanations are informative. Values depend on the vehicle and adapter; for diagnosis and repairs consult a workshop. The app does not replace the vehicle\'s warning lights.</string>
     <string name="privacy_text">Privacy: settings and measurement results stay on this phone only. The app uses the internet for two things only: when you press an online lookup in the vehicle details (it sends only the VIN or the make, model and year), and to check for and download a new version from GitHub (no data about you or the car is sent; you can turn it off in Settings).</string>
     <string name="whats_new_title">What\'s new in %1$s</string>
-    <string name="whats_new_text">• The torque and power chart by engine speed now shows a line of the highest measured values right away and marks the peak. After a steady full-throttle pull the real engine curve replaces it\n• Numbers on the horizontal axis of charts now sit exactly under their grid lines\n• Ford: more data (parking sensor distances, exhaust temperature, particulate filter, turbocharger), marked as not confirmed</string>
+    <string name="whats_new_text">• The app uses less battery: the car picture on the first page used to redraw non-stop for no reason\n• The download is about four times smaller and the app uses less memory\n• With no car connected the app now stays idle</string>
     <string name="licenses_title">Open-source libraries</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) and Kotlin / kotlinx.coroutines – Apache 2.0 licence. Charts and gauges are custom-built. The app is free and contains no ads or trackers.</string>
     <string name="category_all">All</string>

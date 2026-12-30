@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -189,6 +190,9 @@ class ObdManager {
 
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     val state: StateFlow<ConnectionState> = _state.asStateFlow()
+
+    /** Počaka, da se povezovanje začne: brez avta spremljanje v ozadju povsem miruje (FS-ELM-10). */
+    suspend fun awaitConnection() { _state.first { it is ConnectionState.Connecting || it is ConnectionState.Connected } }
 
     private val _values = MutableStateFlow<Map<Int, LiveValue>>(emptyMap())
     val values: StateFlow<Map<Int, LiveValue>> = _values.asStateFlow()

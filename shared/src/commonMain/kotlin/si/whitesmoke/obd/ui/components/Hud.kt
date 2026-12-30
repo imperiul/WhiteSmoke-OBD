@@ -50,7 +50,7 @@ fun HudDialog(app: AppServices, onDismiss: () -> Unit) {
         app.obd.setDemand("hud", setOf(key))
         onDispose { app.obd.setDemand("hud", emptySet()) }
     }
-    val values by app.obd.values.collectAsStateWithLifecycle()
+    val values by app.obd.values.shown()
     val def = PidCatalog[key]
     val green = Color(0xFF39FF7A)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {

@@ -25,6 +25,8 @@ android {
         targetSdk = 36
         versionCode = ver.getProperty("VERSION_CODE").toInt()
         versionName = ver.getProperty("VERSION_NAME")
+        // demo vozilo: le razvojna gradnja ali merjenje porabe (-Pmerjenje); objavljena različica ga nima
+        buildConfigField("boolean", "DEMO", (project.hasProperty("merjenje")).toString())
     }
 
     signingConfigs {
@@ -48,12 +50,18 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            buildConfigField("boolean", "DEMO", "true")
         }
         // Objavljena različica na GitHubu: enako ime paketa in podpis kot debug (posodobitve delujejo), a brez možnosti
         // razhroščevanja, demo načina in razvojnih orodij (MASVS-RESILIENCE, VARNOST §7).
         create("objava") {
             initWith(getByName("debug"))
             isDebuggable = false
+            // brez neuporabljene kode knjižnic in virov: manjši prenos, hitrejši zagon, manj pomnilnika (CS §7)
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            buildConfigField("boolean", "DEMO", project.hasProperty("merjenje").toString())
             matchingFallbacks += "release"
         }
     }
@@ -67,7 +75,9 @@ android {
         buildConfig = true
     }
     testOptions { unitTests.isReturnDefaultValues = true }
-    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    packaging { resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin", "kotlin-tooling-metadata.json", "META-INF/*.version") }
+    // knjižnice prinesejo prevode v ~80 jezikih, aplikacija jih ima 8
+    androidResources { localeFilters += listOf("en", "de", "fr", "es", "it", "pt", "pl", "sl") }
 }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }

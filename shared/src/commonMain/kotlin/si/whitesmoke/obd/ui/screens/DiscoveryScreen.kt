@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.shown
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -88,7 +89,7 @@ fun DiscoveryScreen(app: AppServices) {
         app.obd.setDiscoveryLive(true)
         onDispose { app.obd.setDiscoveryLive(false) }
     }
-    val d by app.obd.discovery.collectAsStateWithLifecycle()
+    val d by app.obd.discovery.shown()
     // odkljukani krmilniki; privzeto so izbrani vsi
     var off by remember { mutableStateOf(emptySet<String>()) }
     var naming by remember { mutableStateOf<FoundChange?>(null) }

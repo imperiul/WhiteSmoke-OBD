@@ -1,7 +1,5 @@
 package si.whitesmoke.obd.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,7 +55,7 @@ import kotlin.math.sqrt
  */
 @Composable
 fun CompassView(app: AppServices, compact: Boolean = false) {
-    val values by app.obd.values.collectAsStateWithLifecycle()
+    val values by app.obd.values.shown()
     val trail by app.gps.trail.collectAsStateWithLifecycle()
     val token = remember { Any() }
     DisposableEffect(Unit) {
@@ -71,7 +69,7 @@ fun CompassView(app: AppServices, compact: Boolean = false) {
     // najkrajša pot vrtenja (iz 359° na 1° se ne zavrti za cel krog)
     var target by remember { mutableStateOf(bearing?.toFloat() ?: 0f) }
     LaunchedEffect(bearing) { if (bearing != null) target += GeoMath.turn(target.toDouble(), bearing).toFloat() }
-    val shown by animateFloatAsState(target, tween(700), label = "compass")
+    val shown by rememberGlide(target, 700)
     val dirs = stringResource(R.string.compass_dirs).split(',')
     val heading = bearing?.let { dirs[GeoMath.octant(it)] + " · " + Fmt.num(it, 0) + "°" }
     val measurer = rememberTextMeasurer()

@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.shown
 import si.whitesmoke.obd.ui.components.Basis
 import si.whitesmoke.obd.ui.components.BasisTag
 import androidx.compose.foundation.background
@@ -108,7 +109,7 @@ import si.whitesmoke.obd.ui.theme.Numerals
 @Composable
 fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiagnosis: () -> Unit, goHybrid: () -> Unit, goBody: () -> Unit, goCar: () -> Unit) {
     val state by app.obd.state.collectAsStateWithLifecycle()
-    val live by app.obd.values.collectAsStateWithLifecycle()
+    val live by app.obd.values.shown()
     val supported by app.obd.supported.collectAsStateWithLifecycle()
     val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
     val chosen by app.settings.homeTiles.collectAsStateWithLifecycle()
@@ -116,8 +117,8 @@ fun HomeScreen(app: AppServices, cockpit: Boolean, goConnect: () -> Unit, goDiag
     val hv = rememberHvChoice(app)
     val bodyFamily = rememberBodyFamily(app)
     val carFamily = rememberCarFamily(app)
-    val car by app.obd.car.collectAsStateWithLifecycle()
-    val body by app.obd.body.collectAsStateWithLifecycle()
+    val car by app.obd.car.shown()
+    val body by app.obd.body.shown()
     val vehicle = LocalVehicle.current
     val set = rememberFuel(app, vehicle)
     val fuel = if (set == FuelType.UNKNOWN && hv != null) (if (hv.electric) FuelType.ELECTRIC else FuelType.HYBRID) else set

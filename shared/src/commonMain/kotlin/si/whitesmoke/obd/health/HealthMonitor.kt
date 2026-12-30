@@ -84,6 +84,7 @@ class HealthMonitor(private val obd: ObdManager, private val settings: AppStore)
                     if (wasConnected) tracker.finish(now)?.let { if (!demo) settings.addDrive(it) }
                     wasConnected = false
                     _insights.value = emptyList()
+                    obd.awaitConnection()
                     continue
                 }
                 wasConnected = true

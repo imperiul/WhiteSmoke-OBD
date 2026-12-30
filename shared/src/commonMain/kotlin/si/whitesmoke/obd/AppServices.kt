@@ -62,7 +62,7 @@ class AppServices(val platform: AppPlatform, val ui: PlatformUi) {
             var maxBoost: Double? = null
             while (true) {
                 delay(5_000)
-                if (obd.state.value !is ConnectionState.Connected || obd.demoVehicle != null) { maxBoost = null; continue }
+                if (obd.state.value !is ConnectionState.Connected || obd.demoVehicle != null) { maxBoost = null; obd.awaitConnection(); continue }
                 val v = obd.values.value
                 val map = v[0x0B]?.value
                 if (map != null) maxBoost = maxOf(maxBoost ?: 0.0, map - (v[0x33]?.value ?: 101.0))

@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.shown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -71,8 +72,8 @@ fun ConnectionScreen(app: AppServices, openLink: () -> Unit) {
 @Composable
 fun LinkScreen(app: AppServices) {
     val state by app.obd.state.collectAsStateWithLifecycle()
-    val diag by app.obd.diagnostics.collectAsStateWithLifecycle()
-    val log by app.obd.log.collectAsStateWithLifecycle()
+    val diag by app.obd.diagnostics.shown()
+    val log by app.obd.log.shown()
     val settings by app.settings.settings.collectAsStateWithLifecycle()
     // živa diagnostika: med ogledom tega zaslona se berejo hitrost, vrtljaji in napetost (lahki ukazi)
     DisposableEffect(Unit) {

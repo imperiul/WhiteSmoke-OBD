@@ -84,7 +84,7 @@ object KeyBars {
 fun KeyBarsCard(app: AppServices) {
     val supported by app.obd.supported.collectAsStateWithLifecycle()
     val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
-    val live by app.obd.values.collectAsStateWithLifecycle()
+    val live by app.obd.values.shown()
     val state by app.obd.state.collectAsStateWithLifecycle()
     // po prekinjeni povezavi stare številke niso več podatek
     val values = if (state is ConnectionState.Connected) live else emptyMap()

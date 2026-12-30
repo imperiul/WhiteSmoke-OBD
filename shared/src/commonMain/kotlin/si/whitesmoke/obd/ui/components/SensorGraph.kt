@@ -8,11 +8,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.i18n.stringResource
@@ -36,8 +34,9 @@ fun windowLabel(seconds: Int): String = stringResource(when (seconds) {
 fun SensorGraph(app: AppServices, def: PidDef, live: LiveValue?, windowS: Int, onWindow: ((Int) -> Unit)?, height: Dp = 130.dp, band: ClosedFloatingPointRange<Double>? = null, onTap: (() -> Unit)? = null) {
     // nespremenljiva vrednost (vrsta goriva, referenčni navor …): graf ravne črte nima smisla
     if (si.whitesmoke.obd.obd.pid.PidKeys.isStatic(def.key)) return
-    val tick by produceState(0, def.key) { while (true) { delay(1_000); value++ } }
-    val samples = remember(live, tick, windowS) { app.obd.chartHistory(def.key, windowS * 1000.0) }
+    val tick by rememberSeconds(def.key)
+    // daljša obdobja: ena sekunda je na njih manj kot slikovna pika, zato zadošča sekundni utrip
+    val samples = remember(live.takeIf { windowS <= 60 }, live == null, tick, windowS) { app.obd.chartHistory(def.key, windowS * 1000.0) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (samples.isNotEmpty()) LiveChart(def, samples, windowS * 1000.0, height = height, band = band, onTap = onTap)
         else Text(stringResource(R.string.chart_collecting), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.i18n.stringResource
@@ -31,7 +30,7 @@ private fun hex(b: IntArray) = b.joinToString(" ") { it.toString(16).uppercase()
 /** Seznam vsega najdenega v krmilniku: oznaka, imena in zadnja prebrana vsebina. */
 @Composable
 internal fun FoundUnitDetail(app: AppServices, unit: String, onBack: () -> Unit) {
-    val d by app.obd.discovery.collectAsStateWithLifecycle()
+    val d by app.obd.discovery.shown()
     val u = d.units.firstOrNull { it.key == unit }
     val open = LocalDetails.current
     ValueDialog(u?.module?.title?.get() ?: unit, onBack) {
@@ -63,7 +62,7 @@ internal fun FoundUnitDetail(app: AppServices, unit: String, onBack: () -> Unit)
 /** En podatek, bran sproti: vsak bajt kot številka in po bitih; dotik ga poimenuje. */
 @Composable
 internal fun FoundDetail(app: AppServices, unit: String, cmd: String, onBack: () -> Unit) {
-    val d by app.obd.discovery.collectAsStateWithLifecycle()
+    val d by app.obd.discovery.shown()
     DisposableEffect(unit, cmd) {
         app.obd.watchDiscovery(unit, cmd)
         onDispose { app.obd.watchDiscovery(null, null) }

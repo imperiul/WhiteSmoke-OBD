@@ -79,6 +79,7 @@ class CarLogWatch(private val obd: ObdManager, private val trip: TripWatch, priv
                     if (obd.state.value is ConnectionState.Connecting && obd.demoVehicle == null) continue // kratka prekinitev
                     if (live) dpf.end()?.let { e -> settings.updateCarLog { it.addDpf(e) } }
                     live = false; lastTrip = 0.0; pending = 0.0; odoSeen = -1.0
+                    obd.awaitConnection()
                     continue
                 }
                 live = true
@@ -167,7 +168,7 @@ class BackgroundWatch(private val obd: ObdManager, private val health: HealthMon
                 delay(2_000)
                 val now = nanoTime() / 1e6
                 if (obd.state.value !is ConnectionState.Connected) {
-                    if (obd.state.value !is ConnectionState.Connecting) { gate.reset(); guard = IdleGuard() }
+                    if (obd.state.value !is ConnectionState.Connecting) { gate.reset(); guard = IdleGuard(); obd.awaitConnection() }
                     continue
                 }
                 if (settings.settings.value.alerts) gate.next(now, health.insights.value).forEach { platform.alert(it.title.get(), it.text.get()) }

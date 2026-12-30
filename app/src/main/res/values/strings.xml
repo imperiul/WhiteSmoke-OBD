@@ -173,7 +173,7 @@
     <string name="disclaimer_text">Prikazani podatki in razlage so informativni. Vrednosti so odvisne od vozila in adapterja; za diagnozo in popravila se obrnite na servis. Aplikacija ni nadomestilo za opozorilne lučke vozila.</string>
     <string name="privacy_text">Zasebnost: nastavitve in rezultati meritev ostanejo samo na tem telefonu. Internet aplikacija uporabi le za dvoje: ko pri podatkih vozila pritisnete iskanje na spletu (pošlje samo VIN ali znamko, model in letnik) in za preverjanje ter prenos nove različice z GitHuba (podatkov o vas ali vozilu ne pošlje; izklopite ga lahko v Nastavitvah).</string>
     <string name="whats_new_title">Kaj je novega v %1$s</string>
-    <string name="whats_new_text">• Graf navora in moči po vrtljajih zdaj takoj pokaže črto najvišjih izmerjenih vrednosti in označi vrh. Ko naredite enakomeren pospešek s polnim plinom, jo zamenja prava krivulja motorja\n• Številke na vodoravni osi grafov so točno pod svojimi črtami\n• Ford: dodatni podatki (razdalje parkirnih senzorjev, temperatura izpuha, filter delcev, turbina), označeni kot nepotrjeni</string>
+    <string name="whats_new_text">• Aplikacija porabi manj baterije: slika avta na prvi strani se je prej po nepotrebnem risala brez premora\n• Prenos je približno štirikrat manjši, aplikacija porabi manj pomnilnika\n• Brez povezave z avtom aplikacija miruje</string>
     <string name="licenses_title">Odprtokodne knjižnice</string>
     <string name="licenses_text">Android Jetpack (Compose, Material 3, Activity, Lifecycle, Core) in Kotlin / kotlinx.coroutines – licenca Apache 2.0. Grafi in merilniki so lastna izvedba. Aplikacija je brezplačna in ne vsebuje oglasov ali sledilnikov.</string>
     <string name="category_all">Vse</string>

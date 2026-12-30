@@ -1,6 +1,8 @@
 package si.whitesmoke.obd.ui.screens
 
 import androidx.compose.foundation.layout.heightIn
+import si.whitesmoke.obd.ui.components.rememberGlide
+import si.whitesmoke.obd.ui.components.shown
 import si.whitesmoke.obd.ui.components.drawCursor
 import si.whitesmoke.obd.ui.components.chartTouch
 import si.whitesmoke.obd.ui.components.rememberChartCursor
@@ -15,7 +17,6 @@ import si.whitesmoke.obd.sim.DemoCar
 import androidx.compose.foundation.layout.FlowRow
 import si.whitesmoke.obd.ui.components.Basis
 import si.whitesmoke.obd.ui.components.BasisTag
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -190,8 +191,8 @@ fun HvSourceRow(app: AppServices) {
 fun HybridScreen(app: AppServices) {
     val choice = rememberHvChoice(app)
     val state by app.obd.state.collectAsStateWithLifecycle()
-    val hybrid by app.obd.hybrid.collectAsStateWithLifecycle()
-    val values by app.obd.values.collectAsStateWithLifecycle()
+    val hybrid by app.obd.hybrid.shown()
+    val values by app.obd.values.shown()
     DisposableEffect(Unit) {
         app.obd.setHybridDemand("hybrid-screen", true)
         app.obd.setDemand("hybrid-screen", setOf(PidKeys.RPM, PidKeys.SPEED, PidKeys.ADAPTER_VOLTAGE, 0x2F))
@@ -253,8 +254,8 @@ fun HybridScreen(app: AppServices) {
 /** Kompaktna kartica za Mojo stran: majhna dinamična slika + napolnjenost; dotik odpre zaslon Hibrid. */
 @Composable
 fun HybridMiniCard(app: AppServices, choice: HvChoice, onOpen: () -> Unit, frame: PictureFrame = PictureFrame()) {
-    val hybrid by app.obd.hybrid.collectAsStateWithLifecycle()
-    val values by app.obd.values.collectAsStateWithLifecycle()
+    val hybrid by app.obd.hybrid.shown()
+    val values by app.obd.values.shown()
     DisposableEffect(Unit) {
         app.obd.setHybridDemand("hybrid-card", true)
         app.obd.setDemand("hybrid-card", setOf(PidKeys.RPM, PidKeys.SPEED, PidKeys.ADAPTER_VOLTAGE, 0x2F))
@@ -369,7 +370,7 @@ private fun BatteryCard(d: HybridData, ev: Boolean, kmh: Double?) {
     val st = LocalStatus.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     SectionCard(title = stringResource(R.string.hyb_battery_title)) {
-        val soc by animateFloatAsState(((d.socShown ?: 0.0) / 100).toFloat().coerceIn(0f, 1f), label = "soc")
+        val soc by rememberGlide(((d.socShown ?: 0.0) / 100).toFloat().coerceIn(0f, 1f), 400)
         val open = LocalDetails.current
         Row(Modifier.clickable(role = Role.Button) { open(Detail.Hybrid(HybridValue.SOC)) }, verticalAlignment = Alignment.Bottom) {
             Text(d.socShown?.let { Fmt.num(it, 0) } ?: "–", style = Numerals, fontSize = 56.sp, color = MaterialTheme.colorScheme.onSurface)
@@ -682,7 +683,7 @@ private fun TemperatureCard(d: HybridData, ev: Boolean) {
     // posamezno tipalo baterije kaže svoj potek, ne najtoplejšega
     val sensors = d.batteryTemps.indices.associate { i ->
         val title = stringResource(R.string.hyb_bat_temp, i + 1)
-        title to Detail.Other(title, HybridValue.BATTERY_T_AVG.what.get(), unit = "°C", read = { a -> a.obd.hybrid.collectAsStateWithLifecycle().value?.batteryTemps?.getOrNull(i) })
+        title to Detail.Other(title, HybridValue.BATTERY_T_AVG.what.get(), unit = "°C", read = { a -> a.obd.hybrid.shown().value?.batteryTemps?.getOrNull(i) })
     }
     val st = LocalStatus.current
     val track = MaterialTheme.colorScheme.surfaceVariant

@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.shown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,7 +40,7 @@ import si.whitesmoke.obd.ui.components.OutlinedButton
 @Composable
 fun ConnectionSheet(app: AppServices, onClose: () -> Unit, open: Open) {
     val state by app.obd.state.collectAsStateWithLifecycle()
-    val diag by app.obd.diagnostics.collectAsStateWithLifecycle()
+    val diag by app.obd.diagnostics.shown()
     val vehicles by app.settings.vehicles.collectAsStateWithLifecycle()
     val activeId by app.settings.activeId.collectAsStateWithLifecycle()
     val active = vehicles.firstOrNull { it.id == activeId } ?: vehicles.first()

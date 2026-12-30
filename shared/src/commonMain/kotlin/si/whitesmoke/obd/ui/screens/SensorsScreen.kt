@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.shown
 import si.whitesmoke.obd.ui.components.LocalDetails
 import si.whitesmoke.obd.ui.components.Detail
 import androidx.compose.foundation.clickable
@@ -74,7 +75,7 @@ import si.whitesmoke.obd.ui.theme.LocalStatus
 @Composable
 fun SensorsScreen(app: AppServices) {
     val supported by app.obd.supported.collectAsStateWithLifecycle()
-    val values by app.obd.values.collectAsStateWithLifecycle()
+    val values by app.obd.values.shown()
     val state by app.obd.state.collectAsStateWithLifecycle()
     val dashboard by app.settings.dashboard.collectAsStateWithLifecycle()
     val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()

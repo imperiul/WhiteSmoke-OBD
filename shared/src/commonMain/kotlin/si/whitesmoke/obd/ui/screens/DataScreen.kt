@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import si.whitesmoke.obd.ui.components.shown
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.data.FuelType
 import si.whitesmoke.obd.i18n.R
@@ -88,11 +89,11 @@ private class Tile(val icon: ImageVector, val title: String, val text: String, v
 @Composable
 private fun FromCar(app: AppServices, open: Open, find: () -> Unit) {
     val state by app.obd.state.collectAsStateWithLifecycle()
-    val values by app.obd.values.collectAsStateWithLifecycle()
-    val car by app.obd.car.collectAsStateWithLifecycle()
-    val body by app.obd.body.collectAsStateWithLifecycle()
-    val raw by app.obd.raw.collectAsStateWithLifecycle()
-    val discovery by app.obd.discovery.collectAsStateWithLifecycle()
+    val values by app.obd.values.shown()
+    val car by app.obd.car.shown()
+    val body by app.obd.body.shown()
+    val raw by app.obd.raw.shown()
+    val discovery by app.obd.discovery.shown()
     val carFamily = rememberCarFamily(app)
     val bodyFamily = rememberBodyFamily(app)
     val rawFamily = rememberRawFamily(app)
@@ -175,7 +176,7 @@ private fun Charts(app: AppServices) {
 @Composable
 fun BatteryScreen(app: AppServices) {
     val state by app.obd.state.collectAsStateWithLifecycle()
-    val car by app.obd.car.collectAsStateWithLifecycle()
+    val car by app.obd.car.shown()
     val family = rememberCarFamily(app)
     val items = car?.takeIf { it.usable(family) }?.let { CarSection.AUX.items(it) }.orEmpty()
     DisposableEffect(items) {

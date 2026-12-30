@@ -50,9 +50,12 @@ private fun locale(langCode: String): Locale = when (langCode) {
     else -> Locale.forLanguageTag(langCode)
 }
 
+/** Oblikovalnik je drag za izdelavo in ni varen za več niti, zato ima vsaka nit svoje. */
+private val numberFormats = object : ThreadLocal<HashMap<String, NumberFormat>>() { override fun initialValue() = HashMap<String, NumberFormat>() }
+
 actual fun formatLocalized(v: Double, decimals: Int, langCode: String): String =
-    NumberFormat.getNumberInstance(locale(langCode)).apply {
-        minimumFractionDigits = decimals; maximumFractionDigits = decimals
+    numberFormats.get()!!.getOrPut(langCode + decimals) {
+        NumberFormat.getNumberInstance(locale(langCode)).apply { minimumFractionDigits = decimals; maximumFractionDigits = decimals }
     }.format(v)
 
 actual fun formatDateTimeShort(ms: Long, langCode: String): String =

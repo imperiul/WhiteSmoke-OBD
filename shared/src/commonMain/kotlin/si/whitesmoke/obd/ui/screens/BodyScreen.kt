@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.shown
 import si.whitesmoke.obd.ui.components.LocalDetails
 import si.whitesmoke.obd.ui.components.Detail
 import androidx.compose.ui.semantics.Role
@@ -93,7 +94,7 @@ fun BodyEntryCard(onOpen: () -> Unit) {
 @Composable
 fun BodyScreen(app: AppServices) {
     val state by app.obd.state.collectAsStateWithLifecycle()
-    val data by app.obd.body.collectAsStateWithLifecycle()
+    val data by app.obd.body.shown()
     val vin by app.obd.vehicle.collectAsStateWithLifecycle()
     val vehicle = LocalVehicle.current
     val connected = state as? ConnectionState.Connected
@@ -183,7 +184,7 @@ private fun BodyTile(modifier: Modifier, item: BodyItem, value: Double) {
     Column(
         modifier.clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) {
             open(Detail.Other(item.group.label.get() + " – " + item.label.get().replaceFirstChar { it.lowercase() }, item.group.label.get() + ": " + item.label.get(), about,
-                word = { a -> a.obd.body.collectAsStateWithLifecycle().value?.values?.get(item)?.let { bodyWord(item, it) } }))
+                word = { a -> a.obd.body.shown().value?.values?.get(item)?.let { bodyWord(item, it) } }))
         }.border(1.dp, if (item.kind.state && on) color else MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
             .padding(10.dp).semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(4.dp),

@@ -1,7 +1,7 @@
 package si.whitesmoke.obd.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
@@ -11,13 +11,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -107,22 +103,6 @@ internal fun ink(): Ink {
     val cs = MaterialTheme.colorScheme
     return Ink(cs.onSurface, cs.onSurface, cs.onSurfaceVariant, cs.outlineVariant, cs.surface, lerp(cs.outline, Color.Black, 0.35f), cs.surfaceVariant,
         lerp(cs.surface, cs.primary, 0.12f), LocalStatus.current.danger)
-}
-
-/** Faza črtkanja: črte se premikajo v smeri pretoka, hitreje pri večji moči. */
-@Composable
-private fun rememberPhase(speed: Float): Float {
-    var phase by remember { mutableFloatStateOf(0f) }
-    val s by rememberUpdatedState(speed)
-    LaunchedEffect(Unit) {
-        var last = 0L
-        while (true) withFrameNanos { now ->
-            val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.1f)
-            last = now
-            if (s > 0f) phase = (phase + dt * s) % 1200f
-        }
-    }
-    return phase
 }
 
 internal class Pen(val scope: DrawScope, val u: Float, val m: TextMeasurer, val k: Ink, val phase: Float, val dy: Float) {
@@ -247,8 +227,8 @@ private fun Pen.frame(w: WheelLabels?) = with(scope) {
 @Composable
 internal fun Sheet(desc: String, speed: Float, modifier: Modifier, wheels: WheelLabels? = null, tap: PicTap = PicTap(), spots: List<Spot> = emptyList(), draw: Pen.() -> Unit) {
     val k = ink()
-    val m = rememberTextMeasurer()
-    val phase = rememberPhase(speed)
+    val m = rememberTextMeasurer(40)
+    val phase = rememberPhase(speed, 1200f)
     val labels = wheels?.takeIf { w -> w.values.any { it != null } }
     val second = labels?.second?.any { it != null } == true
     val dy = if (labels == null) 2f else if (second) 36f else 22f
@@ -257,21 +237,25 @@ internal fun Sheet(desc: String, speed: Float, modifier: Modifier, wheels: Wheel
     val spoken = desc + labels?.values.orEmpty().mapIndexedNotNull { i, v -> v?.let { ". " + names[i] + " " + it + " " + labels!!.unit } }.joinToString("")
     val open = LocalDetails.current
     val wheelSpots = listOf(AX_F to 14f, AX_F to 217f, AX_R to 14f, AX_R to 217f).mapIndexedNotNull { i, (x, y) -> tap.wheels.getOrNull(i)?.let { Spot(x, y, names[i], it) } }
-    val all by rememberUpdatedState(spots + wheelSpots)
+    val touchable = spots + wheelSpots
+    // ti dve stanji sta le za prst in bralnik zaslona; branje med sestavljanjem bi sliko sestavljalo v krogu, 60-krat na sekundo
+    val all by rememberUpdatedState(touchable)
     val other by rememberUpdatedState(tap.other)
-    val touch = if (all.isEmpty() && other == null) Modifier else Modifier.pointerInput(dy) {
+    val touch = if (touchable.isEmpty() && tap.other == null) Modifier else Modifier.pointerInput(dy) {
         detectTapGestures { p ->
             val u = size.width / W
             val hit = all.map { it to hypot(p.x / u - it.x, p.y / u - dy - it.y) }.filter { it.second <= REACH }.minByOrNull { it.second }?.first
             if (hit != null) open(hit.detail) else other?.invoke()
         }
     }
-    Canvas(modifier.fillMaxWidth().widthIn(max = 560.dp).aspectRatio(W / height).then(touch).semantics {
+    Box(modifier.fillMaxWidth().widthIn(max = 560.dp).aspectRatio(W / height).then(touch).semantics {
         contentDescription = spoken
         // bralnik zaslona: vsak del kot dejanje, ker ga prst na risbi ne najde
-        customActions = all.map { s -> CustomAccessibilityAction(s.name) { open(s.detail); true } }
+        customActions = touchable.map { s -> CustomAccessibilityAction(s.name) { open(s.detail); true } }
     }) {
-        Pen(this, size.width / W, m, k, phase, dy).apply { frame(labels); draw() }
+        // vsaka plast zase: avto se nariše enkrat, ob premiku črt pa le še pogon
+        Canvas(Modifier.matchParentSize().graphicsLayer()) { Pen(this, size.width / W, m, k, 0f, dy).frame(labels) }
+        Canvas(Modifier.matchParentSize().graphicsLayer()) { Pen(this, size.width / W, m, k, phase.floatValue, dy).draw() }
     }
 }
 
@@ -284,7 +268,7 @@ internal fun flowSpeed(kw: Double?, on: Boolean) = if (!on) 0f else 14f + abs(kw
 @Composable
 fun HybridDiagram(d: HybridData, mode: HybridMode, engineRpm: Double?, kmh: Double?, fuelPct: Double? = null, wheels: WheelLabels? = null, modifier: Modifier = Modifier, tap: PicTap = PicTap()) {
     val c = flowColors()
-    val soc by animateFloatAsState(((d.socShown ?: 0.0) / 100).toFloat().coerceIn(0f, 1f), tween(600), label = "soc")
+    val soc by rememberGlide(((d.socShown ?: 0.0) / 100).toFloat().coerceIn(0f, 1f), 600)
     val engineOn = (engineRpm ?: 0.0) > 400
     val moving = (kmh ?: 0.0) > 1
     val charge = mode == HybridMode.REGEN || mode == HybridMode.CHARGING
@@ -339,7 +323,7 @@ fun HybridDiagram(d: HybridData, mode: HybridMode, engineRpm: Double?, kmh: Doub
 @Composable
 fun ElectricDiagram(d: HybridData, mode: HybridMode, rearMotor: Boolean, volts: Double?, wheels: WheelLabels? = null, modifier: Modifier = Modifier, tap: PicTap = PicTap()) {
     val c = flowColors()
-    val soc by animateFloatAsState(((d.socShown ?: 0.0) / 100).toFloat().coerceIn(0f, 1f), tween(600), label = "soc")
+    val soc by rememberGlide(((d.socShown ?: 0.0) / 100).toFloat().coerceIn(0f, 1f), 600)
     val charge = mode == HybridMode.REGEN || mode == HybridMode.CHARGING
     val col = if (charge) c.regen else c.electric
     val names = listOf(stringResource(R.string.drv_inverter), stringResource(R.string.drv_hv))
@@ -429,7 +413,7 @@ fun PowerScale(kw: Double?, electric: Boolean, modifier: Modifier = Modifier) {
     val st = LocalStatus.current
     val k = ink()
     val m = rememberTextMeasurer()
-    val p by animateFloatAsState((kw ?: 0.0).toFloat(), tween(350), label = "kw")
+    val p by rememberGlide((kw ?: 0.0).toFloat(), 350)
     val max = if (electric) 150f else 60f
     val labels = Pair("← " + stringResource(R.string.hyb_bar_charge).uppercase() + " kW", stringResource(R.string.hyb_bar_drive).uppercase() + " kW →")
     val small = MaterialTheme.typography.labelSmall

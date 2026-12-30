@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.shown
 import si.whitesmoke.obd.ui.components.LocalDetails
 import si.whitesmoke.obd.ui.components.Detail
 import androidx.compose.foundation.clickable
@@ -81,7 +82,7 @@ fun rememberRawFamily(app: AppServices): RawFamily? {
 fun AllDataCard(app: AppServices, onOpen: () -> Unit) {
     val family = rememberRawFamily(app) ?: return
     if (!app.obd.canReadBody) return
-    val data by app.obd.raw.collectAsStateWithLifecycle()
+    val data by app.obd.raw.shown()
     SectionCard(Modifier.clickable(role = Role.Button, onClick = onOpen)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -121,7 +122,7 @@ internal fun rawEcuName(f: RawFamily, c: RawCommand): String =
 fun AllDataScreen(app: AppServices, onDiscover: () -> Unit = {}) {
     val state by app.obd.state.collectAsStateWithLifecycle()
     val family = rememberRawFamily(app)
-    val data = app.obd.raw.collectAsStateWithLifecycle().value?.takeIf { it.family == family }
+    val data = app.obd.raw.shown().value?.takeIf { it.family == family }
     val connected = state is ConnectionState.Connected
     var query by rememberSaveable { mutableStateOf("") }
     var onlySure by rememberSaveable { mutableStateOf(false) }
@@ -203,8 +204,8 @@ private fun RawRow(l: Line, family: RawFamily) {
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button) {
         open(Detail.Other(
             l.signal.label, listOf(l.signal.label, rawEcuName(family, l.command), l.command.cmd).plus(notes).joinToString(" · "), warning, l.signal.unit, l.signal.places,
-            word = { a -> a.obd.raw.collectAsStateWithLifecycle().value?.answers?.get(l.command)?.let { l.signal.show(it) } },
-            read = { a -> a.obd.raw.collectAsStateWithLifecycle().value?.answers?.get(l.command)?.bytes?.let { (l.signal.read(it) as? RawSignal.Reading.Number)?.value } },
+            word = { a -> a.obd.raw.shown().value?.answers?.get(l.command)?.let { l.signal.show(it) } },
+            read = { a -> a.obd.raw.shown().value?.answers?.get(l.command)?.bytes?.let { (l.signal.read(it) as? RawSignal.Reading.Number)?.value } },
         ))
     }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {

@@ -1,7 +1,5 @@
 package si.whitesmoke.obd.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -21,13 +19,8 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -111,30 +104,17 @@ private const val AXLE_R = 80f
 fun HybridCar(d: HybridData, mode: HybridMode, engineRpm: Double?, kmh: Double?, modifier: Modifier = Modifier, electric: Boolean = false, rearMotor: Boolean = false) {
     val c = flowColors()
     val cs = MaterialTheme.colorScheme
-    val measurer = rememberTextMeasurer()
+    val measurer = rememberTextMeasurer(24)
     val power = d.powerKw
     val engineOn = (engineRpm ?: 0.0) > 400
     val speed = kmh ?: 0.0
-    val soc by animateFloatAsState(((d.socShown ?: 0.0) / 100).toFloat().coerceIn(0f, 1f), tween(600), label = "soc")
-    val glow by animateFloatAsState(if (mode == HybridMode.STOPPED) 0f else 1f, tween(500), label = "glow")
+    val soc by rememberGlide(((d.socShown ?: 0.0) / 100).toFloat().coerceIn(0f, 1f), 600)
+    val glow by rememberGlide(if (mode == HybridMode.STOPPED) 0f else 1f, 500)
 
     // lastna ura namesto ponavljajoče animacije: hitrost se spreminja brez skokov
-    var flow by remember { mutableFloatStateOf(0f) }
-    var road by remember { mutableFloatStateOf(0f) }
-    var spin by remember { mutableFloatStateOf(0f) }
-    val flowSpeed by rememberUpdatedState(if (mode == HybridMode.STOPPED) 0f else 14f + abs(power ?: 0.0).toFloat().coerceAtMost(40f) * 1.1f)
-    val roadSpeed by rememberUpdatedState((speed * 1.6).toFloat().coerceAtMost(220f))
-    val spinSpeed by rememberUpdatedState(abs(d.motorRpm ?: (speed * 60)).toFloat().coerceAtMost(9000f) / 9000f * 900f + if (speed > 1) 90f else 0f)
-    LaunchedEffect(Unit) {
-        var last = 0L
-        while (true) withFrameNanos { now ->
-            val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.1f)
-            last = now
-            if (flowSpeed > 0) flow = (flow + dt * flowSpeed) % 1320f
-            if (roadSpeed > 0.5f) road = (road + dt * roadSpeed) % 1320f
-            if (spinSpeed > 0.5f) spin = (spin + dt * spinSpeed) % 360f
-        }
-    }
+    val flowPhase = rememberPhase(if (mode == HybridMode.STOPPED) 0f else 14f + abs(power ?: 0.0).toFloat().coerceAtMost(40f) * 1.1f, 1320f)
+    val roadPhase = rememberPhase((speed * 1.6).toFloat().coerceAtMost(220f), 1320f, still = 0.5f)
+    val spinPhase = rememberPhase(abs(d.motorRpm ?: (speed * 60)).toFloat().coerceAtMost(9000f) / 9000f * 900f + if (speed > 1) 90f else 0f, 360f, still = 0.5f)
 
     val names = Triple(stringResource(R.string.hyb_battery), stringResource(R.string.hyb_motor), stringResource(R.string.hyb_engine))
     val socText = d.socShown?.let { Fmt.num(it, 0) + " %" } ?: "–"
@@ -143,6 +123,7 @@ fun HybridCar(d: HybridData, mode: HybridMode, engineRpm: Double?, kmh: Double?,
 
     Canvas(modifier.fillMaxWidth().widthIn(max = 560.dp).aspectRatio(UW / UH).semantics { contentDescription = desc }) {
         val u = size.width / UW
+        val flow = flowPhase.floatValue; val road = roadPhase.floatValue; val spin = spinPhase.floatValue
         fun o(x: Float, y: Float) = Offset(x * u, y * u)
 
         // cesta: rob in prekinjena črta, ki teče nazaj
@@ -492,7 +473,7 @@ internal fun HybridModeLine(mode: HybridMode, electric: Boolean = false) {
 @Composable
 internal fun HybridPowerBar(powerKw: Double?, engineRpm: Double?, electric: Boolean = false) {
     val c = flowColors()
-    val p by animateFloatAsState((powerKw ?: 0.0).toFloat(), tween(350), label = "kw")
+    val p by rememberGlide((powerKw ?: 0.0).toFloat(), 350)
     val max = if (electric) 150f else 40f
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Canvas(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape)) {

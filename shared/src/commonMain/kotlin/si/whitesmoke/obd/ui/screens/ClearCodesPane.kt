@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import si.whitesmoke.obd.ui.components.shown
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.i18n.stringResource
@@ -51,7 +52,7 @@ import si.whitesmoke.obd.ui.theme.LocalStatus
 fun ClearCodesPane(app: AppServices) {
     val state by app.obd.state.collectAsStateWithLifecycle()
     val dtc by app.obd.dtc.collectAsStateWithLifecycle()
-    val values by app.obd.values.collectAsStateWithLifecycle()
+    val values by app.obd.values.shown()
     val scope = rememberCoroutineScope()
     var step by remember { mutableStateOf(0) } // 0 = nič, 1 = prva potrditev, 2 = druga potrditev
     var understood by remember { mutableStateOf(false) }

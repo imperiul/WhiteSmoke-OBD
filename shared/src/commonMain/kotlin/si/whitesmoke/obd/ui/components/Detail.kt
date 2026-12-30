@@ -107,7 +107,7 @@ fun DetailHost(app: AppServices, stack: MutableList<Detail>) {
 
 @Composable
 private fun CarDetail(app: AppServices, item: CarItem, onBack: () -> Unit) {
-    val data by app.obd.car.collectAsStateWithLifecycle()
+    val data by app.obd.car.shown()
     val open = LocalDetails.current
     DisposableEffect(item) {
         app.obd.setCarFocus("detail", setOf(item))
@@ -132,7 +132,7 @@ private fun carTitle(i: CarItem): String = if (i.group.name in setOf("TYRES", "W
 
 @Composable
 private fun HybridDetail(app: AppServices, v: HybridValue, onBack: () -> Unit) {
-    val data by app.obd.hybrid.collectAsStateWithLifecycle()
+    val data by app.obd.hybrid.shown()
     val open = LocalDetails.current
     DisposableEffect(v) {
         app.obd.setHybridDemand("detail", true)

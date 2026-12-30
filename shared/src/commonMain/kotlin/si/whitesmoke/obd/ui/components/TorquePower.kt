@@ -25,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -44,7 +43,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import si.whitesmoke.obd.AppServices
 import si.whitesmoke.obd.i18n.R
 import si.whitesmoke.obd.i18n.stringResource
@@ -82,7 +80,7 @@ internal fun PowerViewChips(views: List<PowerView>, selected: PowerView, onSelec
 fun rememberHasTorque(app: AppServices): Boolean {
     val supported by app.obd.supported.collectAsStateWithLifecycle()
     val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
-    val hybrid by app.obd.hybrid.collectAsStateWithLifecycle()
+    val hybrid by app.obd.hybrid.shown()
     return PidCatalog.available(PidKeys.ENGINE_TORQUE, supported, unavailable) || hybrid?.let { it.motorKw != null || it.powerKw != null } == true
 }
 
@@ -94,7 +92,7 @@ fun rememberHasTorque(app: AppServices): Boolean {
 fun TorquePowerCard(app: AppServices) {
     val supported by app.obd.supported.collectAsStateWithLifecycle()
     val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
-    val hybrid by app.obd.hybrid.collectAsStateWithLifecycle()
+    val hybrid by app.obd.hybrid.shown()
     DisposableEffect(Unit) {
         app.obd.setDemand("torque", setOf(PidKeys.ENGINE_TORQUE, PidKeys.ENGINE_POWER))
         app.obd.setElectricPowerDemand("torque", true)
@@ -106,7 +104,7 @@ fun TorquePowerCard(app: AppServices) {
     val views = listOfNotNull(PowerView.TOTAL.takeIf { hasTotal }, PowerView.ENGINE.takeIf { hasEngine || !hasElectric }, PowerView.MOTOR.takeIf { hasElectric })
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val view = views.firstOrNull { it.name == picked } ?: views.first()
-    val tick by produceState(0) { while (true) { delay(1_000); value++ } }
+    val tick by rememberSeconds()
     val title = stringResource(if (hasElectric) R.string.tp_title_all else R.string.tp_title)
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -256,8 +254,8 @@ private fun powerColors() = LocalStatus.current.let { PowerColors(MaterialTheme.
 /** Navor in moč motorja z notranjim izgorevanjem (FS-NAV-01). */
 @Composable
 private fun EnginePower(app: AppServices, tick: Int) {
-    val values by app.obd.values.collectAsStateWithLifecycle()
-    val peak by app.obd.peak.collectAsStateWithLifecycle()
+    val values by app.obd.values.shown()
+    val peak by app.obd.peak.shown()
     val s by app.settings.settings.collectAsStateWithLifecycle()
     var byRpm by rememberSaveable { mutableStateOf(false) }
     val nm = values[PidKeys.ENGINE_TORQUE]
@@ -278,10 +276,10 @@ private fun EnginePower(app: AppServices, tick: Int) {
         val powerLabel = stringResource(R.string.tp_power) + " (kW)"
         if (byRpm) {
             // po vrtljajih: pike so posamezna branja zadnje ure, črta je en poteg v eni prestavi (FS-NAV-05)
-            val pull = remember(kw?.timeMs, tick) { app.obd.dynoPull() }
+            val pull = remember(tick) { app.obd.dynoPull() }
             // dokler takega potega ni: najvišje doslej po vrtljajih, z razlago, da to ni zmogljivost motorja (FS-NAV-06)
-            val best = remember(kw?.timeMs, tick) { app.obd.dynoHighest() }.takeIf { pull == null && it.torque.size >= 2 }
-            val pts = remember(kw?.timeMs, tick) { app.obd.dynoPoints(3_600_000.0).filter { it.rpm > 500 } }
+            val best = remember(tick) { app.obd.dynoHighest() }.takeIf { pull == null && it.torque.size >= 2 }
+            val pts = remember(tick) { app.obd.dynoPoints(3_600_000.0).filter { it.rpm > 500 } }
             if (pts.size < 5) Text(stringResource(R.string.chart_collecting), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else {
                 val xMin = (pts.minOf { it.rpm } / 500).toInt() * 500.0
@@ -296,8 +294,8 @@ private fun EnginePower(app: AppServices, tick: Int) {
                 Text(stringResource(if (app.obd.gearless) R.string.tp_gearless else if (best != null) R.string.tp_best_next else pullText(pull?.fullThrottle)), style = MaterialTheme.typography.bodySmall)
             }
         } else {
-            val a = remember(nm?.timeMs, tick, windowMs) { app.obd.chartHistory(PidKeys.ENGINE_TORQUE, windowMs) }
-            val b = remember(kw?.timeMs, tick, windowMs) { app.obd.chartHistory(PidKeys.ENGINE_POWER, windowMs) }
+            val a = remember(nm?.timeMs.takeIf { windowMs <= 60_000 }, tick, windowMs) { app.obd.chartHistory(PidKeys.ENGINE_TORQUE, windowMs) }
+            val b = remember(kw?.timeMs.takeIf { windowMs <= 60_000 }, tick, windowMs) { app.obd.chartHistory(PidKeys.ENGINE_POWER, windowMs) }
             if (a.size < 2) Text(stringResource(R.string.chart_collecting), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else {
                 val now = si.whitesmoke.obd.platform.nanoTime() / 1e6

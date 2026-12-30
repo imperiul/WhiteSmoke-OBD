@@ -33,7 +33,7 @@ fun TripCard(app: AppServices, compact: Boolean = false) {
         app.obd.setDemand(id, app.trip.keys)
         onDispose { app.obd.setDemand(id, emptySet()) }
     }
-    val s by app.trip.state.collectAsStateWithLifecycle()
+    val s by app.trip.state.shown()
     val log by app.settings.carLog.collectAsStateWithLifecycle()
     var askPrice by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

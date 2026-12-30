@@ -1,5 +1,6 @@
 package si.whitesmoke.obd.ui.screens
 
+import si.whitesmoke.obd.ui.components.shown
 import si.whitesmoke.obd.ui.components.PicPart
 import si.whitesmoke.obd.ui.components.PicTap
 import si.whitesmoke.obd.ui.components.HybridValue
@@ -92,8 +93,8 @@ fun DriveSection(app: AppServices, goHybrid: () -> Unit) {
     val state by app.obd.state.collectAsStateWithLifecycle()
     val supported by app.obd.supported.collectAsStateWithLifecycle()
     val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
-    val battery by app.obd.hybrid.collectAsStateWithLifecycle()
-    val car by app.obd.car.collectAsStateWithLifecycle()
+    val battery by app.obd.hybrid.shown()
+    val car by app.obd.car.shown()
     val hv = rememberHvChoice(app)
     val fuel = rememberFuel(app, LocalVehicle.current)
     val connected = state is ConnectionState.Connected
@@ -175,7 +176,7 @@ internal fun wheelName(i: CarItem): Int = when (i) {
 
 @Composable
 private fun WheelsCard(app: AppServices, d: CarData, wheels: WheelLabels?, frame: PictureFrame) {
-    val values by app.obd.values.collectAsStateWithLifecycle()
+    val values by app.obd.values.shown()
     DisposableEffect(Unit) {
         app.obd.setDemand("picture", setOf(PidKeys.SPEED))
         onDispose { app.obd.setDemand("picture", emptySet()) }
@@ -194,7 +195,7 @@ private fun WheelsCard(app: AppServices, d: CarData, wheels: WheelLabels?, frame
 /** Temperature na svojih mestih. Barvo stanja dobijo le vrednosti, za katere poznamo običajno območje. */
 @Composable
 private fun HeatCard(app: AppServices, d: CarData?, hybrid: HybridData?, pids: Set<Int>, hv: Boolean, fuel: FuelType, wheels: WheelLabels?, frame: PictureFrame) {
-    val values by app.obd.values.collectAsStateWithLifecycle()
+    val values by app.obd.values.shown()
     DisposableEffect(pids, hv) {
         app.obd.setDemand("picture", pids + PidKeys.RPM)
         if (hv) app.obd.setHybridDemand("picture", true)
@@ -268,7 +269,7 @@ private fun IdleDrive(electric: Boolean, connected: Boolean, frame: PictureFrame
 private fun CombustionCard(app: AppServices, connected: Boolean, diesel: Boolean, frame: PictureFrame, car: CarData?) {
     val supported by app.obd.supported.collectAsStateWithLifecycle()
     val unavailable by app.obd.unavailable.collectAsStateWithLifecycle()
-    val live by app.obd.values.collectAsStateWithLifecycle()
+    val live by app.obd.values.shown()
     // po prekinjeni povezavi stare številke niso več podatek
     val values = if (connected) live else emptyMap<Int, LiveValue>()
     val keys = if (connected) CombustionKeys.filter { PidCatalog.available(it, supported, unavailable) }.toSet() else emptySet()

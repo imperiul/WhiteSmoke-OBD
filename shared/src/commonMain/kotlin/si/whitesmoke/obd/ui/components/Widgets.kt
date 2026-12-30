@@ -22,7 +22,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,11 +113,12 @@ fun BigValue(def: PidDef, live: LiveValue?, size: Int = 44) {
 @Composable
 fun StaleNote(live: LiveValue?) {
     if (live == null) return
-    val now by produceState(si.whitesmoke.obd.platform.nanoTime() / 1e6, live) {
-        while (true) { kotlinx.coroutines.delay(1_000); value = si.whitesmoke.obd.platform.nanoTime() / 1e6 }
+    val tick = rememberSeconds()
+    // −1 = vrednost je sveža: dokler je tako, se ob utripu nič ne sestavlja znova
+    val ageS by remember(live) {
+        derivedStateOf { tick.intValue; val age = si.whitesmoke.obd.platform.nanoTime() / 1e6 - live.timeMs; if (age < STALE_AFTER_MS) -1 else (age / 1000).toInt() }
     }
-    val ageS = ((now - live.timeMs) / 1000).toInt()
-    if (now - live.timeMs < STALE_AFTER_MS) return
+    if (ageS < 0) return
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.Warning, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
         Text(
